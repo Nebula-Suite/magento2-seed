@@ -25,6 +25,7 @@ class EntityTracker
     public const TYPE_CMS_PAGE = 'cms_page';
     public const TYPE_CMS_BLOCK = 'cms_block';
     public const TYPE_STORE_VIEW = 'store_view';
+    public const TYPE_WEBSITE = 'website';
     public const TYPE_STORE_GROUP = 'store_group';
     public const TYPE_ROOT_CATEGORY = 'root_category';
     public const TYPE_TAX_RATE = 'tax_rate';

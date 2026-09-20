@@ -76,7 +76,7 @@ class ProductGenerator implements GeneratorInterface
     private function generateConfigurable(RunContext $context, array $config, OutputInterface $output): void
     {
         $profileCode = $context->profile->getCode();
-        $websiteId = (int) $this->storeManager->getStore()->getWebsiteId();
+        $websiteIds = $this->targetWebsiteIds($context);
         $attributeSetId = $this->resolveAttributeSetId((string) ($config['attribute_set'] ?? ''));
         $perCategory = (int) $config['per_category'];
         $priceMin = (int) ($config['price'][0] ?? 49);
@@ -129,7 +129,7 @@ class ProductGenerator implements GeneratorInterface
                     $axes,
                     $fixedValues,
                     $attributeSetId,
-                    $websiteId,
+                    $websiteIds,
                     $tag
                 );
                 $children += $childCount;
@@ -143,7 +143,7 @@ class ProductGenerator implements GeneratorInterface
                     $fixedValues,
                     $childIds,
                     $attributeSetId,
-                    $websiteId,
+                    $websiteIds,
                     (int) $categoryId,
                     $tag,
                     $random
@@ -158,6 +158,7 @@ class ProductGenerator implements GeneratorInterface
     /**
      * @param array<string, array<int, string>> $axes label maps per axis: [code => [optionId => label]]
      * @param array<string, int> $fixedValues
+     * @param int[] $websiteIds
      * @return array{0: int[], 1: int} child ids and count
      */
     private function createChildren(
@@ -168,7 +169,7 @@ class ProductGenerator implements GeneratorInterface
         array $axes,
         array $fixedValues,
         int $attributeSetId,
-        int $websiteId,
+        array $websiteIds,
         string $tag
     ): array {
         $profileCode = $context->profile->getCode();
@@ -200,7 +201,7 @@ class ProductGenerator implements GeneratorInterface
                 ->setPrice($basePrice)
                 ->setStatus(Status::STATUS_ENABLED)
                 ->setVisibility(Visibility::VISIBILITY_NOT_VISIBLE)
-                ->setWebsiteIds([$websiteId])
+                ->setWebsiteIds($websiteIds)
                 ->setStockData(['use_config_manage_stock' => 1, 'qty' => 100, 'is_in_stock' => 1]);
 
             foreach ($combo as $code => $optionId) {
@@ -232,6 +233,7 @@ class ProductGenerator implements GeneratorInterface
      * @param array<string, array<int, string>> $axes
      * @param array<string, int> $fixedValues
      * @param int[] $childIds
+     * @param int[] $websiteIds
      */
     private function createParent(
         RunContext $context,
@@ -242,7 +244,7 @@ class ProductGenerator implements GeneratorInterface
         array $fixedValues,
         array $childIds,
         int $attributeSetId,
-        int $websiteId,
+        array $websiteIds,
         int $categoryId,
         string $tag,
         \Siteation\Seed\Model\Random\SeededRandom $random
@@ -258,7 +260,7 @@ class ProductGenerator implements GeneratorInterface
             ->setPrice($basePrice)
             ->setStatus(Status::STATUS_ENABLED)
             ->setVisibility(Visibility::VISIBILITY_BOTH)
-            ->setWebsiteIds([$websiteId])
+            ->setWebsiteIds($websiteIds)
             ->setData('short_description', $this->shortDescription($name, $random))
             ->setData('description', $this->description($name, $random))
             ->setStockData(['use_config_manage_stock' => 0, 'is_in_stock' => 1]);
@@ -332,7 +334,7 @@ class ProductGenerator implements GeneratorInterface
         $defaultTag = (string) ($config['image_tag'] ?? '');
         $tagByCategory = (array) ($config['image_tag_by_category'] ?? []);
 
-        $websiteId = (int) $this->storeManager->getStore()->getWebsiteId();
+        $websiteIds = $this->targetWebsiteIds($context);
         $attributeSetId = $this->resolveAttributeSetId((string) ($config['attribute_set'] ?? ''));
         $fixed = $this->resolveFixedAttributes((array) ($config['fixed_attributes'] ?? []));
         $profileCode = $context->profile->getCode();
@@ -367,7 +369,7 @@ class ProductGenerator implements GeneratorInterface
                     ->setPrice($price)
                     ->setStatus(Status::STATUS_ENABLED)
                     ->setVisibility(Visibility::VISIBILITY_BOTH)
-                    ->setWebsiteIds([$websiteId])
+                    ->setWebsiteIds($websiteIds)
                     ->setStockData(['use_config_manage_stock' => 1, 'qty' => 100, 'is_in_stock' => 1]);
 
                 foreach ($fixedValues as $code => $optionId) {
@@ -414,6 +416,22 @@ class ProductGenerator implements GeneratorInterface
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /**
+     * Every website the catalog belongs on: all of the run's websites for a topology profile,
+     * the single profile website otherwise, the current store's website with no store section.
+     *
+     * @return int[]
+     */
+    private function targetWebsiteIds(RunContext $context): array
+    {
+        $store = $context->getStore();
+        if ($store !== null) {
+            return $store->allWebsiteIds();
+        }
+
+        return [(int) $this->storeManager->getStore()->getWebsiteId()];
+    }
 
     /**
      * @param array<string, array<int, string>> $requested code => [labels]

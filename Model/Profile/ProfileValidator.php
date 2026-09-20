@@ -41,7 +41,82 @@ class ProfileValidator
             $this->validateProducts($profile, $products, $leafKeys, $errors);
         }
 
+        $store = (array) $profile->get('store', []);
+        if (isset($store['websites'])) {
+            $this->validateTopology($store, $errors);
+        }
+
         return $errors;
+    }
+
+    /**
+     * @param array<string, mixed> $store
+     * @param string[] $errors
+     */
+    private function validateTopology(array $store, array &$errors): void
+    {
+        $websites = $store['websites'];
+        if (!is_array($websites) || $websites === []) {
+            $errors[] = 'store.websites must be a non-empty list.';
+            return;
+        }
+
+        $codes = [];
+        $viewCodes = [];
+        foreach ($websites as $i => $website) {
+            $website = (array) $website;
+            $where = sprintf('store.websites[%d]', $i);
+            foreach (['code', 'name'] as $field) {
+                if ((string) ($website[$field] ?? '') === '') {
+                    $errors[] = sprintf('%s is missing "%s".', $where, $field);
+                }
+            }
+            $codes[] = (string) ($website['code'] ?? '');
+
+            $groups = (array) ($website['groups'] ?? []);
+            if ($groups === []) {
+                $errors[] = sprintf('%s defines no "groups".', $where);
+            }
+            foreach ($groups as $j => $group) {
+                $group = (array) $group;
+                $groupWhere = sprintf('%s.groups[%d]', $where, $j);
+                foreach (['code', 'name'] as $field) {
+                    if ((string) ($group[$field] ?? '') === '') {
+                        $errors[] = sprintf('%s is missing "%s".', $groupWhere, $field);
+                    }
+                }
+                $codes[] = (string) ($group['code'] ?? '');
+
+                $views = (array) ($group['views'] ?? []);
+                if ($views === []) {
+                    $errors[] = sprintf('%s defines no "views".', $groupWhere);
+                }
+                foreach ($views as $k => $view) {
+                    $view = (array) $view;
+                    $viewWhere = sprintf('%s.views[%d]', $groupWhere, $k);
+                    $viewCode = (string) ($view['code'] ?? '');
+                    if ($viewCode === '') {
+                        $errors[] = sprintf('%s is missing "code".', $viewWhere);
+                    }
+                    $codes[] = $viewCode;
+                    $viewCodes[] = $viewCode;
+                    $locale = (string) ($view['locale'] ?? '');
+                    if ($locale !== '' && !preg_match('/^[a-z]{2}_[A-Z]{2}$/', $locale)) {
+                        $errors[] = sprintf('%s locale "%s" is not a ll_CC locale code.', $viewWhere, $locale);
+                    }
+                }
+            }
+        }
+
+        $duplicates = array_diff_assoc(array_filter($codes), array_unique(array_filter($codes)));
+        foreach (array_unique($duplicates) as $duplicate) {
+            $errors[] = sprintf('Topology code "%s" is used more than once; every code must be unique.', $duplicate);
+        }
+
+        $primary = (string) ($store['primary_view'] ?? '');
+        if ($primary !== '' && !in_array($primary, $viewCodes, true)) {
+            $errors[] = sprintf('store.primary_view "%s" does not match any view code.', $primary);
+        }
     }
 
     /**

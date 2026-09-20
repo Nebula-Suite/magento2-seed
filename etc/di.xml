@@ -19,6 +19,7 @@
         <arguments>
             <argument name="generators" xsi:type="array">
                 <item name="store" xsi:type="object">Siteation\Seed\Model\Generator\StoreGenerator</item>
+                <item name="languagePacks" xsi:type="object">Siteation\Seed\Model\Generator\LanguagePackGenerator</item>
                 <item name="config" xsi:type="object">Siteation\Seed\Model\Generator\ConfigGenerator</item>
                 <item name="schema" xsi:type="object">Siteation\Seed\Model\Generator\SchemaGenerator</item>
                 <item name="categories" xsi:type="object">Siteation\Seed\Model\Generator\CategoryGenerator</item>

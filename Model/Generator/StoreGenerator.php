@@ -11,9 +11,11 @@ use Magento\Framework\View\Design\Theme\ThemeProviderInterface;
 use Magento\Store\Model\GroupFactory;
 use Magento\Store\Model\ResourceModel\Group as GroupResource;
 use Magento\Store\Model\ResourceModel\Store as StoreResource;
+use Magento\Store\Model\ResourceModel\Website as WebsiteResource;
 use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreFactory;
 use Magento\Store\Model\StoreManagerInterface;
+use Magento\Store\Model\WebsiteFactory;
 use Siteation\Seed\Model\Run\RunContext;
 use Siteation\Seed\Model\Run\StoreContext;
 use Siteation\Seed\Model\Store\ValetEnvWriter;
@@ -21,16 +23,30 @@ use Siteation\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * Provisions a dedicated storefront for a profile that defines a `store` section: a new root category,
- * a Store Group on the existing default website, and a Store View (theme, name, locale, base URL).
- * Runs first; populates the run's StoreContext so later phases target this store. Idempotent by view
- * code; tracked for teardown. Profiles without a `store` section fall back to the default store.
+ * Provisions the profile's storefront scope(s). Two `store` section shapes:
+ *
+ *  - Single store (the original shape): `{view_code, view_name, group_name, root_category_name,
+ *    theme, locale, host}` creates one root category + store group + view on the default website.
+ *
+ *  - Topology: `{websites: [{code, name, currency?, groups: [{code, name, root_category_name?,
+ *    views: [{code, name, locale, theme?, host?}]}]}], root_category_name, primary_view?}` creates
+ *    whole websites. A group without its own `root_category_name` shares the profile's root
+ *    category, so those shops sell the same catalog; a group with one gets its own (empty) tree.
+ *    Per-website `currency` sets the display currency at website scope (base currency stays
+ *    global; give the rate in config.json). The primary view (named, else the first) is where
+ *    customers, orders and CMS attach.
+ *
+ * Runs first; populates the run's StoreContext so later phases target this scope. Idempotent by
+ * entity code; everything is tracked for teardown. Profiles without a `store` section fall back to
+ * the default store.
  */
 class StoreGenerator implements GeneratorInterface
 {
     public function __construct(
         private readonly CategoryInterfaceFactory $categoryFactory,
         private readonly CategoryRepositoryInterface $categoryRepository,
+        private readonly WebsiteFactory $websiteFactory,
+        private readonly WebsiteResource $websiteResource,
         private readonly GroupFactory $groupFactory,
         private readonly GroupResource $groupResource,
         private readonly StoreFactory $storeFactory,
@@ -56,6 +72,222 @@ class StoreGenerator implements GeneratorInterface
             return;
         }
 
+        if (isset($store['websites'])) {
+            $this->generateTopology($context, $store, $output);
+            return;
+        }
+
+        $this->generateSingle($context, $store, $output);
+    }
+
+    // ---------------------------------------------------------------- topology shape
+
+    /** @param array<string, mixed> $store */
+    private function generateTopology(RunContext $context, array $store, OutputInterface $output): void
+    {
+        $profileCode = $context->profile->getCode();
+        $sharedRootId = $this->ensureRootCategory(
+            $context,
+            (string) ($store['root_category_name'] ?? $context->profile->getLabel()),
+            $profileCode . '_root'
+        );
+
+        $websiteIds = [];
+        $views = []; // view code => [viewId, websiteId, groupId, rootCategoryId, locale]
+        $sortOrder = 10;
+
+        foreach ((array) $store['websites'] as $websiteData) {
+            $websiteData = (array) $websiteData;
+            $websiteCode = (string) $websiteData['code'];
+            $websiteId = $this->ensureWebsite($context, $websiteCode, (string) $websiteData['name'], $sortOrder);
+            $websiteIds[] = $websiteId;
+            $sortOrder += 10;
+
+            $firstGroupId = null;
+            foreach ((array) ($websiteData['groups'] ?? []) as $groupData) {
+                $groupData = (array) $groupData;
+                $groupCode = (string) $groupData['code'];
+
+                $ownRootName = (string) ($groupData['root_category_name'] ?? '');
+                $rootId = $ownRootName === ''
+                    ? $sharedRootId
+                    : $this->ensureRootCategory($context, $ownRootName, $groupCode . '_root');
+
+                $groupId = $this->ensureGroup($context, $groupCode, (string) $groupData['name'], $websiteId, $rootId);
+                $firstGroupId ??= $groupId;
+
+                $firstViewId = null;
+                foreach ((array) ($groupData['views'] ?? []) as $viewData) {
+                    $viewData = (array) $viewData;
+                    $viewCode = (string) $viewData['code'];
+                    $viewId = $this->ensureView($context, $viewCode, $viewData, $websiteId, $groupId, $output);
+                    $firstViewId ??= $viewId;
+                    $views[$viewCode] = [
+                        'view_id' => $viewId,
+                        'website_id' => $websiteId,
+                        'group_id' => $groupId,
+                        'root_category_id' => $rootId,
+                        'locale' => (string) ($viewData['locale'] ?? ''),
+                    ];
+                }
+
+                if ($firstViewId !== null) {
+                    $this->setGroupDefaultStore($groupId, $firstViewId);
+                }
+            }
+
+            if ($firstGroupId !== null) {
+                $this->setWebsiteDefaultGroup($websiteId, $firstGroupId);
+            }
+
+            $this->applyWebsiteCurrency($websiteId, (string) ($websiteData['currency'] ?? ''));
+        }
+
+        $this->storeManager->reinitStores();
+
+        if ($views === []) {
+            $output->writeln('  <error>Topology defined no store views; later phases use the default store.</error>');
+            return;
+        }
+
+        $primaryCode = (string) ($store['primary_view'] ?? array_key_first($views));
+        $primary = $views[$primaryCode] ?? $views[array_key_first($views)];
+
+        $viewLocales = [];
+        foreach ($views as $view) {
+            $viewLocales[(int) $view['view_id']] = (string) $view['locale'];
+        }
+
+        $context->setStore(new StoreContext(
+            (int) $primary['website_id'],
+            (int) $primary['group_id'],
+            (int) $primary['view_id'],
+            (int) $primary['root_category_id'],
+            array_values(array_unique($websiteIds)),
+            $viewLocales
+        ));
+
+        $this->hostMap->rebuild();
+        $output->writeln(sprintf(
+            '  <info>Topology ready: %d website(s), %d view(s); primary view "%s" (%d).</info>',
+            count($websiteIds),
+            count($views),
+            $primaryCode,
+            (int) $primary['view_id']
+        ));
+    }
+
+    private function ensureWebsite(RunContext $context, string $code, string $name, int $sortOrder): int
+    {
+        $profileCode = $context->profile->getCode();
+        $existing = $this->tracker->findEntityId($profileCode, EntityTracker::TYPE_WEBSITE, $code);
+        if ($existing !== null) {
+            return (int) $existing;
+        }
+
+        $website = $this->websiteFactory->create();
+        $this->websiteResource->load($website, $code, 'code');
+        if (!$website->getId()) {
+            $website->setCode($code)->setName($name)->setSortOrder($sortOrder);
+            $this->websiteResource->save($website);
+        }
+        $websiteId = (int) $website->getId();
+        $this->tracker->record($context->runId, $profileCode, EntityTracker::TYPE_WEBSITE, (string) $websiteId, $code);
+
+        return $websiteId;
+    }
+
+    private function ensureGroup(RunContext $context, string $code, string $name, int $websiteId, int $rootCategoryId): int
+    {
+        $profileCode = $context->profile->getCode();
+        $existing = $this->tracker->findEntityId($profileCode, EntityTracker::TYPE_STORE_GROUP, $code);
+        if ($existing !== null) {
+            return (int) $existing;
+        }
+
+        $group = $this->groupFactory->create();
+        $group->setWebsiteId($websiteId)
+            ->setName($name)
+            ->setRootCategoryId($rootCategoryId)
+            ->setCode($code);
+        $this->groupResource->save($group);
+        $groupId = (int) $group->getId();
+        $this->tracker->record($context->runId, $profileCode, EntityTracker::TYPE_STORE_GROUP, (string) $groupId, $code);
+
+        return $groupId;
+    }
+
+    /** @param array<string, mixed> $viewData */
+    private function ensureView(
+        RunContext $context,
+        string $code,
+        array $viewData,
+        int $websiteId,
+        int $groupId,
+        OutputInterface $output
+    ): int {
+        $profileCode = $context->profile->getCode();
+        $existing = $this->tracker->findEntityId($profileCode, EntityTracker::TYPE_STORE_VIEW, $code);
+        if ($existing !== null) {
+            return (int) $existing;
+        }
+
+        $view = $this->storeFactory->create();
+        $view->setCode($code)
+            ->setName((string) ($viewData['name'] ?? $code))
+            ->setWebsiteId($websiteId)
+            ->setGroupId($groupId)
+            ->setIsActive(1)
+            ->setSortOrder((int) ($viewData['sort_order'] ?? 10));
+        $this->storeResource->save($view);
+        $viewId = (int) $view->getId();
+        $this->tracker->record($context->runId, $profileCode, EntityTracker::TYPE_STORE_VIEW, (string) $viewId, $code);
+
+        $this->applyViewConfig($viewId, $viewData, (string) ($viewData['name'] ?? $code), $output);
+
+        return $viewId;
+    }
+
+    private function setGroupDefaultStore(int $groupId, int $viewId): void
+    {
+        $group = $this->groupFactory->create();
+        $this->groupResource->load($group, $groupId);
+        if ($group->getId() && (int) $group->getDefaultStoreId() !== $viewId) {
+            $group->setDefaultStoreId($viewId);
+            $this->groupResource->save($group);
+        }
+    }
+
+    private function setWebsiteDefaultGroup(int $websiteId, int $groupId): void
+    {
+        $website = $this->websiteFactory->create();
+        $this->websiteResource->load($website, $websiteId);
+        if ($website->getId() && (int) $website->getDefaultGroupId() !== $groupId) {
+            $website->setDefaultGroupId($groupId);
+            $this->websiteResource->save($website);
+        }
+    }
+
+    /**
+     * Display currency at website scope. The base currency is a global setting (catalog prices are
+     * global scope by default), so only default + allowed are written here; the exchange rate from
+     * the base currency must come from config.json's `currency.rates` or the switcher throws.
+     */
+    private function applyWebsiteCurrency(int $websiteId, string $currency): void
+    {
+        if ($currency === '') {
+            return;
+        }
+        $scope = ScopeInterface::SCOPE_WEBSITES;
+        $this->configWriter->save('currency/options/default', $currency, $scope, $websiteId);
+        $this->configWriter->save('currency/options/allow', $currency, $scope, $websiteId);
+    }
+
+    // ---------------------------------------------------------------- single-store shape
+
+    /** @param array<string, mixed> $store */
+    private function generateSingle(RunContext $context, array $store, OutputInterface $output): void
+    {
         $profileCode = $context->profile->getCode();
         $viewCode = (string) ($store['view_code'] ?? $profileCode);
         $websiteId = (int) $this->storeManager->getDefaultStoreView()->getWebsiteId();
@@ -64,28 +296,33 @@ class StoreGenerator implements GeneratorInterface
         $existing = $this->tracker->findEntityId($profileCode, EntityTracker::TYPE_STORE_VIEW, $viewCode);
         if ($existing !== null) {
             $view = $this->storeManager->getStore((int) $existing);
+            $groupId = (int) $view->getStoreGroupId();
             $context->setStore(new StoreContext(
                 $websiteId,
-                (int) $view->getStoreGroupId(),
+                $groupId,
                 (int) $view->getId(),
-                (int) $this->storeManager->getGroup((int) $view->getStoreGroupId())->getRootCategoryId()
+                (int) $this->storeManager->getGroup($groupId)->getRootCategoryId(),
+                [$websiteId],
+                [(int) $view->getId() => (string) ($store['locale'] ?? '')]
             ));
             $this->hostMap->rebuild();
             $output->writeln(sprintf('  <comment>Store view "%s" already present.</comment>', $viewCode));
             return;
         }
 
-        $rootCategoryId = $this->createRootCategory((string) ($store['root_category_name'] ?? $context->profile->getLabel()));
-        $this->tracker->record($context->runId, $profileCode, EntityTracker::TYPE_ROOT_CATEGORY, (string) $rootCategoryId, $viewCode . '_root');
+        $rootCategoryId = $this->ensureRootCategory(
+            $context,
+            (string) ($store['root_category_name'] ?? $context->profile->getLabel()),
+            $viewCode . '_root'
+        );
 
-        $group = $this->groupFactory->create();
-        $group->setWebsiteId($websiteId)
-            ->setName((string) ($store['group_name'] ?? $context->profile->getLabel()))
-            ->setRootCategoryId($rootCategoryId)
-            ->setCode($viewCode . '_group');
-        $this->groupResource->save($group);
-        $groupId = (int) $group->getId();
-        $this->tracker->record($context->runId, $profileCode, EntityTracker::TYPE_STORE_GROUP, (string) $groupId, $viewCode . '_group');
+        $groupId = $this->ensureGroup(
+            $context,
+            $viewCode . '_group',
+            (string) ($store['group_name'] ?? $context->profile->getLabel()),
+            $websiteId,
+            $rootCategoryId
+        );
 
         $view = $this->storeFactory->create();
         $view->setCode($viewCode)
@@ -96,17 +333,23 @@ class StoreGenerator implements GeneratorInterface
             ->setSortOrder(10);
         $this->storeResource->save($view);
         $viewId = (int) $view->getId();
-
-        $group->setDefaultStoreId($viewId);
-        $this->groupResource->save($group);
         $this->tracker->record($context->runId, $profileCode, EntityTracker::TYPE_STORE_VIEW, (string) $viewId, $viewCode);
+
+        $this->setGroupDefaultStore($groupId, $viewId);
 
         // Refresh in-memory store list so config writes + later phases see the new view.
         $this->storeManager->reinitStores();
 
-        $this->applyConfig($viewId, $store, (string) ($store['view_name'] ?? $context->profile->getLabel()), $output);
+        $this->applyViewConfig($viewId, $store, (string) ($store['view_name'] ?? $context->profile->getLabel()), $output);
 
-        $context->setStore(new StoreContext($websiteId, $groupId, $viewId, $rootCategoryId));
+        $context->setStore(new StoreContext(
+            $websiteId,
+            $groupId,
+            $viewId,
+            $rootCategoryId,
+            [$websiteId],
+            [$viewId => (string) ($store['locale'] ?? '')]
+        ));
         $this->hostMap->rebuild();
         $output->writeln(sprintf(
             '  <info>Store "%s" created (view %d, group %d, root category %d).</info>',
@@ -115,6 +358,28 @@ class StoreGenerator implements GeneratorInterface
             $groupId,
             $rootCategoryId
         ));
+    }
+
+    // ---------------------------------------------------------------- shared plumbing
+
+    private function ensureRootCategory(RunContext $context, string $name, string $naturalKey): int
+    {
+        $profileCode = $context->profile->getCode();
+        $existing = $this->tracker->findEntityId($profileCode, EntityTracker::TYPE_ROOT_CATEGORY, $naturalKey);
+        if ($existing !== null) {
+            return (int) $existing;
+        }
+
+        $rootCategoryId = $this->createRootCategory($name);
+        $this->tracker->record(
+            $context->runId,
+            $profileCode,
+            EntityTracker::TYPE_ROOT_CATEGORY,
+            (string) $rootCategoryId,
+            $naturalKey
+        );
+
+        return $rootCategoryId;
     }
 
     private function createRootCategory(string $name): int
@@ -147,17 +412,24 @@ class StoreGenerator implements GeneratorInterface
         return (int) $saved->getId();
     }
 
-    /** @param array<string, mixed> $store */
-    private function applyConfig(int $viewId, array $store, string $viewName, OutputInterface $output): void
+    /** @param array<string, mixed> $viewData */
+    private function applyViewConfig(int $viewId, array $viewData, string $viewName, OutputInterface $output): void
     {
         $scope = ScopeInterface::SCOPE_STORES;
         $this->configWriter->save('general/store_information/name', $viewName, $scope, $viewId);
 
-        if (($locale = (string) ($store['locale'] ?? '')) !== '') {
+        if (($locale = (string) ($viewData['locale'] ?? '')) !== '') {
             $this->configWriter->save('general/locale/code', $locale, $scope, $viewId);
         }
 
-        if (($host = (string) ($store['host'] ?? '')) !== '') {
+        // Per-view display currency (e.g. PLN on the Polish view of a EUR website). Falls back to
+        // the website's currency when absent. Needs a rate from the base currency in config.json.
+        if (($currency = (string) ($viewData['currency'] ?? '')) !== '') {
+            $this->configWriter->save('currency/options/default', $currency, $scope, $viewId);
+            $this->configWriter->save('currency/options/allow', $currency, $scope, $viewId);
+        }
+
+        if (($host = (string) ($viewData['host'] ?? '')) !== '') {
             // Match the existing base URL's scheme so the subdomain doesn't end up mixed http/https.
             $scheme = parse_url((string) $this->storeManager->getDefaultStoreView()->getBaseUrl(), PHP_URL_SCHEME) ?: 'https';
             $base = $scheme . '://' . rtrim($host, '/') . '/';
@@ -165,7 +437,7 @@ class StoreGenerator implements GeneratorInterface
             $this->configWriter->save('web/secure/base_url', $base, $scope, $viewId);
         }
 
-        $themeCode = (string) ($store['theme'] ?? '');
+        $themeCode = (string) ($viewData['theme'] ?? '');
         if ($themeCode !== '') {
             $theme = $this->themeProvider->getThemeByFullPath('frontend/' . $themeCode);
             if ($theme && $theme->getId()) {

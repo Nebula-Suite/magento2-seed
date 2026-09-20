@@ -18,9 +18,11 @@ use Magento\Sales\Api\OrderRepositoryInterface;
 use Magento\Store\Model\GroupFactory;
 use Magento\Store\Model\ResourceModel\Group as GroupResource;
 use Magento\Store\Model\ResourceModel\Store as StoreResource;
+use Magento\Store\Model\ResourceModel\Website as WebsiteResource;
 use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreFactory;
 use Magento\Store\Model\StoreManagerInterface;
+use Magento\Store\Model\WebsiteFactory;
 use Magento\Tax\Api\TaxClassRepositoryInterface;
 use Magento\Tax\Api\TaxRateRepositoryInterface;
 use Magento\Tax\Api\TaxRuleRepositoryInterface;
@@ -49,6 +51,8 @@ class Cleaner
         private readonly StoreResource $storeResource,
         private readonly GroupFactory $groupFactory,
         private readonly GroupResource $groupResource,
+        private readonly WebsiteFactory $websiteFactory,
+        private readonly WebsiteResource $websiteResource,
         private readonly ResourceConnection $resource,
         private readonly ValetEnvWriter $hostMap,
         private readonly Registry $registry,
@@ -71,7 +75,7 @@ class Cleaner
                 $bulkOrderIds[] = (int) $entry['entity_id'];
                 continue;
             }
-            if (in_array($entry['entity_type'], [EntityTracker::TYPE_STORE_VIEW, EntityTracker::TYPE_STORE_GROUP], true)) {
+            if (in_array($entry['entity_type'], [EntityTracker::TYPE_STORE_VIEW, EntityTracker::TYPE_STORE_GROUP, EntityTracker::TYPE_WEBSITE], true)) {
                 $touchedStores = true;
             }
             if ($this->remove($entry['entity_type'], $entry['entity_id'], $entry['natural_key'])) {
@@ -127,6 +131,8 @@ class Cleaner
                     return $this->deleteStoreView((int) $entityId);
                 case EntityTracker::TYPE_STORE_GROUP:
                     return $this->deleteStoreGroup((int) $entityId);
+                case EntityTracker::TYPE_WEBSITE:
+                    return $this->deleteWebsite((int) $entityId);
                 case EntityTracker::TYPE_ROOT_CATEGORY:
                     if ((int) $entityId <= 2) {
                         return false; // never the root-of-roots (1) or Default Category (2)
@@ -264,6 +270,27 @@ class Cleaner
             return false;
         }
         $this->groupResource->delete($group);
+
+        return true;
+    }
+
+    private function deleteWebsite(int $websiteId): bool
+    {
+        if ($websiteId <= 1) {
+            return false; // never admin (0) or the default website (1)
+        }
+        $website = $this->websiteFactory->create();
+        $this->websiteResource->load($website, $websiteId);
+        if (!$website->getId()) {
+            return false;
+        }
+        $this->websiteResource->delete($website);
+
+        // Drop the website-scoped config rows (display currency and anything a profile added).
+        $this->resource->getConnection()->delete(
+            $this->resource->getTableName('core_config_data'),
+            ['scope = ?' => ScopeInterface::SCOPE_WEBSITES, 'scope_id = ?' => $websiteId]
+        );
 
         return true;
     }
