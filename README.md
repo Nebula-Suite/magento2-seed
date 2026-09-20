@@ -13,6 +13,11 @@ install it with `--dev` and never deploy it to a production build.
 Laravel Valet host maps are opt-in: the writer only maintains `.valet-env.php` when that file
 already exists in the project root (create an empty one to opt in) or when `SEED_VALET=1` is set.
 
+UI translation packs install themselves: when a profile's store views use a locale other than
+en_US, the language-packs phase runs `composer require` for the vetted pack from
+`etc/language-packs.json` (the community-engineering family) and cleans the translation caches.
+Opt out per profile with `"language_packs": false` in store.json.
+
 ## CLI
 
 ```
@@ -34,7 +39,9 @@ bin/magento seed:verify   [--all]
 
 Bundled profiles: `demo` (simple smoke test), `shoes` + `furniture` (configurable), `wine` (simple,
 real bundled bottle imagery), `groceries` (Dutch/EU dataset: NL VAT with a reduced 9% class, all ten
-order recipes, bundled photography).
+order recipes, bundled photography), `nebula-qa` (multi-store flagship: an EU website with nl_NL,
+de_DE and pl_PL views plus an outlet store group, a UK website with en_GB, per-website display
+currency, EU + UK VAT).
 
 ## How it works
 
@@ -66,7 +73,7 @@ sibling section files merged by `ProfileLoader`:
 | `images.json` | `{ tags: { <tag>: {provider, query, count} } }` |
 | `customers.json` | `{ count, group_id }` |
 | `orders.json` | `{ count, items_per_order:[min,max], date_spread_days, payment_methods:[...], status_mix:{...}, bulk?:{count, items_per_order, status_mix} }` |
-| `store.json` | `{ group_name, root_category_name, view_code, view_name, theme, locale, host }` (multi-store; optional) |
+| `store.json` | single store `{ group_name, root_category_name, view_code, view_name, theme, locale, host }` or a topology `{ websites: [{code, name, currency?, groups: [{code, name, root_category_name?, views: [{code, name, locale, currency?, theme?, host?}]}]}], root_category_name, primary_view?, language_packs? }`. A group without its own `root_category_name` shares the profile root category (same catalog); one with it gets its own tree. `primary_view` is where customers, orders and CMS attach. See `profiles/nebula-qa/store.json`. |
 | `config.json` | `{ values: {<config/path>: value}, currency: {base?, default?, allow:[...], rates:{FROM:{TO:rate}}} }` |
 | `tax.json` | `{ rates:[{code,country,rate,class}], reduced_product_class?, reduced_product_share?, standard_rule?, reduced_rule? }` |
 | `cms.json` | `{ pages:[{identifier,title,content,content_heading?,layout?}], blocks:[{identifier,title,content}] }` |

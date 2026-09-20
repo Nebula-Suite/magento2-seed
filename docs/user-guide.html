@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Seed user guide</title>
+<style>
+:root{--bg:#fbfbfa;--fg:#1c1b19;--muted:#6b6862;--line:#e3e0da;--surface:#fff;--code:#f3f1ee;
+--ok:#1e6b3a;--okb:#e8f5ec;--wn:#8a5a00;--wnb:#fdf4e0;--ac:#1a5fb4;--acb:#eaf1fb;--bad:#a02c2c;--badb:#fbeaea}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#16151a;--fg:#e8e6e3;--muted:#9b978f;
+--line:#2f2d34;--surface:#1e1d23;--code:#26252b;--ok:#8fd6a6;--okb:#1c2f22;--wn:#ffcf70;--wnb:#332a14;
+--ac:#8ab4f8;--acb:#1c2a3f;--bad:#f2a3a3;--badb:#3a1e1e}}
+:root[data-theme=dark]{--bg:#16151a;--fg:#e8e6e3;--muted:#9b978f;--line:#2f2d34;--surface:#1e1d23;
+--code:#26252b;--ok:#8fd6a6;--okb:#1c2f22;--wn:#ffcf70;--wnb:#332a14;--ac:#8ab4f8;--acb:#1c2a3f;
+--bad:#f2a3a3;--badb:#3a1e1e}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--fg);margin:0;
+font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.w{max-width:52rem;margin:0 auto;padding:2rem 1.4rem 5rem}
+a{color:var(--ac)}
+h1{font-size:1.6rem;line-height:1.25;letter-spacing:-.02em;margin:.3rem 0 .5rem}
+h2{font-size:.95rem;margin:2.8rem 0 .6rem;padding-bottom:.3rem;border-bottom:1px solid var(--line);
+letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:600}
+h3{font-size:1.05rem;margin:1.4rem 0 .3rem}
+p{margin:.7rem 0}ul,ol{margin:.5rem 0;padding-left:1.2rem}li{margin:.3rem 0}
+code{background:var(--code);padding:.12em .38em;border-radius:4px;
+font:.86em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:.8rem 1rem;
+overflow-x:auto;font:.84em/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+pre code{background:none;padding:0}
+.lede{font-size:1.02rem}
+.eyebrow{font:.75rem ui-monospace,SFMono-Regular,Menlo,monospace;text-transform:uppercase;
+letter-spacing:.08em;color:var(--muted);margin:0}
+.callout{border-left:3px solid var(--ac);background:var(--acb);border-radius:0 8px 8px 0;
+padding:.7rem 1rem;margin:.9rem 0;font-size:.95rem}
+.callout.warn{border-color:var(--wn);background:var(--wnb)}
+.callout.ok{border-color:var(--ok);background:var(--okb)}
+table{border-collapse:collapse;width:100%;margin:.8rem 0;font-size:.92rem}
+th,td{border:1px solid var(--line);padding:.45rem .7rem;text-align:left;vertical-align:top}
+th{background:var(--code);font-weight:600}
+.tablewrap{overflow-x:auto}
+details{background:var(--surface);border:1px solid var(--line);border-radius:10px;
+padding:.6rem 1rem;margin:.8rem 0}
+summary{cursor:pointer;font-weight:600}
+details[open] summary{margin-bottom:.5rem}
+.foot{margin-top:3rem;font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);padding-top:.8rem}
+</style>
+</head>
+<body>
+<div class="w">
+
+<p class="eyebrow">Siteation_Seed &middot; user guide &middot; written 2026-09-20</p>
+<h1>Filling a Magento shop with trustworthy test data</h1>
+<p class="lede">One command builds a complete, believable store from a profile: catalog, customers, orders in every state, taxes, CMS content, and if the profile asks for it, whole websites with their own languages and currencies. A second command removes exactly what the first created. A third tells you which admin grids still have no data.</p>
+
+<h2>What you get</h2>
+<ul>
+  <li><b>Deterministic.</b> The same profile and seed produce the same store, every time. Two machines running <code>seed:generate --profile=nebula-qa</code> get identical data, so a bug report can say "order 000000012" and mean it.</li>
+  <li><b>Real orders.</b> Orders go through Magento's actual checkout path, then get invoiced, shipped and refunded through the real service APIs. Stock, indexers and reports come out correct because nothing was faked into tables.</li>
+  <li><b>Exact teardown.</b> Every created entity is recorded. <code>seed:clean</code> removes precisely that set, store views, websites and their configuration included, and never touches data that was already there.</li>
+  <li><b>Multi store, multi language.</b> A profile can create whole websites with store groups and store views, each view with its own locale, currency and theme. UI translation packs install automatically.</li>
+</ul>
+
+<h2>Install</h2>
+<pre><code>composer require siteation/magento2-seed:1.0.x-dev --dev
+bin/magento module:enable Siteation_Seed
+bin/magento setup:upgrade</code></pre>
+<p>Needs PHP 8.3 or 8.4 on Magento Open Source or Mage-OS. It is a development tool: install it with <code>--dev</code> and keep it out of production builds. <code>seed:generate</code> refuses to run on a production-mode install unless you pass <code>--force</code>.</p>
+
+<h2>Quick start</h2>
+<pre><code>bin/magento seed:profiles:list                 # what can I build?
+bin/magento seed:generate --profile=nebula-qa  # build it
+bin/magento indexer:reindex &amp;&amp; bin/magento cache:flush
+bin/magento seed:verify                        # which grids still lack data?
+bin/magento seed:clean --profile=nebula-qa     # remove exactly what was built</code></pre>
+<p><code>seed:generate --fresh</code> cleans the profile first and rebuilds it. <code>--seed=N</code> overrides the profile's seed when you want a different but equally reproducible dataset.</p>
+
+<h2>The bundled profiles</h2>
+<div class="tablewrap"><table>
+<tr><th>Profile</th><th>What it builds</th></tr>
+<tr><td><code>demo</code></td><td>Small smoke test: 8 categories, ~16 simple products, 8 customers, 15 orders. Seconds to build.</td></tr>
+<tr><td><code>shoes</code></td><td>Configurable products (size x colour axes), 25 customers, 60 orders plus 300 fast bulk orders.</td></tr>
+<tr><td><code>furniture</code></td><td>Configurable products (material x colour), 20 customers, 40 orders.</td></tr>
+<tr><td><code>wine</code></td><td>Simple products with real names and vintages, bundled bottle photography.</td></tr>
+<tr><td><code>groceries</code></td><td>Dutch/EU dataset: NL VAT with a reduced 9% class, Dutch payment titles, all ten order recipes.</td></tr>
+<tr><td><code>nebula-qa</code></td><td>The multi-store flagship. Two websites, four languages, five store views. Described below.</td></tr>
+</table></div>
+
+<h2>The nebula-qa store: two websites, four languages</h2>
+<p>This is the profile to use when you want to test anything that depends on scope: per-website prices and currency, per-view language, tax by country, or how an admin grid behaves with more than one website in play.</p>
+<div class="tablewrap"><table>
+<tr><th>Website</th><th>Store group</th><th>Store view</th><th>Locale</th><th>Currency</th></tr>
+<tr><td rowspan="4">Nebula QA EU (<code>qa_eu</code>)</td><td rowspan="3">EU Shop</td><td><code>qa_eu_nl</code></td><td>nl_NL</td><td>EUR</td></tr>
+<tr><td><code>qa_eu_de</code></td><td>de_DE</td><td>EUR (inherited)</td></tr>
+<tr><td><code>qa_eu_pl</code></td><td>pl_PL</td><td>PLN (view override)</td></tr>
+<tr><td>EU Outlet (own catalog tree)</td><td><code>qa_outlet_nl</code></td><td>nl_NL</td><td>EUR (inherited)</td></tr>
+<tr><td>Nebula QA UK (<code>qa_uk</code>)</td><td>UK Shop</td><td><code>qa_uk_en</code></td><td>en_GB</td><td>GBP</td></tr>
+</table></div>
+<p>The EU Shop and the UK Shop share one catalog (the "Nebula QA Catalog" root); the EU Outlet is a separate store group with its own, deliberately empty, catalog tree, there to prove the multi-shop scope shape. Tax covers NL 21%, DE 19%, PL 23% and UK 20%, plus a reduced Dutch 9% class on a share of the products. Customers, orders and CMS content attach to the primary view (<code>qa_eu_nl</code>).</p>
+<div class="callout">Prices are global scope, so the base currency stays whatever your install uses. The websites set display currency (EUR, GBP, and PLN on the Polish view) and the profile ships the exchange rates that make the storefront switcher work.</div>
+
+<h2>Languages and translation packs</h2>
+<p>Magento ships no translations of its own. A store view with a nl_NL locale renders English buttons and labels until a language pack is installed. The generator closes that gap itself: right after creating store views it checks every locale the profile uses, and runs <code>composer require</code> for any missing pack from the vetted map in <code>etc/language-packs.json</code> (nl_NL, de_DE, pl_PL and en_GB today, all from the maintained community-engineering family). Then it cleans the translation caches.</p>
+<ul>
+  <li>Opt out per profile with <code>"language_packs": false</code> in store.json.</li>
+  <li>If Composer fails (no network, broken credentials), generation continues and tells you the exact command to run by hand. The store works; those views just keep English chrome until the pack lands.</li>
+  <li><code>seed:clean</code> deliberately leaves packs installed. Another store view may have started using the locale, and an extra pack is harmless.</li>
+  <li>Adding a locale: verify a maintained pack exists on Packagist, add one line to <code>etc/language-packs.json</code>.</li>
+</ul>
+
+<h2>Building your own multi-store profile</h2>
+<p>A profile is a folder under <code>profiles/</code>. The store topology lives in <code>store.json</code>:</p>
+<pre><code>{
+    "root_category_name": "My Catalog",
+    "primary_view": "eu_nl",
+    "websites": [
+        {
+            "code": "eu", "name": "EU Website", "currency": "EUR",
+            "groups": [
+                {
+                    "code": "eu_shop", "name": "EU Shop",
+                    "views": [
+                        { "code": "eu_nl", "name": "EU (Nederlands)", "locale": "nl_NL", "theme": "Siteation/Nft" },
+                        { "code": "eu_pl", "name": "EU (Polski)", "locale": "pl_PL", "currency": "PLN" }
+                    ]
+                },
+                {
+                    "code": "eu_outlet", "name": "Outlet", "root_category_name": "Outlet",
+                    "views": [ { "code": "outlet_nl", "name": "Outlet NL", "locale": "nl_NL" } ]
+                }
+            ]
+        }
+    ]
+}</code></pre>
+<ul>
+  <li>A group <b>without</b> its own <code>root_category_name</code> shares the profile's root category, so it sells the same catalog. A group <b>with</b> one gets its own tree.</li>
+  <li><code>primary_view</code> (default: the first view) is where customers, orders and CMS attach. The catalog is assigned to every website in the topology.</li>
+  <li>Per-view <code>currency</code> overrides the website's display currency. Ship a matching exchange rate in config.json or the currency switcher throws.</li>
+  <li>Every code must be unique. <code>seed:profile:validate --profile=X</code> checks the topology before you run a generate.</li>
+  <li>The older single-store shape (<code>view_code</code>, <code>group_name</code>, and so on) still works for one-view profiles.</li>
+</ul>
+
+<h2>The verify gate</h2>
+<p><code>seed:verify</code> walks a manifest of admin grids (<code>etc/seed-verify.json</code>), one line per grid with the minimum row count a fully seeded shop must have, and exits red while any grid is below its minimum. Use it two ways:</p>
+<ul>
+  <li>As the <b>definition of done</b> for the sample data programme: a failing line is a grid the generator does not fill yet.</li>
+  <li>As a <b>health check</b> after installing a shop: <code>seed:verify --all</code> lists every grid with its count.</li>
+</ul>
+
+<h2>Teardown</h2>
+<pre><code>bin/magento seed:clean --profile=nebula-qa   # everything the profile created
+bin/magento seed:clean --run=&lt;run id&gt;        # one specific generate run</code></pre>
+<p>Removal is surgical and ordered children before parents: orders, then customers, then products, then categories, then store views, groups and websites, including their configuration rows and any exchange rates the run added. Pre-existing data is never touched; a tax class another catalog still uses is left alone.</p>
+
+<h2>When something goes wrong</h2>
+<details><summary>Generate refuses to run: "Refusing to seed fake data in production mode."</summary>
+<p>The install is in production mode. This tool creates fictional customers and orders; that refusal is the point. If the install genuinely is a throwaway, re-run with <code>--force</code>.</p></details>
+<details><summary>Composer fails during the language-packs phase.</summary>
+<p>Generation continues without the packs and prints the exact <code>composer require</code> line to run by hand. The usual causes are no network or broken credentials in <code>~/.composer/auth.json</code> (composer names the bad entry in its error). Fix, run the printed command, then <code>bin/magento cache:clean translate block_html full_page</code>.</p></details>
+<details><summary>Product save fails with "Not enough permissions to edit the product field".</summary>
+<p>A field-level ACL module (Nebula Roles among them) guards product writes in the adminhtml area, and a CLI process has no admin session. The commands run in the crontab area for exactly this reason. If you see this from your own scripts, declare <code>crontab</code> as the area, not <code>adminhtml</code>.</p></details>
+<details><summary>The new store views are not reachable in the browser.</summary>
+<p>Views without their own <code>host</code> share the default base URL and are reached through the store switcher or <code>?___store=</code>. To give a view its own subdomain, set <code>host</code> on the view, and on Laravel Valet opt in to the host map by creating an empty <code>.valet-env.php</code> in the project root (or export <code>SEED_VALET=1</code>) before generating.</p></details>
+<details><summary>The storefront shows no products after generating.</summary>
+<p>Reindex and flush: <code>bin/magento indexer:reindex &amp;&amp; bin/magento cache:flush</code>. The generate command prints this reminder because it does not run them for you.</p></details>
+
+<p class="foot">docs/user-guide.html &middot; Siteation/magento2-seed &middot; written 2026-09-20, describing the module as of that date. The README covers the full profile format; etc/seed-verify.json and etc/language-packs.json are the two manifests a user may want to extend.</p>
+
+</div>
+</body>
+</html>
