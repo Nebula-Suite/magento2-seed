@@ -58,7 +58,8 @@ class Cleaner
         private readonly Registry $registry,
         private readonly TaxRateRepositoryInterface $taxRateRepository,
         private readonly TaxRuleRepositoryInterface $taxRuleRepository,
-        private readonly TaxClassRepositoryInterface $taxClassRepository
+        private readonly TaxClassRepositoryInterface $taxClassRepository,
+        private readonly ExtrasRemover $extrasRemover
     ) {
     }
 
@@ -150,7 +151,7 @@ class Cleaner
                 case EntityTracker::TYPE_CURRENCY_RATE:
                     return $this->deleteCurrencyRate($naturalKey);
                 default:
-                    return false;
+                    return $this->extrasRemover->remove($type, $entityId, $naturalKey);
             }
         } catch (NoSuchEntityException) {
             return false; // already gone (e.g. parent category removed its children)

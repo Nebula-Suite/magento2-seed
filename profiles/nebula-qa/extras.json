@@ -1,0 +1,86 @@
+{
+    "customer_groups": [
+        { "name": "QA Wholesale" },
+        { "name": "QA VIP" }
+    ],
+    "sales_extras": {
+        "transactions": true,
+        "gift_message_share": 0.25
+    },
+    "engagement": {
+        "wishlist_share": 0.5,
+        "wishlist_items": 2,
+        "compare_customers": 3,
+        "compare_items": 3,
+        "price_alerts": 4
+    },
+    "newsletter": {
+        "customer_share": 0.6,
+        "guests": 6,
+        "template_code": "qa-newsletter",
+        "template_subject": "News from the QA store"
+    },
+    "marketing": {
+        "cart_rules": [
+            {
+                "name": "QA 10 percent off",
+                "coupon": "QA10",
+                "discount": 10,
+                "action": "by_percent",
+                "generated_coupons": { "prefix": "QA-", "count": 6 }
+            },
+            {
+                "name": "QA free shipping over 75",
+                "discount": 0,
+                "action": "by_percent",
+                "free_shipping": true,
+                "min_subtotal": 75
+            }
+        ],
+        "catalog_rules": [
+            { "name": "QA seasonal 15 percent", "discount": 15, "action": "by_percent" }
+        ]
+    },
+    "search": {
+        "terms": [
+            { "text": "lamp", "results": 5, "popularity": 62 },
+            { "text": "desk", "results": 5, "popularity": 48 },
+            { "text": "pan", "results": 5, "popularity": 35 },
+            { "text": "plaid", "results": 5, "popularity": 21 },
+            { "text": "shelf", "results": 5, "popularity": 18 },
+            { "text": "teller", "results": 5, "popularity": 12 },
+            { "text": "lampa", "results": 5, "popularity": 9 },
+            { "text": "bureau", "results": 5, "popularity": 8 }
+        ],
+        "zero_terms": ["hoverboard", "playstation", "perfume"],
+        "synonyms": [
+            ["lamp", "light", "luminaire"],
+            ["desk", "bureau", "workstation"],
+            ["throw", "blanket", "plaid"]
+        ]
+    },
+    "msi": {
+        "sources": [
+            { "code": "qa_amsterdam", "name": "QA Warehouse Amsterdam", "country": "NL", "postcode": "1012 AB" },
+            { "code": "qa_london", "name": "QA Warehouse London", "country": "GB", "postcode": "EC1A 1AA" }
+        ],
+        "qty": 25,
+        "products": 10
+    },
+    "sitemap": {
+        "filename": "sitemap_qa.xml",
+        "path": "/"
+    },
+    "variables": [
+        {
+            "code": "qa_support_email",
+            "name": "QA support email",
+            "html": "<a href=\"mailto:support@example.com\">support@example.com</a>",
+            "plain": "support@example.com"
+        }
+    ],
+    "media_assets": {
+        "count": 10,
+        "source_tag": "wine-red"
+    }
+}

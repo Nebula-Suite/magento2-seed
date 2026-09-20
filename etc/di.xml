@@ -27,10 +27,20 @@
                 <item name="catalog" xsi:type="object">Siteation\Seed\Model\Generator\ProductGenerator</item>
                 <item name="tax" xsi:type="object">Siteation\Seed\Model\Generator\TaxGenerator</item>
                 <item name="customers" xsi:type="object">Siteation\Seed\Model\Generator\CustomerGenerator</item>
+                <item name="customerGroups" xsi:type="object">Siteation\Seed\Model\Generator\CustomerGroupGenerator</item>
                 <item name="orders" xsi:type="object">Siteation\Seed\Model\Generator\OrderGenerator</item>
                 <item name="bulkOrders" xsi:type="object">Siteation\Seed\Model\Generator\BulkOrderGenerator</item>
+                <item name="salesExtras" xsi:type="object">Siteation\Seed\Model\Generator\SalesExtrasGenerator</item>
+                <item name="engagement" xsi:type="object">Siteation\Seed\Model\Generator\EngagementGenerator</item>
+                <item name="newsletter" xsi:type="object">Siteation\Seed\Model\Generator\NewsletterGenerator</item>
+                <item name="marketing" xsi:type="object">Siteation\Seed\Model\Generator\MarketingGenerator</item>
+                <item name="msi" xsi:type="object">Siteation\Seed\Model\Generator\MsiGenerator</item>
+                <item name="searchContent" xsi:type="object">Siteation\Seed\Model\Generator\SearchContentGenerator</item>
+                <item name="siteExtras" xsi:type="object">Siteation\Seed\Model\Generator\SiteExtrasGenerator</item>
+                <item name="mediaAssets" xsi:type="object">Siteation\Seed\Model\Generator\MediaAssetGenerator</item>
                 <item name="cms" xsi:type="object">Siteation\Seed\Model\Generator\CmsGenerator</item>
                 <item name="urlRewrites" xsi:type="object">Siteation\Seed\Model\Generator\UrlRewriteGenerator</item>
+                <item name="translations" xsi:type="object">Siteation\Seed\Model\Generator\TranslationGenerator</item>
             </argument>
         </arguments>
     </type>
