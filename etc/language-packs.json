@@ -1,0 +1,9 @@
+{
+    "comment": "Vetted UI translation packs per locale, all from the community-engineering family (the Magento community Crowdin export; nl_NL 1M+ installs, de_DE and pl_PL updated in 2026). en_US never needs a pack. Add a locale here only after checking the package exists and is maintained on Packagist.",
+    "packs": {
+        "nl_NL": "community-engineering/language-nl_nl",
+        "de_DE": "community-engineering/language-de_de",
+        "pl_PL": "community-engineering/language-pl_pl",
+        "en_GB": "community-engineering/language-en_gb"
+    }
+}
