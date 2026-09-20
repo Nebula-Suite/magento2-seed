@@ -1,0 +1,13 @@
+{
+    "standard_rule": "Nebula QA VAT standard",
+    "reduced_rule": "Nebula QA VAT reduced",
+    "reduced_product_class": "Nebula QA Reduced VAT 9%",
+    "reduced_product_share": 0.3,
+    "rates": [
+        { "code": "QA-NL-BTW-21", "country": "NL", "rate": 21.0, "class": "standard" },
+        { "code": "QA-DE-UST-19", "country": "DE", "rate": 19.0, "class": "standard" },
+        { "code": "QA-PL-VAT-23", "country": "PL", "rate": 23.0, "class": "standard" },
+        { "code": "QA-GB-VAT-20", "country": "GB", "rate": 20.0, "class": "standard" },
+        { "code": "QA-NL-BTW-9", "country": "NL", "rate": 9.0, "class": "reduced" }
+    ]
+}

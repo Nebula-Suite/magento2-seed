@@ -1,0 +1,60 @@
+{
+    "code": "nebula-qa",
+    "label": "Nebula QA (EU + UK)",
+    "seed": 42,
+    "reference_date": "2026-09-01",
+    "categories": [
+        {
+            "name": "Living",
+            "url_key": "qa-living",
+            "children": [
+                { "name": "Lighting", "url_key": "qa-lighting" },
+                { "name": "Textiles", "url_key": "qa-textiles" }
+            ]
+        },
+        {
+            "name": "Kitchen",
+            "url_key": "qa-kitchen",
+            "children": [
+                { "name": "Cookware", "url_key": "qa-cookware" },
+                { "name": "Tableware", "url_key": "qa-tableware" }
+            ]
+        },
+        {
+            "name": "Workspace",
+            "url_key": "qa-workspace",
+            "children": [
+                { "name": "Desks", "url_key": "qa-desks" },
+                { "name": "Storage", "url_key": "qa-storage" }
+            ]
+        }
+    ],
+    "products": {
+        "per_category": 5,
+        "price": [15, 180],
+        "image_tag": "qa",
+        "adjectives": ["Nordic", "Compact", "Modular", "Everyday", "Studio", "Classic"],
+        "nouns": ["Lamp", "Throw", "Pan", "Plate", "Desk", "Shelf"]
+    },
+    "customers": {
+        "count": 12,
+        "group_id": 1
+    },
+    "orders": {
+        "count": 30,
+        "items_per_order": [1, 4],
+        "date_spread_days": 240,
+        "status_mix": {
+            "pending": 2,
+            "processing": 3,
+            "complete": 6,
+            "closed": 2,
+            "canceled": 2,
+            "holded": 1,
+            "payment_review": 1,
+            "partially_invoiced": 2,
+            "partially_shipped": 2,
+            "partially_refunded": 2
+        }
+    }
+}

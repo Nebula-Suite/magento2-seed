@@ -1,0 +1,37 @@
+{
+    "currency": {
+        "default": "EUR",
+        "allow": ["EUR"],
+        "rates": {
+            "EUR": { "EUR": 1.0, "GBP": 0.86, "PLN": 4.30, "USD": 1.09 }
+        }
+    },
+    "values": {
+        "general/country/default": "NL",
+        "general/locale/timezone": "Europe/Amsterdam",
+        "general/locale/firstday": "1",
+        "general/locale/weekend": "6,0",
+
+        "general/store_information/phone": "+31 20 240 0100",
+        "general/store_information/country_id": "NL",
+        "general/store_information/postcode": "1012 AB",
+        "general/store_information/city": "Amsterdam",
+        "general/store_information/street_line1": "Damrak 1",
+        "general/store_information/merchant_vat_number": "NL861234567B01",
+
+        "shipping/origin/country_id": "NL",
+        "shipping/origin/postcode": "1012 AB",
+        "shipping/origin/city": "Amsterdam",
+        "shipping/origin/street_line1": "Damrak 1",
+
+        "payment/checkmo/active": "1",
+        "payment/banktransfer/active": "1",
+        "payment/cashondelivery/active": "1",
+        "payment/purchaseorder/active": "1",
+
+        "carriers/flatrate/active": "1",
+        "carriers/flatrate/price": "4.95",
+        "carriers/freeshipping/active": "1",
+        "carriers/freeshipping/free_shipping_subtotal": "75"
+    }
+}

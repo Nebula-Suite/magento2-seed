@@ -1,0 +1,44 @@
+{
+    "root_category_name": "Nebula QA Catalog",
+    "primary_view": "qa_eu_nl",
+    "websites": [
+        {
+            "code": "qa_eu",
+            "name": "Nebula QA EU",
+            "currency": "EUR",
+            "groups": [
+                {
+                    "code": "qa_eu_shop",
+                    "name": "EU Shop",
+                    "views": [
+                        { "code": "qa_eu_nl", "name": "EU Shop (Nederlands)", "locale": "nl_NL", "theme": "Siteation/Nft" },
+                        { "code": "qa_eu_de", "name": "EU Shop (Deutsch)", "locale": "de_DE", "theme": "Siteation/Nft" },
+                        { "code": "qa_eu_pl", "name": "EU Shop (Polski)", "locale": "pl_PL", "currency": "PLN", "theme": "Siteation/Nft" }
+                    ]
+                },
+                {
+                    "code": "qa_eu_outlet",
+                    "name": "EU Outlet",
+                    "root_category_name": "Nebula QA Outlet",
+                    "views": [
+                        { "code": "qa_outlet_nl", "name": "Outlet (Nederlands)", "locale": "nl_NL", "theme": "Siteation/Nft" }
+                    ]
+                }
+            ]
+        },
+        {
+            "code": "qa_uk",
+            "name": "Nebula QA UK",
+            "currency": "GBP",
+            "groups": [
+                {
+                    "code": "qa_uk_shop",
+                    "name": "UK Shop",
+                    "views": [
+                        { "code": "qa_uk_en", "name": "UK Shop", "locale": "en_GB", "theme": "Siteation/Nft" }
+                    ]
+                }
+            ]
+        }
+    ]
+}
