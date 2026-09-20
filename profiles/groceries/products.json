@@ -1,0 +1,45 @@
+{
+    "mode": "simple",
+    "attribute_set": "Siteation Groceries",
+    "per_category": 10,
+    "price": [1, 9],
+    "image_tag": "grocery",
+    "fixed_attributes": {
+        "grocery_unit": ["Each", "500 g", "1 kg", "1 L", "Pack"],
+        "grocery_storage": ["Ambient", "Chilled", "Frozen"]
+    },
+    "name_pool_by_category": {
+        "grocery-vegetables": [
+            "Cabbage", "Carrot", "Cauliflower", "Broccoli", "Spinach", "Tomato",
+            "Potato", "Onion", "Cucumber", "Bell Pepper", "Zucchini", "Lettuce"
+        ],
+        "grocery-fruits": [
+            "Apple", "Avocado", "Banana", "Lemon", "Orange", "Strawberries",
+            "Grapes", "Mango", "Pineapple", "Blueberries", "Pear", "Kiwi"
+        ],
+        "grocery-beverages": [
+            "Budweiser Beer", "Heineken Beer", "Orange Fanta", "Cola Classic",
+            "Sparkling Water", "Iced Tea", "Ginger Ale", "Lemonade", "Energy Drink", "Tonic Water"
+        ],
+        "grocery-dairy-eggs": [
+            "Free-Range Eggs", "Whole Milk", "Greek Yogurt", "Cheddar Cheese", "Butter",
+            "Mozzarella", "Sour Cream", "Cottage Cheese", "Almond Milk", "Parmesan"
+        ],
+        "grocery-fast-food": [
+            "Beef Burger", "Margherita Pizza", "Chicken Nuggets", "French Fries", "Hot Dog",
+            "Spring Rolls", "Cheese Sandwich", "Chicken Wrap", "Onion Rings", "Loaded Nachos"
+        ],
+        "grocery-bakery": [
+            "Sourdough Loaf", "Whole Wheat Bread", "Croissant", "Baguette", "Bagels",
+            "Chocolate Muffin", "Cinnamon Roll", "Dinner Rolls", "Ciabatta", "Banana Bread"
+        ],
+        "grocery-meat-seafood": [
+            "Chicken Leg Piece", "Crab Legs", "Fish Fillet", "Salmon", "Beef Steak",
+            "Pork Chops", "Shrimp", "Minced Beef", "Chicken Breast", "Lamb Cutlets"
+        ],
+        "grocery-fresh-juices": [
+            "Green Juice", "Orange Juice", "Apple Juice", "Carrot Juice", "Beetroot Juice",
+            "Watermelon Juice", "Mango Smoothie", "Berry Blast", "Celery Juice", "Pineapple Juice"
+        ]
+    }
+}

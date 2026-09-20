@@ -1,0 +1,27 @@
+{
+    "definitions": [
+        {
+            "code": "furniture_material",
+            "label": "Material",
+            "input": "select",
+            "options": ["Oak", "Walnut", "Pine", "Metal", "Fabric", "Leather", "Rattan"]
+        },
+        {
+            "code": "furniture_room",
+            "label": "Room",
+            "input": "select",
+            "options": ["Living Room", "Bedroom", "Office", "Dining", "Outdoor"]
+        },
+        {
+            "code": "color",
+            "label": "Color",
+            "input": "select",
+            "options": ["Black", "White", "Grey", "Brown", "Beige", "Green"]
+        }
+    ],
+    "set": {
+        "name": "Siteation Furniture",
+        "based_on": "Default",
+        "attributes": ["furniture_room", "furniture_material", "color"]
+    }
+}

@@ -1,0 +1,10 @@
+[
+    { "name": "Vegetables", "url_key": "grocery-vegetables" },
+    { "name": "Fruits", "url_key": "grocery-fruits" },
+    { "name": "Beverages", "url_key": "grocery-beverages" },
+    { "name": "Dairy & Eggs", "url_key": "grocery-dairy-eggs" },
+    { "name": "Fast Food", "url_key": "grocery-fast-food" },
+    { "name": "Bread & Bakery", "url_key": "grocery-bakery" },
+    { "name": "Meat & Seafood", "url_key": "grocery-meat-seafood" },
+    { "name": "Fresh Juices", "url_key": "grocery-fresh-juices" }
+]

@@ -1,0 +1,23 @@
+{
+    "count": 50,
+    "items_per_order": [2, 8],
+    "date_spread_days": 240,
+    "payment_methods": ["checkmo", "banktransfer", "cashondelivery", "purchaseorder"],
+    "status_mix": {
+        "pending": 1,
+        "processing": 2,
+        "complete": 6,
+        "closed": 1,
+        "canceled": 1,
+        "holded": 1,
+        "payment_review": 1,
+        "partially_invoiced": 1,
+        "partially_shipped": 1,
+        "partially_refunded": 1
+    },
+    "bulk": {
+        "count": 400,
+        "items_per_order": [2, 10],
+        "status_mix": { "complete": 6, "processing": 2, "pending": 1, "closed": 1 }
+    }
+}

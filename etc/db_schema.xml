@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <table name="siteation_seed_entity" resource="default" engine="innodb"
+           comment="Tracks entities created by the sample data generator for exact teardown">
+        <column xsi:type="int" name="entry_id" unsigned="true" nullable="false" identity="true"
+                comment="Entry ID"/>
+        <column xsi:type="varchar" name="run_id" nullable="false" length="64"
+                comment="Generation run id (hash of profile+seed)"/>
+        <column xsi:type="varchar" name="profile" nullable="false" length="64"
+                comment="Profile code, e.g. shoes"/>
+        <column xsi:type="varchar" name="entity_type" nullable="false" length="32"
+                comment="attribute|attribute_set|category|product|customer|order|cms_page|cms_block"/>
+        <column xsi:type="varchar" name="entity_id" nullable="false" length="64"
+                comment="Magento entity id (string to hold all id shapes)"/>
+        <column xsi:type="varchar" name="natural_key" nullable="false" length="255"
+                comment="SKU/email/url-key — used for idempotent re-runs"/>
+        <column xsi:type="timestamp" name="created_at" on_update="false" nullable="false" default="CURRENT_TIMESTAMP"
+                comment="Row creation (real clock; not part of determinism)"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="entry_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="SITEATION_SEED_ENTITY_PROFILE_TYPE_NATURAL_KEY">
+            <column name="profile"/>
+            <column name="entity_type"/>
+            <column name="natural_key"/>
+        </constraint>
+        <index referenceId="SITEATION_SEED_ENTITY_RUN_ID" indexType="btree">
+            <column name="run_id"/>
+        </index>
+        <index referenceId="SITEATION_SEED_ENTITY_PROFILE" indexType="btree">
+            <column name="profile"/>
+        </index>
+    </table>
+</schema>

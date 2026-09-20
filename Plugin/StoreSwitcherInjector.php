@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Siteation\Seed\Plugin;
+
+use Magento\Framework\App\Response\Http as HttpResponse;
+use Magento\Framework\Escaper;
+use Magento\Store\Model\StoreManagerInterface;
+
+/**
+ * Injects a dev "super sample site" switcher bar before </body> on every rendered storefront page.
+ *
+ * Injected in a before-sendResponse plugin (not layout, not a render plugin) on purpose:
+ *  - the NFT base-layout-reset strips module <block> directives, so a layout block never renders;
+ *  - doing it at send time runs on every request, Full Page Cache hit OR miss, so it never depends on
+ *    being cached (which caused it to appear only on cache misses).
+ * A marker comment guards against double injection.
+ */
+class StoreSwitcherInjector
+{
+    private const MARKER = '<!--siteation-seed-switcher-->';
+
+    public function __construct(
+        private readonly StoreManagerInterface $storeManager,
+        private readonly Escaper $escaper
+    ) {
+    }
+
+    public function beforeSendResponse(HttpResponse $subject): void
+    {
+        $body = $subject->getBody();
+        if (!is_string($body) || str_contains($body, self::MARKER) || !str_contains($body, '</body>')) {
+            return;
+        }
+        if (!$this->isHtml($subject)) {
+            return;
+        }
+
+        $html = $this->buildHtml();
+        if ($html !== '') {
+            $subject->setBody(str_replace('</body>', self::MARKER . $html . '</body>', $body));
+        }
+    }
+
+    private function isHtml(HttpResponse $response): bool
+    {
+        $header = $response->getHeader('Content-Type');
+
+        return !$header || str_contains((string) $header->getFieldValue(), 'text/html');
+    }
+
+    private function buildHtml(): string
+    {
+        $currentId = (int) $this->storeManager->getStore()->getId();
+        $links = [];
+        foreach ($this->storeManager->getStores() as $store) {
+            if (!$store->getIsActive()) {
+                continue;
+            }
+            $name = $this->escaper->escapeHtml((string) $store->getName());
+            if ((int) $store->getId() === $currentId) {
+                $links[] = '<span style="padding:4px 10px;border-radius:999px;background:#c8693f;color:#fff;font-weight:700">'
+                    . $name . '</span>';
+            } else {
+                $url = $this->escaper->escapeUrl((string) $store->getBaseUrl());
+                $links[] = '<a href="' . $url . '" style="padding:4px 10px;border-radius:999px;'
+                    . 'background:#2e5d4b;color:#fff;text-decoration:none">' . $name . '</a>';
+            }
+        }
+
+        if (count($links) < 2) {
+            return '';
+        }
+
+        return '<div style="position:fixed;left:0;right:0;bottom:0;z-index:99999;display:flex;flex-wrap:wrap;'
+            . "align-items:center;gap:8px;padding:8px 14px;background:#1b2924;color:#f6f3ec;"
+            . "font:12px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;"
+            . 'box-shadow:0 -6px 18px -12px rgba(0,0,0,.6)">'
+            . '<strong style="letter-spacing:.06em;text-transform:uppercase;font-size:11px;opacity:.8">'
+            . 'Sample stores</strong>' . implode('', $links) . '</div>';
+    }
+}

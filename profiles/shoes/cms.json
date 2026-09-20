@@ -1,0 +1,23 @@
+{
+    "pages": [
+        {
+            "identifier": "about-the-shoe-store",
+            "title": "About the Shoe Store",
+            "content_heading": "Built for every step",
+            "content": "<p>We have been fitting feet since day one. From trail runners to dress shoes, every pair is chosen for comfort, durability, and style. This is sample-data content.</p>"
+        },
+        {
+            "identifier": "shoe-care-guide",
+            "title": "Shoe Care Guide",
+            "content_heading": "Make them last",
+            "content": "<p>Keep leather conditioned, let shoes rest between wears, and store them with care. Sample-data content for theme development.</p>"
+        }
+    ],
+    "blocks": [
+        {
+            "identifier": "shoes-home-promo",
+            "title": "Shoes Home Promo",
+            "content": "<div class=\"promo\"><h2>New season, new soles</h2><p>Free shipping on orders over 100. Sample-data block.</p></div>"
+        }
+    ]
+}

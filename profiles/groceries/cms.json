@@ -1,0 +1,17 @@
+{
+    "pages": [
+        {
+            "identifier": "about-verde-market",
+            "title": "About Verdé Market",
+            "content_heading": "Fresh, every day",
+            "content": "<p>Fruit and veg, dairy, bakery and more, picked for freshness and delivered fast. Sample-data content for theme development.</p>"
+        }
+    ],
+    "blocks": [
+        {
+            "identifier": "groceries-home-promo",
+            "title": "Groceries Home Promo",
+            "content": "<div class=\"promo\"><h2>Free delivery over 40</h2><p>Fresh groceries to your door. Sample-data block.</p></div>"
+        }
+    ]
+}

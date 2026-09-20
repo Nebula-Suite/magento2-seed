@@ -1,0 +1,21 @@
+{
+    "definitions": [
+        {
+            "code": "grocery_unit",
+            "label": "Unit",
+            "input": "select",
+            "options": ["Each", "500 g", "1 kg", "1 L", "Pack"]
+        },
+        {
+            "code": "grocery_storage",
+            "label": "Storage",
+            "input": "select",
+            "options": ["Ambient", "Chilled", "Frozen"]
+        }
+    ],
+    "set": {
+        "name": "Siteation Groceries",
+        "based_on": "Default",
+        "attributes": ["grocery_unit", "grocery_storage"]
+    }
+}

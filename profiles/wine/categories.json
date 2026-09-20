@@ -1,0 +1,7 @@
+[
+    { "name": "Red Wine", "url_key": "wine-red" },
+    { "name": "White Wine", "url_key": "wine-white" },
+    { "name": "Rosé Wine", "url_key": "wine-rose" },
+    { "name": "Sparkling Wine", "url_key": "wine-sparkling" },
+    { "name": "Dessert Wine", "url_key": "wine-dessert" }
+]

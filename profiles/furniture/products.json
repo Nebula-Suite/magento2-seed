@@ -1,0 +1,27 @@
+{
+    "mode": "configurable",
+    "attribute_set": "Siteation Furniture",
+    "per_category": 3,
+    "price": [149, 1499],
+    "axes": {
+        "furniture_material": ["Oak", "Walnut", "Metal", "Fabric"],
+        "color": ["Black", "White", "Brown"]
+    },
+    "fixed_attributes": {
+        "furniture_room": ["Living Room", "Bedroom", "Office", "Dining", "Outdoor"]
+    },
+    "brands": ["Nordhaus", "Lindholm", "Verveen", "Carrara", "Atelier", "Mobel"],
+    "adjectives": ["Modern", "Scandi", "Industrial", "Classic", "Compact", "Lounge"],
+    "nouns": ["Sofa", "Armchair", "Table", "Bed", "Wardrobe", "Desk", "Chair", "Set"],
+    "image_tag_by_category": {
+        "furn-sofas": "sofa",
+        "furn-armchairs": "armchair",
+        "furn-coffee-tables": "table",
+        "furn-beds": "bed",
+        "furn-wardrobes": "wardrobe",
+        "furn-nightstands": "table",
+        "furn-desks": "desk",
+        "furn-office-chairs": "chair",
+        "furn-patio-sets": "outdoor"
+    }
+}

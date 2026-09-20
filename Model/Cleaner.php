@@ -1,0 +1,277 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Siteation\Seed\Model;
+
+use Magento\Catalog\Api\CategoryRepositoryInterface;
+use Magento\Catalog\Api\ProductAttributeRepositoryInterface;
+use Magento\Catalog\Api\ProductRepositoryInterface;
+use Magento\Cms\Api\BlockRepositoryInterface;
+use Magento\Cms\Api\PageRepositoryInterface;
+use Magento\Customer\Api\CustomerRepositoryInterface;
+use Magento\Eav\Api\AttributeSetRepositoryInterface;
+use Magento\Framework\App\ResourceConnection;
+use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Framework\Registry;
+use Magento\Sales\Api\OrderRepositoryInterface;
+use Magento\Store\Model\GroupFactory;
+use Magento\Store\Model\ResourceModel\Group as GroupResource;
+use Magento\Store\Model\ResourceModel\Store as StoreResource;
+use Magento\Store\Model\ScopeInterface;
+use Magento\Store\Model\StoreFactory;
+use Magento\Store\Model\StoreManagerInterface;
+use Magento\Tax\Api\TaxClassRepositoryInterface;
+use Magento\Tax\Api\TaxRateRepositoryInterface;
+use Magento\Tax\Api\TaxRuleRepositoryInterface;
+use Siteation\Seed\Model\Store\ValetEnvWriter;
+use Siteation\Seed\Model\Tracking\EntityTracker;
+use Symfony\Component\Console\Output\OutputInterface;
+
+/**
+ * Removes exactly the entities recorded for a profile or run, newest-first (children before parents),
+ * then clears the tracking rows. Shared by the clean command and `generate --fresh`.
+ */
+class Cleaner
+{
+    public function __construct(
+        private readonly EntityTracker $tracker,
+        private readonly ProductRepositoryInterface $productRepository,
+        private readonly CategoryRepositoryInterface $categoryRepository,
+        private readonly ProductAttributeRepositoryInterface $attributeRepository,
+        private readonly AttributeSetRepositoryInterface $attributeSetRepository,
+        private readonly CustomerRepositoryInterface $customerRepository,
+        private readonly OrderRepositoryInterface $orderRepository,
+        private readonly PageRepositoryInterface $pageRepository,
+        private readonly BlockRepositoryInterface $blockRepository,
+        private readonly StoreManagerInterface $storeManager,
+        private readonly StoreFactory $storeFactory,
+        private readonly StoreResource $storeResource,
+        private readonly GroupFactory $groupFactory,
+        private readonly GroupResource $groupResource,
+        private readonly ResourceConnection $resource,
+        private readonly ValetEnvWriter $hostMap,
+        private readonly Registry $registry,
+        private readonly TaxRateRepositoryInterface $taxRateRepository,
+        private readonly TaxRuleRepositoryInterface $taxRuleRepository,
+        private readonly TaxClassRepositoryInterface $taxClassRepository
+    ) {
+    }
+
+    public function clean(?string $profile, ?string $runId, OutputInterface $output): int
+    {
+        $this->enableSecureArea();
+
+        $removed = 0;
+        $touchedStores = false;
+        $bulkOrderIds = [];
+        foreach ($this->tracker->entries($profile, $runId) as $entry) {
+            if ($entry['entity_type'] === EntityTracker::TYPE_BULK_ORDER) {
+                // Batched cascade delete below — far faster than per-order repository deletes.
+                $bulkOrderIds[] = (int) $entry['entity_id'];
+                continue;
+            }
+            if (in_array($entry['entity_type'], [EntityTracker::TYPE_STORE_VIEW, EntityTracker::TYPE_STORE_GROUP], true)) {
+                $touchedStores = true;
+            }
+            if ($this->remove($entry['entity_type'], $entry['entity_id'], $entry['natural_key'])) {
+                $removed++;
+            }
+        }
+
+        $removed += $this->deleteBulkOrders($bulkOrderIds);
+
+        $this->tracker->delete($profile, $runId);
+
+        if ($touchedStores) {
+            // Refresh the in-memory store list so a following generate (--fresh) sees a clean slate,
+            // and rebuild the subdomain host map from the surviving stores.
+            $this->storeManager->reinitStores();
+            $this->hostMap->rebuild();
+        }
+
+        $output->writeln(sprintf('<info>Removed %d entities.</info>', $removed));
+
+        return $removed;
+    }
+
+    private function remove(string $type, string $entityId, string $naturalKey): bool
+    {
+        try {
+            switch ($type) {
+                case EntityTracker::TYPE_PRODUCT:
+                    $this->productRepository->deleteById($naturalKey);
+                    return true;
+                case EntityTracker::TYPE_CATEGORY:
+                    $this->categoryRepository->deleteByIdentifier((int) $entityId);
+                    return true;
+                case EntityTracker::TYPE_ATTRIBUTE_SET:
+                    $this->attributeSetRepository->deleteById((int) $entityId);
+                    return true;
+                case EntityTracker::TYPE_ATTRIBUTE:
+                    $this->attributeRepository->deleteById($naturalKey); // attribute code
+                    return true;
+                case EntityTracker::TYPE_ORDER:
+                    $this->orderRepository->delete($this->orderRepository->get((int) $entityId));
+                    return true;
+                case EntityTracker::TYPE_CUSTOMER:
+                    $this->customerRepository->deleteById((int) $entityId);
+                    return true;
+                case EntityTracker::TYPE_CMS_PAGE:
+                    $this->pageRepository->deleteById($entityId);
+                    return true;
+                case EntityTracker::TYPE_CMS_BLOCK:
+                    $this->blockRepository->deleteById($entityId);
+                    return true;
+                case EntityTracker::TYPE_STORE_VIEW:
+                    return $this->deleteStoreView((int) $entityId);
+                case EntityTracker::TYPE_STORE_GROUP:
+                    return $this->deleteStoreGroup((int) $entityId);
+                case EntityTracker::TYPE_ROOT_CATEGORY:
+                    if ((int) $entityId <= 2) {
+                        return false; // never the root-of-roots (1) or Default Category (2)
+                    }
+                    $this->categoryRepository->deleteByIdentifier((int) $entityId);
+                    return true;
+                case EntityTracker::TYPE_TAX_RULE:
+                    $this->taxRuleRepository->deleteById((int) $entityId);
+                    return true;
+                case EntityTracker::TYPE_TAX_RATE:
+                    $this->taxRateRepository->deleteById((int) $entityId);
+                    return true;
+                case EntityTracker::TYPE_TAX_CLASS:
+                    return $this->deleteTaxClass((int) $entityId);
+                case EntityTracker::TYPE_CURRENCY_RATE:
+                    return $this->deleteCurrencyRate($naturalKey);
+                default:
+                    return false;
+            }
+        } catch (NoSuchEntityException) {
+            return false; // already gone (e.g. parent category removed its children)
+        }
+    }
+
+    /**
+     * @param int[] $orderIds
+     * @return int number removed
+     */
+    private function deleteBulkOrders(array $orderIds): int
+    {
+        if ($orderIds === []) {
+            return 0;
+        }
+        $connection = $this->resource->getConnection();
+        $orderTable = $this->resource->getTableName('sales_order');
+        $gridTable = $this->resource->getTableName('sales_order_grid');
+        $removed = 0;
+        foreach (array_chunk($orderIds, 1000) as $batch) {
+            // items/addresses/payment cascade via FK; sales_order_grid has NO cascade, delete it too.
+            $connection->delete($gridTable, ['entity_id IN (?)' => $batch]);
+            $removed += (int) $connection->delete($orderTable, ['entity_id IN (?)' => $batch]);
+        }
+
+        return $removed;
+    }
+
+    private function deleteStoreView(int $storeId): bool
+    {
+        if ($storeId <= 1) {
+            return false; // never admin (0) or the default store view (1)
+        }
+        $store = $this->storeFactory->create();
+        $this->storeResource->load($store, $storeId);
+        if (!$store->getId()) {
+            return false;
+        }
+        $this->storeResource->delete($store);
+
+        // Drop the store-view-scoped config rows (theme, base_url, name, locale).
+        $connection = $this->resource->getConnection();
+        $connection->delete(
+            $this->resource->getTableName('core_config_data'),
+            ['scope = ?' => ScopeInterface::SCOPE_STORES, 'scope_id = ?' => $storeId]
+        );
+
+        return true;
+    }
+
+    /**
+     * A product tax class cannot be removed while products still reference it, and the tracker
+     * deletes children before parents, so by the time we get here the profile's products are gone.
+     * Anything still pointing at the class belongs to someone else — leave it alone.
+     */
+    private function deleteTaxClass(int $classId): bool
+    {
+        $connection = $this->resource->getConnection();
+        $inUse = (int) $connection->fetchOne(
+            $connection->select()
+                ->from($this->resource->getTableName('catalog_product_entity_int'), 'COUNT(*)')
+                ->where('attribute_id = ?', $this->taxClassAttributeId())
+                ->where('value = ?', $classId)
+        );
+
+        if ($inUse > 0) {
+            return false;
+        }
+
+        try {
+            $this->taxClassRepository->deleteById($classId);
+        } catch (\Magento\Framework\Exception\CouldNotDeleteException) {
+            return false; // still referenced by a rule outside this profile
+        }
+
+        return true;
+    }
+
+    private function taxClassAttributeId(): int
+    {
+        $connection = $this->resource->getConnection();
+
+        return (int) $connection->fetchOne(
+            $connection->select()
+                ->from($this->resource->getTableName('eav_attribute'), 'attribute_id')
+                ->where('attribute_code = ?', 'tax_class_id')
+                ->where('entity_type_id = ?', 4) // catalog_product
+                ->limit(1)
+        );
+    }
+
+    /** Natural key is "FROM-TO", e.g. "EUR-GBP". */
+    private function deleteCurrencyRate(string $naturalKey): bool
+    {
+        [$from, $to] = array_pad(explode('-', $naturalKey, 2), 2, '');
+
+        if ($from === '' || $to === '' || $from === $to) {
+            return false; // never drop an identity rate
+        }
+
+        $connection = $this->resource->getConnection();
+
+        return (int) $connection->delete(
+            $this->resource->getTableName('directory_currency_rate'),
+            ['currency_from = ?' => $from, 'currency_to = ?' => $to]
+        ) > 0;
+    }
+
+    private function deleteStoreGroup(int $groupId): bool
+    {
+        if ($groupId <= 1) {
+            return false; // never the default store group (1) or admin (0)
+        }
+        $group = $this->groupFactory->create();
+        $this->groupResource->load($group, $groupId);
+        if (!$group->getId()) {
+            return false;
+        }
+        $this->groupResource->delete($group);
+
+        return true;
+    }
+
+    private function enableSecureArea(): void
+    {
+        if (!$this->registry->registry('isSecureArea')) {
+            $this->registry->register('isSecureArea', true);
+        }
+    }
+}

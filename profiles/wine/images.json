@@ -1,0 +1,8 @@
+{
+    "tags": {
+        "wine-red": { "provider": "bundled", "query": "wine-red", "count": 20 },
+        "wine-white": { "provider": "bundled", "query": "wine-white", "count": 20 },
+        "wine-rose": { "provider": "bundled", "query": "wine-rose", "count": 12 },
+        "wine-sparkling": { "provider": "bundled", "query": "wine-sparkling", "count": 8 }
+    }
+}

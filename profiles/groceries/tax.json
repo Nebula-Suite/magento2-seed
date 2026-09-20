@@ -1,0 +1,12 @@
+{
+    "standard_rule": "Verde Market BTW standaard",
+    "reduced_rule": "Verde Market BTW laag",
+    "reduced_product_class": "Verlaagd BTW-tarief 9%",
+    "reduced_product_share": 0.6,
+    "rates": [
+        { "code": "VERDE-NL-BTW-21", "country": "NL", "rate": 21.0, "class": "standard" },
+        { "code": "VERDE-BE-BTW-21", "country": "BE", "rate": 21.0, "class": "standard" },
+        { "code": "VERDE-DE-MWST-19", "country": "DE", "rate": 19.0, "class": "standard" },
+        { "code": "VERDE-NL-BTW-9", "country": "NL", "rate": 9.0, "class": "reduced" }
+    ]
+}

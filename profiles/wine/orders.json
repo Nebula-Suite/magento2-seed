@@ -1,0 +1,11 @@
+{
+    "count": 45,
+    "items_per_order": [1, 6],
+    "date_spread_days": 365,
+    "status_mix": {
+        "pending": 1,
+        "processing": 3,
+        "complete": 4,
+        "closed": 1
+    }
+}

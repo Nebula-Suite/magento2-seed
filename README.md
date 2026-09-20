@@ -1,0 +1,189 @@
+# Siteation_Seed
+
+Profile-driven, deterministic sample-data generator for Magento 2. One CLI command builds a complete,
+believable, reproducible demo store from a **store-type profile** plus a seed; another removes exactly
+what it created. Built for developing storefront themes against distinct, full, comparable datasets
+(the stock Luma sample data is unfit: one customer, two orders, no other commerce data).
+
+## Requirements
+
+PHP 8.3 or 8.4. Magento Open Source or Mage-OS, current lines. The module is a development tool;
+install it with `--dev` and never deploy it to a production build.
+
+Laravel Valet host maps are opt-in: the writer only maintains `.valet-env.php` when that file
+already exists in the project root (create an empty one to opt in) or when `SEED_VALET=1` is set.
+
+## CLI
+
+```
+bin/magento seed:profiles:list
+bin/magento seed:profile:validate --profile=<code>
+bin/magento seed:generate --profile=<code> [--seed=N] [--fresh]
+bin/magento seed:clean    --profile=<code>   |   --run=<id>
+bin/magento seed:verify   [--all]
+```
+
+- `--seed` overrides the profile's default seed. Same profile + seed → byte-stable store.
+- `seed:verify` is the acceptance gate: it walks `etc/seed-verify.json` (one line per admin grid,
+  with a minimum row count) and exits non-zero while any grid is below its minimum. Failing lines
+  are the build backlog. `--all` lists passing grids too.
+- `seed:generate` refuses to run on a production-mode install unless `--force` is given.
+- `--fresh` cleans the profile first, then generates.
+- After generating, reindex + `cache:flush` (the command prints a reminder). Never `s:s:d -f`.
+- `db_schema.xml` / `module.xml` sequence changes require `setup:upgrade`.
+
+Bundled profiles: `demo` (simple smoke test), `shoes` + `furniture` (configurable), `wine` (simple,
+real bundled bottle imagery), `groceries` (Dutch/EU dataset: NL VAT with a reduced 9% class, all ten
+order recipes, bundled photography).
+
+## How it works
+
+Phased pipeline (etc/di.xml order), each phase idempotent and tracked for exact teardown via the
+`siteation_seed_entity` table:
+
+`StoreGenerator` → `ConfigGenerator` → `SchemaGenerator` → `CategoryGenerator` → `ImageGenerator` →
+`ProductGenerator` → `TaxGenerator` → `CustomerGenerator` → `OrderGenerator` → `CmsGenerator`
+
+- Determinism: one root seed → independent per-phase / per-entity sub-streams. Order dates derive from
+  the profile's fixed `reference_date`, never wall-clock time.
+- Orders go through the real quote→submit service path (invoice/shipment/credit-memo via the
+  high-level order APIs), so reports, indexers and stock are correct. Orders are append-only (no
+  natural key) — the phase skips if the profile already has orders; use `--fresh` to regenerate.
+- Teardown is per-profile and surgical; pre-existing Magento data (e.g. the stock `color` attribute)
+  is never removed.
+
+## Profile format
+
+A profile is a directory under `profiles/<code>/`. `profile.json` is required; the rest are optional
+sibling section files merged by `ProfileLoader`:
+
+| File | Purpose |
+|------|---------|
+| `profile.json` | `code`, `label`, `seed`, `reference_date` |
+| `attributes.json` | `{ definitions: [{code,label,input,options}], set: {name, based_on, attributes:[codes]} }` |
+| `categories.json` | nested tree of `{name, url_key, children?}` |
+| `products.json` | see below |
+| `images.json` | `{ tags: { <tag>: {provider, query, count} } }` |
+| `customers.json` | `{ count, group_id }` |
+| `orders.json` | `{ count, items_per_order:[min,max], date_spread_days, payment_methods:[...], status_mix:{...}, bulk?:{count, items_per_order, status_mix} }` |
+| `store.json` | `{ group_name, root_category_name, view_code, view_name, theme, locale, host }` (multi-store; optional) |
+| `config.json` | `{ values: {<config/path>: value}, currency: {base?, default?, allow:[...], rates:{FROM:{TO:rate}}} }` |
+| `tax.json` | `{ rates:[{code,country,rate,class}], reduced_product_class?, reduced_product_share?, standard_rule?, reduced_rule? }` |
+| `cms.json` | `{ pages:[{identifier,title,content,content_heading?,layout?}], blocks:[{identifier,title,content}] }` |
+
+### config.json
+
+Store configuration for the profile's storefront: locale and formatting, currency, payment methods,
+carriers, tax display. `values` is a flat map of Magento config paths.
+
+Everything is written at **store-view scope** when the profile defines a `store`, which is what makes
+it disposable — `Cleaner` already drops every `core_config_data` row for a removed view, so a
+profile's configuration goes away with its storefront. A profile with no `store` section falls back
+to default scope, and the command says so, because that IS global and survives `clean`.
+
+Two exceptions to store-view scoping, both called out at runtime:
+
+- `currency.base` is a website-scope setting in Magento, so it is written at default scope.
+- `currency.rates` land in `directory_currency_rate`, which is global and has no scope column; those
+  rows are tracked individually and removed by `clean`.
+
+An allowed currency with no exchange rate makes the storefront switcher throw, so the phase warns
+when `allow` lists a code it has no rate for.
+
+### tax.json
+
+```json
+{
+  "reduced_product_class": "Verlaagd BTW-tarief 9%",
+  "reduced_product_share": 0.6,
+  "rates": [
+    { "code": "NL-BTW-21", "country": "NL", "rate": 21.0, "class": "standard" },
+    { "code": "NL-BTW-9",  "country": "NL", "rate": 9.0,  "class": "reduced" }
+  ]
+}
+```
+
+One rate per destination country. Magento picks the rate matching the shipping address, so a single
+standard rule serves every country listed.
+
+**A reduced rate needs its own product tax class.** Two rules bound to the same product class both
+match a given address and their rates *stack* — bind a 21% and a 9% rule to "Taxable Goods" and every
+Dutch order is taxed at 30%. Set `reduced_product_class` and the phase creates the class, binds the
+reduced rule to it, and moves a seeded `reduced_product_share` of the profile's products onto it.
+Reduced rates without that class are skipped rather than silently stacked.
+
+Only products this profile created are re-classed; the tracker is the source of truth, so other
+catalogs on a shared install keep their own tax classes.
+
+### orders.json
+
+`status_mix` is a weighted vocabulary — weights are relative, so the same proportions hold at any
+`count`:
+
+The keys are **recipes**, not Magento statuses. Magento only has the seven statuses in the right-hand
+column; partial documents do not create new ones — a partially shipped order is simply `processing`.
+
+| Key (recipe) | Documents produced | Order ends up |
+|--------------|--------------------|---------------|
+| `pending` | none | `pending` |
+| `processing` | full invoice | `processing` |
+| `complete` | full invoice + shipment (with tracking) | `complete` |
+| `closed` | full invoice + full credit memo | `closed` |
+| `canceled` | cancelled before invoicing | `canceled` |
+| `holded` | placed, then held | `holded` |
+| `payment_review` | state set directly (see below) | `payment_review` |
+| `partially_invoiced` | invoice covering a subset of the lines | `processing` |
+| `partially_shipped` | full invoice + partial shipment | `processing` |
+| `partially_refunded` | full invoice + shipment + partial credit memo | `complete` |
+
+So weighting `partially_shipped` does not add a status to the grid — it adds orders that are
+*genuinely* half-shipped, which is what you want when testing fulfilment screens, and they show up
+under `processing`.
+
+`payment_methods` picks per order from the offline methods you list (`checkmo`, `banktransfer`,
+`cashondelivery`, `purchaseorder`). Purchase order gets a generated `po_number`, which it refuses to
+validate without.
+
+Shipments carry a tracking number from a seeded parcel carrier (PostNL, DHL Parcel, DPD, GLS) under
+`carrier_code: custom`, so Magento never tries to reach a real carrier API for a status lookup.
+
+Two honesty notes:
+
+- No offline payment method reaches `payment_review` on its own, so that state is set directly. It
+  exists for grid and workflow testing — do not read it as a realistic payment flow.
+- The `partially_*` recipes need something to split. An order that came out as a single line of a
+  single unit cannot be halved and lands on the corresponding full state instead. The phase counts
+  the state each order **actually reached**, not the one requested, so the summary never overstates
+  coverage. Widen `items_per_order` if you want more partials.
+
+### products.json
+
+Common: `per_category`, `price:[min,max]`, `attribute_set` (name of the set defined in
+`attributes.json`), `image_tag` + `image_tag_by_category` (leaf url_key → tag),
+`fixed_attributes` (code → list of option labels, picked per product).
+
+- `mode: "configurable"` — `axes` (code → option labels; the cartesian becomes child variations) +
+  `brands` / `adjectives` / `nouns` for names.
+- `mode: "simple"` (default) — either `name_pool` / `name_pool_by_category` (real names) with optional
+  `name_suffixes` (e.g. vintages), or the `adjectives` + `nouns` fallback.
+
+Reused attributes (e.g. `color`) keep their existing Magento options; axis labels are intersected with
+what actually exists. Configurable axis attributes are created global.
+
+## Images
+
+Two stages: **acquire** (a provider fills a cached pool under `pub/media/seed/pool/<tag>/`) then
+**assign** (deterministic offline pick per product). Providers (select via `provider` in `images.json`):
+
+- `placeholder` — GD-generated, deterministic, license-free. Default.
+- `bundled` — copies a license-clean local set from `profiles/_bundled/<query>/` (e.g. the wine
+  bottle imagery). Redistributable.
+- `ai`, `pexels` — wired stubs; implement `acquire()` behind `ImageProviderInterface` to enable.
+
+## Adding a profile
+
+1. Create `profiles/<code>/` with `profile.json` + the section files you need.
+2. For bundled images, drop a license-clean set under `profiles/_bundled/<tag>/` and reference it in
+   `images.json` with `"provider": "bundled"`.
+3. `bin/magento seed:profile:validate --profile=<code>` then `generate`. No PHP changes needed
+   for a new store type — the engine is profile-driven.

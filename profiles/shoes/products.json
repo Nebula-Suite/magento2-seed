@@ -1,0 +1,30 @@
+{
+    "mode": "configurable",
+    "attribute_set": "Siteation Shoes",
+    "per_category": 2,
+    "price": [59, 229],
+    "axes": {
+        "shoe_size": ["40", "41", "42", "43"],
+        "color": ["Black", "Blue", "Brown"]
+    },
+    "fixed_attributes": {
+        "shoe_material": ["Leather", "Suede", "Mesh", "Canvas", "Knit"],
+        "shoe_gender": ["Men", "Women", "Unisex"]
+    },
+    "brands": ["Aerex", "Trailhead", "Kowalski", "Strode", "Vanta", "Northbound"],
+    "adjectives": ["Trail", "Road", "Court", "Street", "Alpine", "Heritage", "Pro", "Lite"],
+    "nouns": ["Runner", "Sneaker", "Trainer", "Boot", "Loafer", "Hiker", "Derby"],
+    "image_tag": "shoe-sneaker",
+    "image_tag_by_category": {
+        "shoes-men-running": "shoe-running",
+        "shoes-women-running": "shoe-running",
+        "shoes-kids-sports": "shoe-running",
+        "shoes-men-sneakers": "shoe-sneaker",
+        "shoes-women-sneakers": "shoe-sneaker",
+        "shoes-kids-school": "shoe-sneaker",
+        "shoes-men-boots": "shoe-boot",
+        "shoes-women-boots": "shoe-boot",
+        "shoes-men-formal": "shoe-formal",
+        "shoes-women-heels": "shoe-heel"
+    }
+}

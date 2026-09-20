@@ -1,0 +1,49 @@
+{
+    "mode": "simple",
+    "attribute_set": "Siteation Wine",
+    "per_category": 12,
+    "price": [8, 95],
+    "fixed_attributes": {
+        "wine_volume": ["0.375 L", "0.75 L", "1.5 L"],
+        "wine_closure": ["Cork", "Screw cap", "Crown cap"]
+    },
+    "name_suffixes": ["2017", "2018", "2019", "2020", "2021", "2022", "2023"],
+    "name_pool_by_category": {
+        "wine-red": [
+            "Château Lestrange Bordeaux", "Tenuta Vallone Primitivo", "Viña Aldea Rioja Reserva",
+            "Barolo Serralunga", "Domaine Margaux Côtes du Rhône", "Quinta do Vale Douro",
+            "Weninger Blaufränkisch", "Brezo Mencía Bierzo", "Chianti Classico Poggio",
+            "Alto Valle Malbec", "Nero d'Avola Sicilia", "Pinot Noir Kammern",
+            "Garnacha Vieja Campo", "Tempranillo Crianza Ribera"
+        ],
+        "wine-white": [
+            "Castelo do Mar Albariño", "Grüner Veltliner Kamptal", "Riesling Mosel Schiefer",
+            "Marlborough Sauvignon Blanc", "Chardonnay Sicilia", "Verdejo Rueda",
+            "Gavi di Gavi", "Soave Classico", "Txakoli Getariako", "Godello Valdeorras",
+            "Pinot Grigio Alto Adige", "Vermentino Maremma", "Chenin Blanc Vouvray",
+            "Grillo Terre Siciliane"
+        ],
+        "wine-rose": [
+            "Côtes de Provence Rosé", "Pinot Rosato Alto Adige", "Garnacha Rosado Navarra",
+            "Bandol Rosé", "Cerasuolo d'Abruzzo", "Tavel Rosé", "Sangiovese Rosato",
+            "Tempranillo Rosado Rioja", "Syrah Rosé Languedoc", "Zweigelt Rosé Burgenland"
+        ],
+        "wine-sparkling": [
+            "Cava Brut Reserva", "Prosecco Superiore Valdobbiadene", "Crémant d'Alsace Brut",
+            "Franciacorta Satèn", "Sekt Hochriegl Brut", "Champagne Blanc de Blancs",
+            "Lambrusco Secco", "Cava Rosado Brut", "Pétillant Naturel", "Trento DOC Spumante"
+        ],
+        "wine-dessert": [
+            "Riesling Auslese Pfalz", "Tokaji Aszú 5 Puttonyos", "Sauternes Château Doré",
+            "Moscato d'Asti", "Beerenauslese Neusiedlersee", "Pedro Ximénez Jerez",
+            "Vin Santo Toscana", "Spätlese Riesling Rheingau"
+        ]
+    },
+    "image_tag_by_category": {
+        "wine-red": "wine-red",
+        "wine-white": "wine-white",
+        "wine-rose": "wine-rose",
+        "wine-sparkling": "wine-sparkling",
+        "wine-dessert": "wine-white"
+    }
+}

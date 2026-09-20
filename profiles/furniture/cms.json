@@ -1,0 +1,17 @@
+{
+    "pages": [
+        {
+            "identifier": "about-the-furniture-store",
+            "title": "About the Furniture Store",
+            "content_heading": "Furniture that lasts",
+            "content": "<p>Solid materials, considered design, and pieces built to live with for years. Sample-data content for theme development.</p>"
+        }
+    ],
+    "blocks": [
+        {
+            "identifier": "furniture-home-promo",
+            "title": "Furniture Home Promo",
+            "content": "<div class=\"promo\"><h2>Refresh your space</h2><p>Up to 20% off selected ranges. Sample-data block.</p></div>"
+        }
+    ]
+}

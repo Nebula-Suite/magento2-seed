@@ -1,0 +1,17 @@
+{
+    "pages": [
+        {
+            "identifier": "about-the-wine-store",
+            "title": "About the Wine Store",
+            "content_heading": "A cellar worth exploring",
+            "content": "<p>Hand-picked growers, small estates, and the classics worth keeping. From everyday bottles to something for the occasion. Sample-data content for theme development.</p>"
+        }
+    ],
+    "blocks": [
+        {
+            "identifier": "wine-home-promo",
+            "title": "Wine Home Promo",
+            "content": "<div class=\"promo\"><h2>Six and save</h2><p>Mix any six bottles for 10% off. Sample-data block.</p></div>"
+        }
+    ]
+}

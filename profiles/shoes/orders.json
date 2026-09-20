@@ -1,0 +1,16 @@
+{
+    "count": 60,
+    "items_per_order": [1, 3],
+    "date_spread_days": 365,
+    "status_mix": {
+        "pending": 1,
+        "processing": 3,
+        "complete": 4,
+        "closed": 1
+    },
+    "bulk": {
+        "count": 300,
+        "items_per_order": [1, 4],
+        "status_mix": { "complete": 5, "processing": 3, "pending": 1, "closed": 1 }
+    }
+}

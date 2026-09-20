@@ -1,0 +1,35 @@
+[
+    {
+        "name": "Living Room",
+        "url_key": "furn-living",
+        "children": [
+            { "name": "Sofas", "url_key": "furn-sofas" },
+            { "name": "Armchairs", "url_key": "furn-armchairs" },
+            { "name": "Coffee Tables", "url_key": "furn-coffee-tables" }
+        ]
+    },
+    {
+        "name": "Bedroom",
+        "url_key": "furn-bedroom",
+        "children": [
+            { "name": "Beds", "url_key": "furn-beds" },
+            { "name": "Wardrobes", "url_key": "furn-wardrobes" },
+            { "name": "Nightstands", "url_key": "furn-nightstands" }
+        ]
+    },
+    {
+        "name": "Office",
+        "url_key": "furn-office",
+        "children": [
+            { "name": "Desks", "url_key": "furn-desks" },
+            { "name": "Office Chairs", "url_key": "furn-office-chairs" }
+        ]
+    },
+    {
+        "name": "Outdoor",
+        "url_key": "furn-outdoor",
+        "children": [
+            { "name": "Patio Sets", "url_key": "furn-patio-sets" }
+        ]
+    }
+]

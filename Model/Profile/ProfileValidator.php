@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Siteation\Seed\Model\Profile;
+
+/**
+ * Validates a loaded profile and returns a list of human-readable error strings (empty = valid).
+ * Covers structural essentials plus cross-reference checks that catch real authoring mistakes:
+ * category-keyed maps must reference real leaf url-keys, the configured attribute set must be the one
+ * the profile defines, configurable axes must exist, and referenced image tags must be in the manifest.
+ */
+class ProfileValidator
+{
+    /** @return string[] */
+    public function validate(Profile $profile): array
+    {
+        $errors = [];
+
+        if ($profile->getCode() === '') {
+            $errors[] = 'Profile is missing a "code".';
+        }
+
+        if ($profile->getCategories() === []) {
+            $errors[] = 'Profile defines no "categories".';
+        }
+
+        foreach ($this->flattenCategories($profile->getCategories()) as $path => $category) {
+            if (!isset($category['name']) || (string) $category['name'] === '') {
+                $errors[] = sprintf('Category at "%s" is missing a "name".', $path);
+            }
+            if (!isset($category['url_key']) || (string) $category['url_key'] === '') {
+                $errors[] = sprintf('Category at "%s" is missing a "url_key".', $path);
+            }
+        }
+
+        $leafKeys = $this->leafUrlKeys($profile->getCategories());
+        $products = $profile->getProducts();
+
+        if ($products !== []) {
+            $this->validateProducts($profile, $products, $leafKeys, $errors);
+        }
+
+        return $errors;
+    }
+
+    /**
+     * @param array<string, mixed> $products
+     * @param array<int, string> $leafKeys
+     * @param string[] $errors
+     */
+    private function validateProducts(Profile $profile, array $products, array $leafKeys, array &$errors): void
+    {
+        if (!isset($products['per_category'])) {
+            $errors[] = 'Product config is present but missing "per_category".';
+        }
+
+        // Attribute set referenced by products must be the one the profile defines.
+        $setReferenced = (string) ($products['attribute_set'] ?? '');
+        $setDefined = (string) ($profile->getAttributes()['set']['name'] ?? '');
+        if ($setReferenced !== '' && $setDefined !== '' && $setReferenced !== $setDefined) {
+            $errors[] = sprintf(
+                'products.attribute_set "%s" does not match the attribute set defined in attributes.json ("%s").',
+                $setReferenced,
+                $setDefined
+            );
+        }
+
+        // Configurable mode needs axes.
+        if ((string) ($products['mode'] ?? 'simple') === 'configurable' && ($products['axes'] ?? []) === []) {
+            $errors[] = 'Configurable products require non-empty "axes".';
+        }
+
+        // Category-keyed maps must reference real leaf categories.
+        foreach (['image_tag_by_category', 'name_pool_by_category'] as $mapKey) {
+            foreach (array_keys((array) ($products[$mapKey] ?? [])) as $urlKey) {
+                if (!in_array($urlKey, $leafKeys, true)) {
+                    $errors[] = sprintf('%s references "%s", which is not a leaf category url_key.', $mapKey, $urlKey);
+                }
+            }
+        }
+
+        // Referenced image tags should exist in the image manifest (else they silently fall back to
+        // placeholder). Only checked when a manifest is present.
+        $manifestTags = array_keys((array) ($profile->get('images', [])['tags'] ?? []));
+        if ($manifestTags !== []) {
+            $referenced = array_values((array) ($products['image_tag_by_category'] ?? []));
+            if (($default = (string) ($products['image_tag'] ?? '')) !== '') {
+                $referenced[] = $default;
+            }
+            foreach (array_unique($referenced) as $tag) {
+                if (!in_array($tag, $manifestTags, true)) {
+                    $errors[] = sprintf('Image tag "%s" is referenced but not declared in images.json.', $tag);
+                }
+            }
+        }
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $categories
+     * @return array<int, string> url_keys of leaf categories only
+     */
+    private function leafUrlKeys(array $categories): array
+    {
+        $leaves = [];
+        foreach ($categories as $category) {
+            $urlKey = (string) ($category['url_key'] ?? '');
+            if (is_array($category['children'] ?? null) && $category['children'] !== []) {
+                $leaves = array_merge($leaves, $this->leafUrlKeys($category['children']));
+            } elseif ($urlKey !== '') {
+                $leaves[] = $urlKey;
+            }
+        }
+
+        return $leaves;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $categories
+     * @return array<string, array<string, mixed>> keyed by url_key path
+     */
+    private function flattenCategories(array $categories, string $prefix = ''): array
+    {
+        $flat = [];
+        foreach ($categories as $category) {
+            $key = $prefix . '/' . ($category['url_key'] ?? '?');
+            $flat[$key] = $category;
+            if (is_array($category['children'] ?? null)) {
+                $flat += $this->flattenCategories($category['children'], $key);
+            }
+        }
+
+        return $flat;
+    }
+}

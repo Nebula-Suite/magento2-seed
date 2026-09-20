@@ -1,0 +1,30 @@
+[
+    {
+        "name": "Men",
+        "url_key": "shoes-men",
+        "children": [
+            { "name": "Running", "url_key": "shoes-men-running" },
+            { "name": "Sneakers", "url_key": "shoes-men-sneakers" },
+            { "name": "Boots", "url_key": "shoes-men-boots" },
+            { "name": "Formal", "url_key": "shoes-men-formal" }
+        ]
+    },
+    {
+        "name": "Women",
+        "url_key": "shoes-women",
+        "children": [
+            { "name": "Running", "url_key": "shoes-women-running" },
+            { "name": "Sneakers", "url_key": "shoes-women-sneakers" },
+            { "name": "Boots", "url_key": "shoes-women-boots" },
+            { "name": "Heels", "url_key": "shoes-women-heels" }
+        ]
+    },
+    {
+        "name": "Kids",
+        "url_key": "shoes-kids",
+        "children": [
+            { "name": "School", "url_key": "shoes-kids-school" },
+            { "name": "Sports", "url_key": "shoes-kids-sports" }
+        ]
+    }
+]

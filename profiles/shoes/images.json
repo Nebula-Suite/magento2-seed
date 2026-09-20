@@ -1,0 +1,10 @@
+{
+    "tags": {
+        "shoe-running": { "provider": "placeholder", "query": "running shoe", "count": 6 },
+        "shoe-sneaker": { "provider": "placeholder", "query": "sneaker", "count": 6 },
+        "shoe-boot": { "provider": "placeholder", "query": "boot", "count": 6 },
+        "shoe-formal": { "provider": "placeholder", "query": "formal shoe", "count": 6 },
+        "shoe-heel": { "provider": "placeholder", "query": "heel", "count": 6 },
+        "shoe-kids": { "provider": "placeholder", "query": "kids shoe", "count": 6 }
+    }
+}

@@ -1,0 +1,12 @@
+{
+    "tags": {
+        "sofa": { "provider": "placeholder", "query": "sofa", "count": 6 },
+        "armchair": { "provider": "placeholder", "query": "armchair", "count": 6 },
+        "table": { "provider": "placeholder", "query": "table", "count": 6 },
+        "bed": { "provider": "placeholder", "query": "bed", "count": 6 },
+        "wardrobe": { "provider": "placeholder", "query": "wardrobe", "count": 6 },
+        "desk": { "provider": "placeholder", "query": "desk", "count": 6 },
+        "chair": { "provider": "placeholder", "query": "office chair", "count": 6 },
+        "outdoor": { "provider": "placeholder", "query": "patio set", "count": 6 }
+    }
+}

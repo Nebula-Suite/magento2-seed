@@ -1,0 +1,41 @@
+{
+    "code": "demo",
+    "label": "Demo (Phase 0 smoke test)",
+    "seed": 42,
+    "reference_date": "2026-06-30",
+    "categories": [
+        {
+            "name": "Apparel",
+            "url_key": "demo-apparel",
+            "children": [
+                { "name": "Tops", "url_key": "demo-tops" },
+                { "name": "Bottoms", "url_key": "demo-bottoms" }
+            ]
+        },
+        {
+            "name": "Accessories",
+            "url_key": "demo-accessories",
+            "children": [
+                { "name": "Bags", "url_key": "demo-bags" },
+                { "name": "Hats", "url_key": "demo-hats" }
+            ]
+        }
+    ],
+    "products": {
+        "per_category": 4,
+        "price": [19, 199],
+        "image_tag": "apparel",
+        "adjectives": ["Classic", "Modern", "Vintage", "Premium", "Everyday", "Limited"],
+        "nouns": ["Tee", "Jacket", "Trouser", "Tote", "Cap", "Scarf"]
+    },
+    "customers": {
+        "count": 8,
+        "group_id": 1
+    },
+    "orders": {
+        "count": 15,
+        "items_per_order": [1, 3],
+        "date_spread_days": 180,
+        "status_mix": { "pending": 1, "processing": 2, "complete": 2, "closed": 1 }
+    }
+}

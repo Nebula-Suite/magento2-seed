@@ -1,0 +1,21 @@
+{
+    "definitions": [
+        {
+            "code": "wine_volume",
+            "label": "Volume",
+            "input": "select",
+            "options": ["0.375 L", "0.75 L", "1.5 L"]
+        },
+        {
+            "code": "wine_closure",
+            "label": "Closure",
+            "input": "select",
+            "options": ["Cork", "Screw cap", "Crown cap"]
+        }
+    ],
+    "set": {
+        "name": "Siteation Wine",
+        "based_on": "Default",
+        "attributes": ["wine_volume", "wine_closure"]
+    }
+}

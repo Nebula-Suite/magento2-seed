@@ -1,0 +1,33 @@
+{
+    "definitions": [
+        {
+            "code": "shoe_size",
+            "label": "Shoe Size",
+            "input": "select",
+            "options": ["36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46"]
+        },
+        {
+            "code": "shoe_material",
+            "label": "Material",
+            "input": "select",
+            "options": ["Leather", "Suede", "Mesh", "Canvas", "Knit", "Synthetic"]
+        },
+        {
+            "code": "shoe_gender",
+            "label": "Gender",
+            "input": "select",
+            "options": ["Men", "Women", "Unisex", "Kids"]
+        },
+        {
+            "code": "color",
+            "label": "Color",
+            "input": "select",
+            "options": ["Black", "White", "Grey", "Navy", "Red", "Blue", "Green", "Brown", "Tan"]
+        }
+    ],
+    "set": {
+        "name": "Siteation Shoes",
+        "based_on": "Default",
+        "attributes": ["shoe_gender", "shoe_size", "color", "shoe_material"]
+    }
+}

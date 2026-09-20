@@ -1,0 +1,62 @@
+{
+    "currency": {
+        "default": "EUR",
+        "allow": ["EUR"],
+        "rates": {
+            "EUR": { "EUR": 1.0, "GBP": 0.84, "USD": 1.415 }
+        }
+    },
+    "values": {
+        "general/country/default": "NL",
+        "general/locale/timezone": "Europe/Amsterdam",
+        "general/locale/weight_unit": "kgs",
+        "general/locale/firstday": "1",
+        "general/locale/weekend": "6,0",
+
+        "general/store_information/phone": "+31 20 123 4567",
+        "general/store_information/hours": "ma-vr 09:00-17:30",
+        "general/store_information/country_id": "NL",
+        "general/store_information/postcode": "1017 CE",
+        "general/store_information/city": "Amsterdam",
+        "general/store_information/street_line1": "Keizersgracht 241",
+        "general/store_information/merchant_vat_number": "NL857394512B01",
+
+        "shipping/origin/country_id": "NL",
+        "shipping/origin/postcode": "1017 CE",
+        "shipping/origin/city": "Amsterdam",
+        "shipping/origin/street_line1": "Keizersgracht 241",
+
+        "payment/checkmo/active": "1",
+        "payment/checkmo/title": "Cheque / Overboeking",
+        "payment/banktransfer/active": "1",
+        "payment/banktransfer/title": "Bankoverschrijving (SEPA)",
+        "payment/cashondelivery/active": "1",
+        "payment/cashondelivery/title": "Rembours",
+        "payment/purchaseorder/active": "1",
+        "payment/purchaseorder/title": "Inkooporder",
+
+        "carriers/flatrate/active": "1",
+        "carriers/flatrate/title": "PostNL",
+        "carriers/flatrate/name": "Standaard levering",
+        "carriers/flatrate/price": "4.95",
+        "carriers/freeshipping/active": "1",
+        "carriers/freeshipping/title": "Gratis verzending",
+        "carriers/freeshipping/free_shipping_subtotal": "75",
+
+        "tax/calculation/price_includes_tax": "1",
+        "tax/calculation/shipping_includes_tax": "1",
+        "tax/calculation/based_on": "shipping",
+        "tax/defaults/country": "NL",
+        "tax/classes/shipping_tax_class": "2",
+        "tax/display/type": "2",
+        "tax/display/shipping": "2",
+        "tax/cart_display/price": "2",
+        "tax/cart_display/shipping": "2",
+        "tax/cart_display/subtotal": "2",
+        "tax/cart_display/full_summary": "1",
+        "tax/sales_display/price": "2",
+        "tax/sales_display/shipping": "2",
+        "tax/sales_display/subtotal": "2",
+        "tax/sales_display/full_summary": "1"
+    }
+}

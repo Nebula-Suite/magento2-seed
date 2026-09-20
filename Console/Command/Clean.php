@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Siteation\Seed\Console\Command;
+
+use Magento\Framework\App\Area;
+use Magento\Framework\App\State;
+use Siteation\Seed\Model\Cleaner;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\OutputInterface;
+
+/**
+ * Remove the entities created by a previous generate run, by profile or by run id.
+ */
+class Clean extends Command
+{
+    public function __construct(
+        private readonly Cleaner $cleaner,
+        private readonly State $appState,
+        ?string $name = null
+    ) {
+        parent::__construct($name);
+    }
+
+    protected function configure(): void
+    {
+        $this->setName('seed:clean');
+        $this->setDescription('Remove sample data created by a previous generate run.');
+        $this->addOption('profile', 'p', InputOption::VALUE_REQUIRED, 'Remove everything for this profile code.');
+        $this->addOption('run', 'r', InputOption::VALUE_REQUIRED, 'Remove everything for this run id.');
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $this->setAreaCode();
+
+        $profile = $input->getOption('profile');
+        $runId = $input->getOption('run');
+
+        if ($profile === null && $runId === null) {
+            $output->writeln('<error>Provide --profile or --run.</error>');
+            return Command::FAILURE;
+        }
+
+        $this->cleaner->clean(
+            $profile !== null ? (string) $profile : null,
+            $runId !== null ? (string) $runId : null,
+            $output
+        );
+
+        return Command::SUCCESS;
+    }
+
+    private function setAreaCode(): void
+    {
+        try {
+            $this->appState->setAreaCode(Area::AREA_ADMINHTML);
+        } catch (\Magento\Framework\Exception\LocalizedException) {
+            // Area code already set for this process — fine.
+        }
+    }
+}

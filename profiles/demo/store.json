@@ -1,0 +1,9 @@
+{
+    "group_name": "Demo Store",
+    "root_category_name": "Demo Root",
+    "view_code": "demostore",
+    "view_name": "Demo Store",
+    "theme": "Siteation/Nft",
+    "locale": "en_US",
+    "host": "demo.mage-fashion.test"
+}
