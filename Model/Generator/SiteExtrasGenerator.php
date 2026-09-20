@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Siteation\Seed\Model\Generator;
 
+use Magento\Integration\Api\IntegrationServiceInterface;
 use Magento\Sitemap\Model\ResourceModel\Sitemap as SitemapResource;
 use Magento\Sitemap\Model\SitemapFactory;
 use Magento\Variable\Model\ResourceModel\Variable as VariableResource;
@@ -14,7 +15,8 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 /**
  * Small one-row grids from extras: a sitemap entry for the profile's primary store (the row only;
- * the XML file is generated from the admin or by cron) and custom variables. Both tracked.
+ * the XML file is generated from the admin or by cron), custom variables, and inactive API
+ * integrations. All tracked.
  */
 class SiteExtrasGenerator implements GeneratorInterface
 {
@@ -23,6 +25,7 @@ class SiteExtrasGenerator implements GeneratorInterface
         private readonly SitemapResource $sitemapResource,
         private readonly VariableFactory $variableFactory,
         private readonly VariableResource $variableResource,
+        private readonly IntegrationServiceInterface $integrationService,
         private readonly EntityTracker $tracker
     ) {
     }
@@ -37,9 +40,10 @@ class SiteExtrasGenerator implements GeneratorInterface
         $extras = (array) $context->profile->get('extras', []);
         $sitemapConfig = (array) ($extras['sitemap'] ?? []);
         $variables = (array) ($extras['variables'] ?? []);
+        $integrations = (array) ($extras['integrations'] ?? []);
 
-        if ($sitemapConfig === [] && $variables === []) {
-            $output->writeln('  <comment>No sitemap or variable config; skipping.</comment>');
+        if ($sitemapConfig === [] && $variables === [] && $integrations === []) {
+            $output->writeln('  <comment>No sitemap, variable or integration config; skipping.</comment>');
             return;
         }
 
@@ -50,7 +54,48 @@ class SiteExtrasGenerator implements GeneratorInterface
             $created += $this->ensureVariable($context, (array) $variableData) ? 1 : 0;
         }
 
-        $output->writeln(sprintf('  <info>%d sitemap(s), %d custom variable(s).</info>', $sitemaps, $created));
+        $createdIntegrations = 0;
+        foreach ($integrations as $integrationData) {
+            $createdIntegrations += $this->ensureIntegration($context, (array) $integrationData) ? 1 : 0;
+        }
+
+        $output->writeln(sprintf(
+            '  <info>%d sitemap(s), %d custom variable(s), %d integration(s).</info>',
+            $sitemaps,
+            $created,
+            $createdIntegrations
+        ));
+    }
+
+    /** @param array<string, mixed> $data */
+    private function ensureIntegration(RunContext $context, array $data): bool
+    {
+        $name = (string) ($data['name'] ?? '');
+        if ($name === '') {
+            return false;
+        }
+        $profileCode = $context->profile->getCode();
+        if ($this->tracker->findEntityId($profileCode, EntityTracker::TYPE_INTEGRATION, $name) !== null) {
+            return false;
+        }
+
+        $integration = $this->integrationService->create([
+            'name' => $name,
+            'email' => (string) ($data['email'] ?? 'qa-integration@example.com'),
+            'endpoint' => (string) ($data['endpoint'] ?? 'https://example.com/qa-endpoint'),
+            'all_resources' => false,
+            'resource' => (array) ($data['resources'] ?? ['Magento_Catalog::catalog']),
+        ]);
+
+        $this->tracker->record(
+            $context->runId,
+            $profileCode,
+            EntityTracker::TYPE_INTEGRATION,
+            (string) $integration->getId(),
+            $name
+        );
+
+        return true;
     }
 
     /** @param array<string, mixed> $config */

@@ -1,7 +1,11 @@
 {
     "customer_groups": [
-        { "name": "QA Wholesale" },
-        { "name": "QA VIP" }
+        {
+            "name": "QA Wholesale"
+        },
+        {
+            "name": "QA VIP"
+        }
     ],
     "sales_extras": {
         "transactions": true,
@@ -27,7 +31,10 @@
                 "coupon": "QA10",
                 "discount": 10,
                 "action": "by_percent",
-                "generated_coupons": { "prefix": "QA-", "count": 6 }
+                "generated_coupons": {
+                    "prefix": "QA-",
+                    "count": 6
+                }
             },
             {
                 "name": "QA free shipping over 75",
@@ -38,31 +45,93 @@
             }
         ],
         "catalog_rules": [
-            { "name": "QA seasonal 15 percent", "discount": 15, "action": "by_percent" }
+            {
+                "name": "QA seasonal 15 percent",
+                "discount": 15,
+                "action": "by_percent"
+            }
         ]
     },
     "search": {
         "terms": [
-            { "text": "lamp", "results": 5, "popularity": 62 },
-            { "text": "desk", "results": 5, "popularity": 48 },
-            { "text": "pan", "results": 5, "popularity": 35 },
-            { "text": "plaid", "results": 5, "popularity": 21 },
-            { "text": "shelf", "results": 5, "popularity": 18 },
-            { "text": "teller", "results": 5, "popularity": 12 },
-            { "text": "lampa", "results": 5, "popularity": 9 },
-            { "text": "bureau", "results": 5, "popularity": 8 }
+            {
+                "text": "lamp",
+                "results": 5,
+                "popularity": 62
+            },
+            {
+                "text": "desk",
+                "results": 5,
+                "popularity": 48
+            },
+            {
+                "text": "pan",
+                "results": 5,
+                "popularity": 35
+            },
+            {
+                "text": "plaid",
+                "results": 5,
+                "popularity": 21
+            },
+            {
+                "text": "shelf",
+                "results": 5,
+                "popularity": 18
+            },
+            {
+                "text": "teller",
+                "results": 5,
+                "popularity": 12
+            },
+            {
+                "text": "lampa",
+                "results": 5,
+                "popularity": 9
+            },
+            {
+                "text": "bureau",
+                "results": 5,
+                "popularity": 8
+            }
         ],
-        "zero_terms": ["hoverboard", "playstation", "perfume"],
+        "zero_terms": [
+            "hoverboard",
+            "playstation",
+            "perfume"
+        ],
         "synonyms": [
-            ["lamp", "light", "luminaire"],
-            ["desk", "bureau", "workstation"],
-            ["throw", "blanket", "plaid"]
+            [
+                "lamp",
+                "light",
+                "luminaire"
+            ],
+            [
+                "desk",
+                "bureau",
+                "workstation"
+            ],
+            [
+                "throw",
+                "blanket",
+                "plaid"
+            ]
         ]
     },
     "msi": {
         "sources": [
-            { "code": "qa_amsterdam", "name": "QA Warehouse Amsterdam", "country": "NL", "postcode": "1012 AB" },
-            { "code": "qa_london", "name": "QA Warehouse London", "country": "GB", "postcode": "EC1A 1AA" }
+            {
+                "code": "qa_amsterdam",
+                "name": "QA Warehouse Amsterdam",
+                "country": "NL",
+                "postcode": "1012 AB"
+            },
+            {
+                "code": "qa_london",
+                "name": "QA Warehouse London",
+                "country": "GB",
+                "postcode": "EC1A 1AA"
+            }
         ],
         "qty": 25,
         "products": 10
@@ -82,5 +151,114 @@
     "media_assets": {
         "count": 10,
         "source_tag": "wine-red"
-    }
+    },
+    "product_types": {
+        "virtual": 3,
+        "downloadable": 3,
+        "grouped": 2,
+        "bundle": 2
+    },
+    "reviews": {
+        "count": 12,
+        "pending_share": 0.25
+    },
+    "abandoned_carts": {
+        "count": 4,
+        "items": [
+            1,
+            3
+        ]
+    },
+    "admin": {
+        "roles": [
+            {
+                "name": "QA Content",
+                "resources": [
+                    "Magento_Cms::cms",
+                    "Magento_Cms::page",
+                    "Magento_Cms::block",
+                    "Magento_Catalog::catalog",
+                    "Magento_Catalog::categories",
+                    "Magento_Catalog::products"
+                ]
+            },
+            {
+                "name": "QA Sales",
+                "resources": [
+                    "Magento_Sales::sales",
+                    "Magento_Sales::sales_operation",
+                    "Magento_Sales::sales_order",
+                    "Magento_Sales::sales_invoice",
+                    "Magento_Sales::shipment",
+                    "Magento_Sales::sales_creditmemo"
+                ]
+            }
+        ],
+        "users": [
+            {
+                "username": "qa_content",
+                "role": "QA Content",
+                "password": "SeedQA123!"
+            },
+            {
+                "username": "qa_sales",
+                "role": "QA Sales",
+                "password": "SeedQA123!"
+            },
+            {
+                "username": "qa_manager",
+                "role": "",
+                "password": "SeedQA123!"
+            }
+        ]
+    },
+    "email_templates": [
+        {
+            "label": "QA Order Confirmation",
+            "orig": "sales_email_order_template",
+            "subject": "Your order {{var order_data.increment_id}}",
+            "config_path": "sales_email/order/template"
+        },
+        {
+            "label": "QA Invoice",
+            "orig": "sales_email_invoice_template",
+            "subject": "Invoice for your order",
+            "config_path": "sales_email/invoice/template"
+        },
+        {
+            "label": "QA Shipment",
+            "orig": "sales_email_shipment_template",
+            "subject": "Your order is on its way",
+            "config_path": "sales_email/shipment/template"
+        },
+        {
+            "label": "QA Credit Memo",
+            "orig": "sales_email_creditmemo_template",
+            "subject": "Your refund",
+            "config_path": "sales_email/creditmemo/template"
+        },
+        {
+            "label": "QA Welcome",
+            "orig": "customer_create_account_email_template",
+            "subject": "Welcome to the QA store",
+            "config_path": "customer/create_account/email_template"
+        }
+    ],
+    "widgets": [
+        {
+            "title": "QA promo block",
+            "kind": "cms_block",
+            "block": "qa-home-promo"
+        },
+        {
+            "title": "QA new products",
+            "kind": "new_products"
+        }
+    ],
+    "integrations": [
+        {
+            "name": "QA Integration",
+            "email": "qa-integration@example.com"
+        }
+    ]
 }

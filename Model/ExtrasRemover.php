@@ -9,6 +9,7 @@ use Magento\Customer\Api\GroupRepositoryInterface;
 use Magento\Framework\App\Filesystem\DirectoryList;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Filesystem;
+use Magento\Integration\Api\IntegrationServiceInterface;
 use Magento\MediaGalleryApi\Api\DeleteAssetsByPathsInterface;
 use Magento\SalesRule\Api\RuleRepositoryInterface as SalesRuleRepositoryInterface;
 use Siteation\Seed\Model\Tracking\EntityTracker;
@@ -26,7 +27,8 @@ class ExtrasRemover
         private readonly SalesRuleRepositoryInterface $salesRuleRepository,
         private readonly CatalogRuleRepositoryInterface $catalogRuleRepository,
         private readonly DeleteAssetsByPathsInterface $deleteAssetsByPaths,
-        private readonly Filesystem $filesystem
+        private readonly Filesystem $filesystem,
+        private readonly IntegrationServiceInterface $integrationService
     ) {
     }
 
@@ -51,6 +53,13 @@ class ExtrasRemover
                 EntityTracker::TYPE_VARIABLE => $this->deleteRow('variable', 'variable_id', $entityId),
                 EntityTracker::TYPE_MSI_SOURCE => $this->deleteMsiSource($naturalKey),
                 EntityTracker::TYPE_MEDIA_ASSET => $this->deleteMediaAsset($naturalKey),
+                EntityTracker::TYPE_REVIEW => $this->deleteRow('review', 'review_id', $entityId),
+                EntityTracker::TYPE_EMAIL_TEMPLATE => $this->deleteRow('email_template', 'template_id', $entityId),
+                EntityTracker::TYPE_WIDGET => $this->deleteRow('widget_instance', 'instance_id', $entityId),
+                EntityTracker::TYPE_QUOTE => $this->deleteRow('quote', 'entity_id', $entityId),
+                EntityTracker::TYPE_ADMIN_USER => $this->deleteAdminUser((int) $entityId),
+                EntityTracker::TYPE_ADMIN_ROLE => $this->deleteRow('authorization_role', 'role_id', $entityId),
+                EntityTracker::TYPE_INTEGRATION => $this->deleteIntegration((int) $entityId),
                 default => false,
             };
         } catch (\Throwable) {
@@ -111,6 +120,32 @@ class ExtrasRemover
             $this->resource->getTableName('inventory_source'),
             ['source_code = ?' => $sourceCode]
         ) > 0;
+    }
+
+    /**
+     * The user's own authorization_role row (type U) does not cascade with the admin_user row,
+     * so both go, in that order.
+     */
+    private function deleteAdminUser(int $userId): bool
+    {
+        $connection = $this->resource->getConnection();
+        $connection->delete(
+            $this->resource->getTableName('authorization_role'),
+            ['user_id = ?' => $userId, 'user_type = ?' => 2]
+        );
+
+        return (int) $connection->delete(
+            $this->resource->getTableName('admin_user'),
+            ['user_id = ?' => $userId]
+        ) > 0;
+    }
+
+    /** The service also removes the integration's OAuth consumer; a raw row delete would not. */
+    private function deleteIntegration(int $integrationId): bool
+    {
+        $this->integrationService->delete($integrationId);
+
+        return true;
     }
 
     private function deleteMediaAsset(string $path): bool

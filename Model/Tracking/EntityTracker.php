@@ -45,6 +45,13 @@ class EntityTracker
     public const TYPE_GIFT_MESSAGE = 'gift_message';
     public const TYPE_MSI_SOURCE = 'msi_source';
     public const TYPE_VARIABLE = 'variable';
+    public const TYPE_REVIEW = 'review';
+    public const TYPE_EMAIL_TEMPLATE = 'email_template';
+    public const TYPE_ADMIN_USER = 'admin_user';
+    public const TYPE_ADMIN_ROLE = 'admin_role';
+    public const TYPE_WIDGET = 'widget';
+    public const TYPE_INTEGRATION = 'integration';
+    public const TYPE_QUOTE = 'quote';
 
     public function __construct(private readonly ResourceConnection $resource)
     {
