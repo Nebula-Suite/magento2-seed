@@ -41,7 +41,8 @@ Bundled profiles: `demo` (simple smoke test), `shoes` + `furniture` (configurabl
 real bundled bottle imagery), `groceries` (Dutch/EU dataset: NL VAT with a reduced 9% class, all ten
 order recipes, bundled photography), `nebula-qa` (multi-store flagship: an EU website with nl_NL,
 de_DE and pl_PL views plus an outlet store group, a UK website with en_GB, per-website display
-currency, EU + UK VAT).
+currency, EU + UK VAT, translated catalog and CMS content per view, and the full extras set —
+`seed:verify` passes all 41 grids after one generate of this profile).
 
 ## How it works
 
@@ -76,7 +77,9 @@ sibling section files merged by `ProfileLoader`:
 | `store.json` | single store `{ group_name, root_category_name, view_code, view_name, theme, locale, host }` or a topology `{ websites: [{code, name, currency?, groups: [{code, name, root_category_name?, views: [{code, name, locale, currency?, theme?, host?}]}]}], root_category_name, primary_view?, language_packs? }`. A group without its own `root_category_name` shares the profile root category (same catalog); one with it gets its own tree. `primary_view` is where customers, orders and CMS attach. See `profiles/nebula-qa/store.json`. |
 | `config.json` | `{ values: {<config/path>: value}, currency: {base?, default?, allow:[...], rates:{FROM:{TO:rate}}} }` |
 | `tax.json` | `{ rates:[{code,country,rate,class}], reduced_product_class?, reduced_product_share?, standard_rule?, reduced_rule? }` |
-| `cms.json` | `{ pages:[{identifier,title,content,content_heading?,layout?}], blocks:[{identifier,title,content}] }` |
+| `cms.json` | `{ pages:[{identifier,title,content,content_heading?,layout?,translations?}], blocks:[{identifier,title,content,translations?}] }`. `translations` maps a locale to overriding fields; views are grouped by locale and each translated locale gets its own row. |
+| `translations.json` | per-locale word maps for product names (`catalog_words`), category names (`categories`) and description templates (`descriptions`, `%name%` placeholder). Written as store-view attribute values by the translations phase. |
+| `extras.json` | the grid fillers: `customer_groups`, `sales_extras` (transactions, gift messages), `engagement` (wishlists, compare, price alerts), `newsletter`, `marketing` (cart rules, deterministic coupons, catalog rules), `msi` (extra sources, never stock-linked), `search` (terms, zero-result terms, synonyms), `sitemap`, `variables`, `media_assets`. Every phase skips when its key is absent. See `profiles/nebula-qa/extras.json`. |
 
 ### config.json
 
