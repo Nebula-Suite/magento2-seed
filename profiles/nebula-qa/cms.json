@@ -4,20 +4,65 @@
             "identifier": "qa-about",
             "title": "About Nebula QA",
             "content_heading": "A store for testing, in four languages",
-            "content": "<p>This store exists to exercise every admin grid: two websites, four languages, one shared catalog and an outlet. Sample-data content, safe to edit.</p>"
+            "content": "<p>This store exists to exercise every admin grid: two websites, four languages, one shared catalog and an outlet. Sample-data content, safe to edit.</p>",
+            "translations": {
+                "nl_NL": {
+                    "title": "Over Nebula QA",
+                    "content_heading": "Een testwinkel, in vier talen",
+                    "content": "<p>Deze winkel bestaat om elk beheerscherm te testen: twee websites, vier talen, een gedeeld assortiment en een outlet. Voorbeeldcontent, veilig om te bewerken.</p>"
+                },
+                "de_DE": {
+                    "title": "Über Nebula QA",
+                    "content_heading": "Ein Testshop, in vier Sprachen",
+                    "content": "<p>Dieser Shop existiert, um jedes Admin-Raster zu testen: zwei Websites, vier Sprachen, ein gemeinsamer Katalog und ein Outlet. Beispielinhalt, gefahrlos zu bearbeiten.</p>"
+                },
+                "pl_PL": {
+                    "title": "O Nebula QA",
+                    "content_heading": "Sklep testowy, w czterech językach",
+                    "content": "<p>Ten sklep istnieje po to, aby przetestować każdą siatkę administracyjną: dwie witryny, cztery języki, wspólny katalog i outlet. Przykładowa treść, można ją bezpiecznie edytować.</p>"
+                }
+            }
         },
         {
             "identifier": "qa-delivery",
             "title": "Delivery and Returns",
             "content_heading": "Delivery and returns",
-            "content": "<p>Standard delivery 4.95, free over 75. Thirty-day returns. Sample-data content for testing storefront CMS rendering.</p>"
+            "content": "<p>Standard delivery 4.95, free over 75. Thirty-day returns. Sample-data content for testing storefront CMS rendering.</p>",
+            "translations": {
+                "nl_NL": {
+                    "title": "Bezorging en retourneren",
+                    "content_heading": "Bezorging en retourneren",
+                    "content": "<p>Standaard bezorging 4,95, gratis boven 75. Dertig dagen retourrecht. Voorbeeldcontent voor het testen van CMS-weergave.</p>"
+                },
+                "de_DE": {
+                    "title": "Lieferung und Rücksendung",
+                    "content_heading": "Lieferung und Rücksendung",
+                    "content": "<p>Standardlieferung 4,95, kostenlos ab 75. Dreißig Tage Rückgaberecht. Beispielinhalt zum Testen der CMS-Darstellung.</p>"
+                },
+                "pl_PL": {
+                    "title": "Dostawa i zwroty",
+                    "content_heading": "Dostawa i zwroty",
+                    "content": "<p>Dostawa standardowa 4,95, bezpłatna powyżej 75. Trzydzieści dni na zwrot. Przykładowa treść do testowania renderowania CMS.</p>"
+                }
+            }
         }
     ],
     "blocks": [
         {
             "identifier": "qa-home-promo",
             "title": "QA Home Promo",
-            "content": "<div class=\"promo\"><h2>Free delivery over 75</h2><p>Across the EU and the UK. Sample-data block.</p></div>"
+            "content": "<div class=\"promo\"><h2>Free delivery over 75</h2><p>Across the EU and the UK. Sample-data block.</p></div>",
+            "translations": {
+                "nl_NL": {
+                    "content": "<div class=\"promo\"><h2>Gratis bezorging boven 75</h2><p>In de hele EU en het VK. Voorbeeldblok.</p></div>"
+                },
+                "de_DE": {
+                    "content": "<div class=\"promo\"><h2>Kostenlose Lieferung ab 75</h2><p>In der EU und im Vereinigten Königreich. Beispielblock.</p></div>"
+                },
+                "pl_PL": {
+                    "content": "<div class=\"promo\"><h2>Bezpłatna dostawa powyżej 75</h2><p>W całej UE i Wielkiej Brytanii. Przykładowy blok.</p></div>"
+                }
+            }
         },
         {
             "identifier": "qa-footer-note",

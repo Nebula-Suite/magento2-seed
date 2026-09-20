@@ -1,0 +1,53 @@
+{
+    "catalog_words": {
+        "nl_NL": {
+            "Nordic": "Noordse", "Compact": "Compacte", "Modular": "Modulaire", "Everyday": "Alledaagse",
+            "Studio": "Studio", "Classic": "Klassieke",
+            "Lamp": "Lamp", "Throw": "Plaid", "Pan": "Pan", "Plate": "Bord", "Desk": "Bureau", "Shelf": "Wandplank"
+        },
+        "de_DE": {
+            "Nordic": "Nordische", "Compact": "Kompakte", "Modular": "Modulare", "Everyday": "Alltags",
+            "Studio": "Studio", "Classic": "Klassische",
+            "Lamp": "Lampe", "Throw": "Decke", "Pan": "Pfanne", "Plate": "Teller", "Desk": "Schreibtisch", "Shelf": "Regal"
+        },
+        "pl_PL": {
+            "Nordic": "Nordycka", "Compact": "Kompaktowa", "Modular": "Modułowa", "Everyday": "Codzienna",
+            "Studio": "Studyjna", "Classic": "Klasyczna",
+            "Lamp": "Lampa", "Throw": "Pled", "Pan": "Patelnia", "Plate": "Talerz", "Desk": "Biurko", "Shelf": "Półka"
+        }
+    },
+    "categories": {
+        "nl_NL": {
+            "Nebula QA Catalog": "Nebula QA Assortiment", "Nebula QA Outlet": "Nebula QA Outlet",
+            "Living": "Wonen", "Lighting": "Verlichting", "Textiles": "Textiel",
+            "Kitchen": "Keuken", "Cookware": "Kookgerei", "Tableware": "Servies",
+            "Workspace": "Werkplek", "Desks": "Bureaus", "Storage": "Opbergen"
+        },
+        "de_DE": {
+            "Nebula QA Catalog": "Nebula QA Sortiment",
+            "Living": "Wohnen", "Lighting": "Beleuchtung", "Textiles": "Textilien",
+            "Kitchen": "Küche", "Cookware": "Kochgeschirr", "Tableware": "Geschirr",
+            "Workspace": "Arbeitsplatz", "Desks": "Schreibtische", "Storage": "Aufbewahrung"
+        },
+        "pl_PL": {
+            "Nebula QA Catalog": "Nebula QA Asortyment",
+            "Living": "Salon", "Lighting": "Oświetlenie", "Textiles": "Tekstylia",
+            "Kitchen": "Kuchnia", "Cookware": "Naczynia", "Tableware": "Zastawa",
+            "Workspace": "Biuro", "Desks": "Biurka", "Storage": "Przechowywanie"
+        }
+    },
+    "descriptions": {
+        "nl_NL": {
+            "short": "<p>%name%. Gemaakt voor elke dag, met oog voor detail.</p>",
+            "long": "<p><strong>%name%</strong></p><p>Zorgvuldig gemaakt van duurzame materialen. Comfort en kwaliteit voor thuis en op het werk.</p>"
+        },
+        "de_DE": {
+            "short": "<p>%name%. Für jeden Tag gemacht, mit Blick fürs Detail.</p>",
+            "long": "<p><strong>%name%</strong></p><p>Sorgfältig aus langlebigen Materialien gefertigt. Komfort und Qualität für Zuhause und Arbeit.</p>"
+        },
+        "pl_PL": {
+            "short": "<p>%name%. Stworzone na co dzień, z dbałością o szczegóły.</p>",
+            "long": "<p><strong>%name%</strong></p><p>Starannie wykonane z trwałych materiałów. Komfort i jakość do domu i pracy.</p>"
+        }
+    }
+}

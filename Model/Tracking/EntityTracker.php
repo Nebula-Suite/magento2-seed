@@ -32,6 +32,19 @@ class EntityTracker
     public const TYPE_TAX_RULE = 'tax_rule';
     public const TYPE_TAX_CLASS = 'tax_class';
     public const TYPE_CURRENCY_RATE = 'currency_rate';
+    public const TYPE_CUSTOMER_GROUP = 'customer_group';
+    public const TYPE_SALES_RULE = 'sales_rule';
+    public const TYPE_CATALOG_RULE = 'catalog_rule';
+    public const TYPE_NEWSLETTER_TEMPLATE = 'newsletter_template';
+    public const TYPE_NEWSLETTER_QUEUE = 'newsletter_queue';
+    public const TYPE_NEWSLETTER_SUBSCRIBER = 'newsletter_subscriber';
+    public const TYPE_SEARCH_TERM = 'search_term';
+    public const TYPE_SYNONYM_GROUP = 'synonym_group';
+    public const TYPE_SITEMAP = 'sitemap';
+    public const TYPE_MEDIA_ASSET = 'media_asset';
+    public const TYPE_GIFT_MESSAGE = 'gift_message';
+    public const TYPE_MSI_SOURCE = 'msi_source';
+    public const TYPE_VARIABLE = 'variable';
 
     public function __construct(private readonly ResourceConnection $resource)
     {
@@ -72,6 +85,24 @@ class EntityTracker
         $value = $connection->fetchOne($select);
 
         return $value === false ? null : (string) $value;
+    }
+
+    /**
+     * The profile's entities of one type, in creation order — the stable iteration base for phases
+     * that decorate earlier phases' output (translations, wishlists, transactions).
+     *
+     * @return array<int, array{entity_id:string, natural_key:string}>
+     */
+    public function entriesOfType(string $profile, string $entityType): array
+    {
+        $connection = $this->resource->getConnection();
+        $select = $connection->select()
+            ->from($this->table(), ['entity_id', 'natural_key'])
+            ->where('profile = ?', $profile)
+            ->where('entity_type = ?', $entityType)
+            ->order('entry_id ASC');
+
+        return $connection->fetchAll($select);
     }
 
     /**
