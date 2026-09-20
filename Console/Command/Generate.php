@@ -129,8 +129,11 @@ class Generate extends Command
 
     private function setAreaCode(): void
     {
+        // Crontab is Magento's area for server-side work with no user behind it. Declaring
+        // adminhtml here makes admin-scoped guards (field-level product ACL among them) see an
+        // admin session that holds no permissions at all, and the catalog writes are refused.
         try {
-            $this->appState->setAreaCode(Area::AREA_ADMINHTML);
+            $this->appState->setAreaCode(Area::AREA_CRONTAB);
         } catch (\Magento\Framework\Exception\LocalizedException) {
             // Area code already set for this process — fine.
         }
