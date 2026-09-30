@@ -77,13 +77,29 @@ class Profile
     }
 
     /**
-     * Attribute config: { "definitions": [...], "set": { name, based_on, attributes: [codes] } }
+     * Attribute config: { "definitions": [...], "set": { name, based_on, attributes: [codes] } },
+     * or "sets": [ { name, based_on, attributes: [codes] }, ... ] in place of "set".
      *
      * @return array<string, mixed>
      */
     public function getAttributes(): array
     {
         return is_array($this->data['attributes'] ?? null) ? $this->data['attributes'] : [];
+    }
+
+    /**
+     * The attribute sets the profile declares, from "sets" or the single "set".
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getAttributeSets(): array
+    {
+        $attributes = $this->getAttributes();
+        if (is_array($attributes['sets'] ?? null)) {
+            return array_values(array_filter($attributes['sets'], 'is_array'));
+        }
+
+        return is_array($attributes['set'] ?? null) ? [$attributes['set']] : [];
     }
 
     public function get(string $key, mixed $default = null): mixed

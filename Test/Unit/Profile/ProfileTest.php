@@ -40,4 +40,23 @@ class ProfileTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         (new Profile(['code' => 'beauty']))->resolveFile('products.csv');
     }
+
+    public function testAttributeSetsReadsTheList(): void
+    {
+        $sets = [['name' => 'Skincare'], ['name' => 'Fragrance']];
+
+        self::assertSame($sets, (new Profile(['attributes' => ['sets' => $sets]]))->getAttributeSets());
+    }
+
+    public function testAttributeSetsWrapsTheSingleSet(): void
+    {
+        $profile = new Profile(['attributes' => ['set' => ['name' => 'Siteation Furniture']]]);
+
+        self::assertSame([['name' => 'Siteation Furniture']], $profile->getAttributeSets());
+    }
+
+    public function testAttributeSetsIsEmptyWithoutEither(): void
+    {
+        self::assertSame([], (new Profile(['attributes' => ['definitions' => []]]))->getAttributeSets());
+    }
 }

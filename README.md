@@ -68,7 +68,7 @@ sibling section files merged by `ProfileLoader`:
 | File | Purpose |
 |------|---------|
 | `profile.json` | `code`, `label`, `seed`, `reference_date` |
-| `attributes.json` | `{ definitions: [{code,label,input,options}], set: {name, based_on, attributes:[codes]} }` |
+| `attributes.json` | `{ definitions: [{code,label,input,options}], set: {name, based_on, attributes:[codes]} }`, or `sets: [{name, based_on, attributes:[codes]}, ...]` in place of `set`. Sets always derive from the default attribute set, so `based_on` (and any `group` key) is ignored. |
 | `categories.json` | nested tree of `{name, url_key, children?}` |
 | `products.json` | see below |
 | `images.json` | `{ tags: { <tag>: {provider, query, count} } }` |
@@ -168,7 +168,7 @@ Two honesty notes:
 
 ### products.json
 
-Common: `per_category`, `price:[min,max]`, `attribute_set` (name of the set defined in
+Common: `per_category`, `price:[min,max]`, `attribute_set` (name of a set defined in
 `attributes.json`), `image_tag` + `image_tag_by_category` (leaf url_key → tag),
 `fixed_attributes` (code → list of option labels, picked per product).
 
