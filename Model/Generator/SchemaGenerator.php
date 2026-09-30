@@ -13,8 +13,10 @@ use Magento\Eav\Api\AttributeSetRepositoryInterface;
 use Magento\Eav\Api\Data\AttributeOptionInterfaceFactory;
 use Magento\Eav\Api\Data\AttributeOptionLabelInterfaceFactory;
 use Magento\Eav\Model\Config as EavConfig;
+use Magento\Eav\Model\Entity\Attribute\Backend\ArrayBackend;
 use Magento\Eav\Model\Entity\Attribute\ScopedAttributeInterface;
 use Magento\Eav\Model\Entity\Attribute\SetFactory as AttributeSetFactory;
+use Magento\Eav\Model\Entity\Attribute\Source\Boolean as BooleanSource;
 use Magento\Eav\Model\Entity\Attribute\Source\Table as TableSource;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Siteation\Seed\Model\Run\RunContext;
@@ -28,6 +30,20 @@ use Symfony\Component\Console\Output\OutputInterface;
  */
 class SchemaGenerator implements GeneratorInterface
 {
+    private const HEX_COLOR = '/^#[0-9a-f]{3,8}$/i';
+
+    /** Profile input => [Magento frontend_input, backend_type, frontend_class], as the admin attribute form stores them. */
+    private const INPUTS = [
+        'select' => ['select', 'int', null],
+        'boolean' => ['boolean', 'int', null],
+        'multiselect' => ['multiselect', 'varchar', null],
+        'textarea' => ['textarea', 'text', null],
+        'date' => ['date', 'datetime', null],
+        'price' => ['price', 'decimal', null],
+        'text' => ['text', 'varchar', null],
+        'number' => ['text', 'decimal', 'validate-number'],
+    ];
+
     public function __construct(
         private readonly ProductAttributeRepositoryInterface $attributeRepository,
         private readonly ProductAttributeInterfaceFactory $attributeFactory,
@@ -86,14 +102,24 @@ class SchemaGenerator implements GeneratorInterface
         }
 
         $input = (string) ($definition['input'] ?? 'select');
+        if (!isset(self::INPUTS[$input])) {
+            throw new \InvalidArgumentException(sprintf(
+                'Attribute "%s" has unsupported input "%s"; use one of: %s.',
+                $code,
+                $input,
+                implode(', ', array_keys(self::INPUTS))
+            ));
+        }
+        [$frontendInput, $backendType, $frontendClass] = self::INPUTS[$input];
         $entityTypeId = (int) $this->eavConfig->getEntityType(Product::ENTITY)->getId();
 
         $attribute = $this->attributeFactory->create();
         $attribute->setAttributeCode($code)
             ->setEntityTypeId($entityTypeId)
             ->setIsUserDefined(true)
-            ->setFrontendInput($input)
-            ->setBackendType($input === 'select' ? 'int' : 'varchar')
+            ->setFrontendInput($frontendInput)
+            ->setBackendType($backendType)
+            ->setFrontendClass($frontendClass)
             ->setDefaultFrontendLabel((string) ($definition['label'] ?? $code))
             ->setIsRequired(false)
             ->setScope(ScopedAttributeInterface::SCOPE_GLOBAL) // global → usable as configurable axis
@@ -104,11 +130,19 @@ class SchemaGenerator implements GeneratorInterface
             ->setIsVisibleOnFront(true)
             ->setUsedInProductListing(true);
 
-        if ($input === 'select') {
+        if ($input === 'boolean') {
+            $attribute->setSourceModel(BooleanSource::class);
+        }
+        if ($input === 'select' || $input === 'multiselect') {
             $attribute->setSourceModel(TableSource::class);
             $rawOptions = (array) ($definition['options'] ?? []);
             $attribute->setOptions($this->buildOptions($rawOptions));
-            $this->applySwatches($attribute, $rawOptions, (string) ($definition['swatch_input_type'] ?? ''));
+        }
+        if ($input === 'multiselect') {
+            $attribute->setBackendModel(ArrayBackend::class);
+        }
+        if ($input === 'select') {
+            $this->applySwatches($attribute, $code, $rawOptions, (string) ($definition['swatch_input_type'] ?? ''));
         }
 
         $this->attributeRepository->save($attribute);
@@ -156,7 +190,7 @@ class SchemaGenerator implements GeneratorInterface
      * @param array<int, string|array{label: string, swatch?: string}> $options
      * @param string $declaredType "visual" or "text" as the profile declares it, empty to infer
      */
-    private function applySwatches(Attribute $attribute, array $options, string $declaredType): void
+    private function applySwatches(Attribute $attribute, string $code, array $options, string $declaredType): void
     {
         $swatches = [];
         foreach (array_values($options) as $index => $rawOption) {
@@ -170,6 +204,17 @@ class SchemaGenerator implements GeneratorInterface
         }
 
         $type = in_array($declaredType, ['visual', 'text'], true) ? $declaredType : $this->inferSwatchType($swatches);
+        if ($type === 'visual') {
+            foreach ($swatches as $swatch) {
+                if (preg_match(self::HEX_COLOR, $swatch) !== 1) {
+                    throw new \InvalidArgumentException(sprintf(
+                        'Attribute "%s" declares visual swatches but "%s" is not a hex colour.',
+                        $code,
+                        $swatch
+                    ));
+                }
+            }
+        }
         $labels = [];
         $order = [];
         foreach (array_values($options) as $index => $rawOption) {
@@ -192,7 +237,7 @@ class SchemaGenerator implements GeneratorInterface
     private function inferSwatchType(array $swatches): string
     {
         foreach ($swatches as $swatch) {
-            if (preg_match('/^#[0-9a-f]{3,8}$/i', $swatch) !== 1) {
+            if (preg_match(self::HEX_COLOR, $swatch) !== 1) {
                 return 'text';
             }
         }

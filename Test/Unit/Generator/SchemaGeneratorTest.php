@@ -12,11 +12,13 @@ use Magento\Eav\Api\AttributeSetRepositoryInterface;
 use Magento\Eav\Api\Data\AttributeOptionInterfaceFactory;
 use Magento\Eav\Api\Data\AttributeOptionLabelInterfaceFactory;
 use Magento\Eav\Model\Config as EavConfig;
+use Magento\Eav\Model\Entity\Attribute\Source\Boolean as BooleanSource;
 use Magento\Framework\DataObject;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Eav\Model\Entity\Attribute\Set;
 use Magento\Eav\Model\Entity\Attribute\SetFactory as AttributeSetFactory;
 use Magento\Eav\Model\Entity\Type;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Siteation\Seed\Model\Generator\SchemaGenerator;
 use Siteation\Seed\Model\Profile\Profile;
@@ -148,6 +150,73 @@ class SchemaGeneratorTest extends TestCase
 
         self::assertSame(['Plain', 'Red'], array_map(fn (DataObject $o) => $o->getLabel(), $saved->getOptions()));
         self::assertSame(['value' => ['option_2' => '#FF0000']], $saved->getData('swatchvisual'));
+    }
+
+    #[DataProvider('inputProvider')]
+    public function testBackendTypeFollowsFrontendInput(
+        string $input,
+        string $frontendInput,
+        string $backendType,
+        ?string $frontendClass
+    ): void {
+        $saved = $this->generateAttribute(['code' => 'probe', 'input' => $input, 'options' => ['A']]);
+
+        self::assertSame($frontendInput, $saved->getFrontendInput());
+        self::assertSame($backendType, $saved->getBackendType());
+        self::assertSame($frontendClass, $saved->getFrontendClass());
+    }
+
+    /**
+     * @return array<string, array{string, string, string, ?string}>
+     */
+    public static function inputProvider(): array
+    {
+        return [
+            'select' => ['select', 'select', 'int', null],
+            'boolean' => ['boolean', 'boolean', 'int', null],
+            'multiselect' => ['multiselect', 'multiselect', 'varchar', null],
+            'textarea' => ['textarea', 'textarea', 'text', null],
+            'date' => ['date', 'date', 'datetime', null],
+            'price' => ['price', 'price', 'decimal', null],
+            'text' => ['text', 'text', 'varchar', null],
+            'number' => ['number', 'text', 'decimal', 'validate-number'],
+        ];
+    }
+
+    public function testBooleanUsesTheBooleanSourceAndNoOptions(): void
+    {
+        $saved = $this->generateAttribute(['code' => 'vegan', 'input' => 'boolean', 'options' => ['x']]);
+
+        self::assertSame(BooleanSource::class, $saved->getSourceModel());
+        self::assertNull($saved->getOptions());
+    }
+
+    public function testMultiselectKeepsItsOptions(): void
+    {
+        $saved = $this->generateAttribute(['code' => 'tags', 'input' => 'multiselect', 'options' => ['A', 'B']]);
+
+        self::assertSame(['A', 'B'], array_map(fn (DataObject $o) => $o->getLabel(), $saved->getOptions()));
+    }
+
+    public function testUnknownInputFailsLoudly(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('probe');
+
+        $this->generateAttribute(['code' => 'probe', 'input' => 'slider']);
+    }
+
+    public function testDeclaredVisualSwatchWithNonHexValueFailsLoudly(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('shade');
+
+        $this->generateAttribute([
+            'code' => 'shade',
+            'input' => 'select',
+            'swatch_input_type' => 'visual',
+            'options' => [['label' => 'Red', 'swatch' => 'red']],
+        ]);
     }
 
     /**
