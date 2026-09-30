@@ -24,6 +24,7 @@
                 <item name="schema" xsi:type="object">Siteation\Seed\Model\Generator\SchemaGenerator</item>
                 <item name="categories" xsi:type="object">Siteation\Seed\Model\Generator\CategoryGenerator</item>
                 <item name="images" xsi:type="object">Siteation\Seed\Model\Generator\ImageGenerator</item>
+                <item name="media" xsi:type="object">Siteation\Seed\Model\Generator\MediaGenerator</item>
                 <item name="catalog" xsi:type="object">Siteation\Seed\Model\Generator\ProductGenerator</item>
                 <item name="productTypes" xsi:type="object">Siteation\Seed\Model\Generator\ProductTypesGenerator</item>
                 <item name="tax" xsi:type="object">Siteation\Seed\Model\Generator\TaxGenerator</item>
@@ -47,7 +48,15 @@
                 <item name="urlRewrites" xsi:type="object">Siteation\Seed\Model\Generator\UrlRewriteGenerator</item>
                 <item name="translations" xsi:type="object">Siteation\Seed\Model\Generator\TranslationGenerator</item>
                 <item name="emailTemplates" xsi:type="object">Siteation\Seed\Model\Generator\EmailTemplateGenerator</item>
+                <item name="activation" xsi:type="object">Siteation\Seed\Model\Generator\ActivationGenerator</item>
             </argument>
+        </arguments>
+    </type>
+
+    <!-- Other modules add their profiles here: item name = profile code, value = Module_Name::relative/dir. -->
+    <type name="Siteation\Seed\Model\Profile\ProfileLoader">
+        <arguments>
+            <argument name="profileSources" xsi:type="array"/>
         </arguments>
     </type>
 

@@ -9,28 +9,35 @@ use Magento\Framework\Filesystem\Driver\File as FileDriver;
 use Magento\Framework\Serialize\Serializer\Json;
 
 /**
- * Resolves a profile code to its bundled directory under the module's profiles/ folder, merges any
- * sibling section files (categories.json, products.json, ...) and the shared _base defaults, and
- * returns an immutable {@see Profile}.
+ * Resolves a profile code to its directory, merges any sibling section files (categories.json,
+ * products.json, ...) and the shared _base defaults, and returns an immutable {@see Profile}.
+ *
+ * Profiles come from the module's own profiles/ folder and from other modules, which register theirs
+ * in di.xml on the `profileSources` argument: item name is the profile code, value is
+ * `Module_Name::relative/dir`.
  */
 class ProfileLoader
 {
     private const SECTION_FILES = [
         'store', 'config', 'attributes', 'categories', 'products', 'tax', 'customers', 'orders', 'cms', 'images',
-        'translations', 'extras',
+        'translations', 'extras', 'media', 'activation',
     ];
 
+    /**
+     * @param array<string, string> $profileSources profile code => `Module_Name::relative/dir`
+     */
     public function __construct(
         private readonly ComponentRegistrar $registrar,
         private readonly FileDriver $file,
-        private readonly Json $json
+        private readonly Json $json,
+        private readonly array $profileSources = []
     ) {
     }
 
     public function load(string $code): Profile
     {
         $root = $this->profilesRoot();
-        $dir = $root . '/' . $code;
+        $dir = $this->profileDir($code);
 
         if (!$this->file->isExists($dir . '/profile.json')) {
             throw new \InvalidArgumentException(
@@ -55,11 +62,75 @@ class ProfileLoader
 
         $data['code'] = $code;
 
-        return new Profile($data);
+        return new Profile($data, $dir);
     }
 
     /** @return string[] sorted list of available profile codes */
     public function listCodes(): array
+    {
+        $codes = array_values(array_unique(array_merge(
+            array_map('strval', array_keys($this->profileSources)),
+            $this->bundledCodes()
+        )));
+        sort($codes);
+
+        return $codes;
+    }
+
+    /**
+     * Directory holding the profile's profile.json. A code both bundled and registered is refused, so
+     * which profile runs never depends on what happens to be installed.
+     *
+     * @param string $code
+     * @return string
+     */
+    private function profileDir(string $code): string
+    {
+        if (!isset($this->profileSources[$code])) {
+            return $this->profilesRoot() . '/' . $code;
+        }
+
+        if (in_array($code, $this->bundledCodes(), true)) {
+            throw new \InvalidArgumentException(sprintf(
+                'Profile "%s" is both bundled with Siteation_Seed and registered by %s; rename one.',
+                $code,
+                $this->profileSources[$code]
+            ));
+        }
+
+        return $this->resolveSource($code, (string) $this->profileSources[$code]);
+    }
+
+    /**
+     * @param string $code
+     * @param string $source `Module_Name::relative/dir`
+     * @return string absolute directory
+     */
+    private function resolveSource(string $code, string $source): string
+    {
+        $parts = explode('::', $source, 2);
+        if (count($parts) !== 2 || $parts[0] === '' || $parts[1] === '') {
+            throw new \InvalidArgumentException(sprintf(
+                'Profile source for "%s" must be "Module_Name::relative/dir", got "%s".',
+                $code,
+                $source
+            ));
+        }
+
+        $moduleDir = $this->registrar->getPath(ComponentRegistrar::MODULE, $parts[0]);
+        if ($moduleDir === null) {
+            throw new \InvalidArgumentException(sprintf(
+                'Profile "%s" is registered by module %s, which is not installed.',
+                $code,
+                $parts[0]
+            ));
+        }
+
+        return rtrim($moduleDir, '/') . '/' . trim($parts[1], '/');
+    }
+
+    /** @return string[] codes of the profiles shipped in this module's profiles/ folder */
+    private function bundledCodes(): array
     {
         $root = $this->profilesRoot();
         if (!$this->file->isDirectory($root)) {
@@ -73,7 +144,6 @@ class ProfileLoader
                 $codes[] = $name;
             }
         }
-        sort($codes);
 
         return $codes;
     }
