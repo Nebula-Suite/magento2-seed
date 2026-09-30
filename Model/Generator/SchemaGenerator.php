@@ -7,6 +7,7 @@ namespace Siteation\Seed\Model\Generator;
 use Magento\Catalog\Api\Data\ProductAttributeInterfaceFactory;
 use Magento\Catalog\Api\ProductAttributeRepositoryInterface;
 use Magento\Catalog\Model\Product;
+use Magento\Catalog\Model\ResourceModel\Eav\Attribute;
 use Magento\Eav\Api\AttributeManagementInterface;
 use Magento\Eav\Api\AttributeSetRepositoryInterface;
 use Magento\Eav\Api\Data\AttributeOptionInterfaceFactory;
@@ -105,7 +106,9 @@ class SchemaGenerator implements GeneratorInterface
 
         if ($input === 'select') {
             $attribute->setSourceModel(TableSource::class);
-            $attribute->setOptions($this->buildOptions((array) ($definition['options'] ?? [])));
+            $rawOptions = (array) ($definition['options'] ?? []);
+            $attribute->setOptions($this->buildOptions($rawOptions));
+            $this->applySwatches($attribute, $rawOptions, (string) ($definition['swatch_input_type'] ?? ''));
         }
 
         $this->attributeRepository->save($attribute);
@@ -122,27 +125,87 @@ class SchemaGenerator implements GeneratorInterface
     }
 
     /**
-     * @param string[] $labels
+     * @param array<int, string|array{label: string, swatch?: string}> $options
      * @return \Magento\Eav\Api\Data\AttributeOptionInterface[]
      */
-    private function buildOptions(array $labels): array
+    private function buildOptions(array $options): array
     {
-        $options = [];
-        foreach (array_values($labels) as $index => $label) {
+        $built = [];
+        foreach (array_values($options) as $index => $rawOption) {
+            $label = $this->optionLabel($rawOption);
             $storeLabel = $this->optionLabelFactory->create();
             $storeLabel->setStoreId(0);
-            $storeLabel->setLabel((string) $label);
+            $storeLabel->setLabel($label);
 
             $option = $this->optionFactory->create();
-            $option->setLabel((string) $label);
+            $option->setLabel($label);
             $option->setStoreLabels([$storeLabel]);
             $option->setSortOrder($index);
             $option->setIsDefault(false);
 
-            $options[] = $option;
+            $built[] = $option;
         }
 
-        return $options;
+        return $built;
+    }
+
+    /**
+     * Turns the swatch values of {label, swatch} options into the data the Swatches plugin reads on save.
+     * Options are keyed option_N, the same keys the catalog attribute repository gives them.
+     *
+     * @param array<int, string|array{label: string, swatch?: string}> $options
+     * @param string $declaredType "visual" or "text" as the profile declares it, empty to infer
+     */
+    private function applySwatches(Attribute $attribute, array $options, string $declaredType): void
+    {
+        $swatches = [];
+        foreach (array_values($options) as $index => $rawOption) {
+            $swatch = is_array($rawOption) ? trim((string) ($rawOption['swatch'] ?? '')) : '';
+            if ($swatch !== '') {
+                $swatches['option_' . ($index + 1)] = $swatch;
+            }
+        }
+        if ($swatches === []) {
+            return;
+        }
+
+        $type = in_array($declaredType, ['visual', 'text'], true) ? $declaredType : $this->inferSwatchType($swatches);
+        $labels = [];
+        $order = [];
+        foreach (array_values($options) as $index => $rawOption) {
+            $key = 'option_' . ($index + 1);
+            $labels[$key] = [0 => $this->optionLabel($rawOption)];
+            $order[$key] = $index;
+        }
+
+        $attribute->setData('swatch_input_type', $type);
+        $attribute->setData('option' . $type, ['value' => $labels, 'order' => $order]);
+        $values = $type === 'visual'
+            ? $swatches
+            : array_map(static fn (string $value): array => [0 => $value], $swatches);
+        $attribute->setData('swatch' . $type, ['value' => $values]);
+    }
+
+    /**
+     * @param string[] $swatches
+     */
+    private function inferSwatchType(array $swatches): string
+    {
+        foreach ($swatches as $swatch) {
+            if (preg_match('/^#[0-9a-f]{3,8}$/i', $swatch) !== 1) {
+                return 'text';
+            }
+        }
+
+        return 'visual';
+    }
+
+    /**
+     * @param string|array{label?: string} $option
+     */
+    private function optionLabel(string|array $option): string
+    {
+        return (string) (is_array($option) ? ($option['label'] ?? '') : $option);
     }
 
     /**

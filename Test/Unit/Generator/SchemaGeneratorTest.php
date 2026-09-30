@@ -6,11 +6,14 @@ namespace Siteation\Seed\Test\Unit\Generator;
 
 use Magento\Catalog\Api\Data\ProductAttributeInterfaceFactory;
 use Magento\Catalog\Api\ProductAttributeRepositoryInterface;
+use Magento\Catalog\Model\ResourceModel\Eav\Attribute;
 use Magento\Eav\Api\AttributeManagementInterface;
 use Magento\Eav\Api\AttributeSetRepositoryInterface;
 use Magento\Eav\Api\Data\AttributeOptionInterfaceFactory;
 use Magento\Eav\Api\Data\AttributeOptionLabelInterfaceFactory;
 use Magento\Eav\Model\Config as EavConfig;
+use Magento\Framework\DataObject;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Eav\Model\Entity\Attribute\Set;
 use Magento\Eav\Model\Entity\Attribute\SetFactory as AttributeSetFactory;
 use Magento\Eav\Model\Entity\Type;
@@ -75,6 +78,126 @@ class SchemaGeneratorTest extends TestCase
 
         self::assertSame([['Fragrance', 101]], $this->created);
         self::assertSame([[101, 'brand']], $this->assigned);
+    }
+
+    public function testStringOptionsStayPlainOptionsWithoutSwatchData(): void
+    {
+        $saved = $this->generateAttribute(['code' => 'finish', 'input' => 'select', 'options' => ['Matte', 'Dewy']]);
+
+        self::assertSame(['Matte', 'Dewy'], array_map(fn (DataObject $o) => $o->getLabel(), $saved->getOptions()));
+        self::assertNull($saved->getData('swatchvisual'));
+        self::assertNull($saved->getData('swatchtext'));
+        self::assertNull($saved->getData('swatch_input_type'));
+    }
+
+    public function testObjectOptionsCreateOptionsAndVisualSwatches(): void
+    {
+        $saved = $this->generateAttribute([
+            'code' => 'shade',
+            'input' => 'select',
+            'swatch_input_type' => 'visual',
+            'options' => [
+                ['label' => '01C Porcelain Cool', 'swatch' => '#ECDFDF'],
+                ['label' => '01N Porcelain Neutral', 'swatch' => '#F7E2D4'],
+            ],
+        ]);
+
+        self::assertSame(
+            ['01C Porcelain Cool', '01N Porcelain Neutral'],
+            array_map(fn (DataObject $o) => $o->getLabel(), $saved->getOptions())
+        );
+        self::assertSame('visual', $saved->getData('swatch_input_type'));
+        self::assertSame(
+            ['value' => ['option_1' => [0 => '01C Porcelain Cool'], 'option_2' => [0 => '01N Porcelain Neutral']],
+                'order' => ['option_1' => 0, 'option_2' => 1]],
+            $saved->getData('optionvisual')
+        );
+        self::assertSame(
+            ['value' => ['option_1' => '#ECDFDF', 'option_2' => '#F7E2D4']],
+            $saved->getData('swatchvisual')
+        );
+    }
+
+    public function testObjectOptionsWithoutDeclaredTypeGetTextSwatchesUnlessAllHex(): void
+    {
+        $saved = $this->generateAttribute([
+            'code' => 'volume_size',
+            'input' => 'select',
+            'options' => [['label' => '5 ml', 'swatch' => '5 ml'], ['label' => '8 ml', 'swatch' => '8 ml']],
+        ]);
+
+        self::assertSame('text', $saved->getData('swatch_input_type'));
+        self::assertSame(
+            ['value' => ['option_1' => [0 => '5 ml'], 'option_2' => [0 => '8 ml']]],
+            $saved->getData('swatchtext')
+        );
+        self::assertSame(['option_1' => [0 => '5 ml'], 'option_2' => [0 => '8 ml']], $saved->getData('optiontext')['value']);
+    }
+
+    public function testMixedStringAndObjectOptionsAreBothAccepted(): void
+    {
+        $saved = $this->generateAttribute([
+            'code' => 'shade',
+            'input' => 'select',
+            'swatch_input_type' => 'visual',
+            'options' => ['Plain', ['label' => 'Red', 'swatch' => '#FF0000']],
+        ]);
+
+        self::assertSame(['Plain', 'Red'], array_map(fn (DataObject $o) => $o->getLabel(), $saved->getOptions()));
+        self::assertSame(['value' => ['option_2' => '#FF0000']], $saved->getData('swatchvisual'));
+    }
+
+    /**
+     * @param array<string, mixed> $definition
+     */
+    private function generateAttribute(array $definition): Attribute
+    {
+        $double = new class () extends Attribute {
+            public function __construct()
+            {
+            }
+
+            public function setOptions(?array $options = null)
+            {
+                return $this->setData('options', $options);
+            }
+
+            public function getOptions()
+            {
+                return $this->getData('options');
+            }
+        };
+        $attribute = $double;
+        $repository = $this->createStub(ProductAttributeRepositoryInterface::class);
+        $repository->method('get')->willThrowException(new NoSuchEntityException());
+        $repository->method('save')->willReturnCallback(fn (Attribute $saved) => $saved);
+
+        $attributeFactory = $this->createStub(ProductAttributeInterfaceFactory::class);
+        $attributeFactory->method('create')->willReturn($attribute);
+        $optionFactory = $this->createStub(AttributeOptionInterfaceFactory::class);
+        $optionFactory->method('create')->willReturnCallback(fn () => new DataObject());
+        $labelFactory = $this->createStub(AttributeOptionLabelInterfaceFactory::class);
+        $labelFactory->method('create')->willReturnCallback(fn () => new DataObject());
+
+        $entityType = $this->createStub(Type::class);
+        $entityType->method('getId')->willReturn(4);
+        $eavConfig = $this->createStub(EavConfig::class);
+        $eavConfig->method('getEntityType')->willReturn($entityType);
+
+        $generator = new SchemaGenerator(
+            $repository,
+            $attributeFactory,
+            $optionFactory,
+            $labelFactory,
+            $this->createStub(AttributeSetFactory::class),
+            $this->createStub(AttributeSetRepositoryInterface::class),
+            $this->createStub(AttributeManagementInterface::class),
+            $eavConfig,
+            $this->createStub(EntityTracker::class)
+        );
+        $generator->generate($this->context(['definitions' => [$definition]]), new NullOutput());
+
+        return $attribute;
     }
 
     /**
@@ -146,7 +269,7 @@ class SchemaGeneratorTest extends TestCase
     /** @param array<string, mixed> $attributes */
     private function context(array $attributes): RunContext
     {
-        $profile = new Profile(['code' => 'beauty', 'attributes' => ['definitions' => []] + $attributes]);
+        $profile = new Profile(['code' => 'beauty', 'attributes' => $attributes + ['definitions' => []]]);
 
         return new RunContext('run-1', 1, $profile, '2026-01-01', new SeededRandom(1));
     }
