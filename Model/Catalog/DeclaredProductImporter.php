@@ -71,6 +71,7 @@ class DeclaredProductImporter
             $this->tracker->record($context->runId, $code, EntityTracker::TYPE_PRODUCT, '', $sku);
         }
         $categoriesBefore = $this->categoryIdsUnder($store->rootCategoryId);
+        $importDataBefore = $this->lastImportDataId();
 
         try {
             $import = $this->importFactory->create();
@@ -95,11 +96,8 @@ class DeclaredProductImporter
             }
             $import->invalidateIndex();
         } finally {
-            $this->resource->getConnection()->delete(
-                $this->resource->getTableName('importexport_importdata'),
-                ['is_processed = ?' => 1]
-            );
             $tracked = $this->trackCreated($context, $skus, $store->rootCategoryId, $categoriesBefore);
+            $this->removeImportData($importDataBefore, $output);
         }
 
         $output->writeln(sprintf(
@@ -142,6 +140,34 @@ class DeclaredProductImporter
         }
 
         return ['products' => count($ids), 'categories' => count($newCategories), 'images' => count($images)];
+    }
+
+    private function lastImportDataId(): int
+    {
+        $connection = $this->resource->getConnection();
+
+        return (int) $connection->fetchOne(
+            $connection->select()->from($this->resource->getTableName('importexport_importdata'), 'MAX(id)')
+        );
+    }
+
+    /**
+     * Deletes the processed import bunches this run added. A failure only leaves rows behind, so it
+     * must not hide the import's own exception.
+     *
+     * @param int $lastIdBefore highest importexport_importdata id before this run's import
+     * @param OutputInterface $output
+     */
+    private function removeImportData(int $lastIdBefore, OutputInterface $output): void
+    {
+        try {
+            $this->resource->getConnection()->delete(
+                $this->resource->getTableName('importexport_importdata'),
+                ['id > ?' => $lastIdBefore, 'is_processed = ?' => 1]
+            );
+        } catch (\Throwable $e) {
+            $output->writeln(sprintf('  <comment>Import data rows left behind: %s</comment>', $e->getMessage()));
+        }
     }
 
     /**
