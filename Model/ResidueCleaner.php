@@ -49,7 +49,8 @@ class ResidueCleaner
             $existing = $connection->fetchCol(
                 $connection->select()->from($entity, 'sku')->where('sku IN (?)', $skus)
             );
-            $gone = array_diff($skus, $existing);
+            $present = array_map('strtolower', $existing);
+            $gone = array_filter($skus, static fn (string $sku): bool => !in_array(strtolower($sku), $present, true));
             if ($gone !== []) {
                 $connection->delete(
                     $this->resource->getTableName('inventory_source_item'),
@@ -66,7 +67,7 @@ class ResidueCleaner
         $connection->delete($this->resource->getTableName('design_config_grid_flat'), ['store_id = ?' => $storeId]);
     }
 
-    /** Leaves the cache root itself in place. */
+    /** Prunes every empty directory under the cache root, whoever created it, and leaves the root itself in place. */
     public function removeEmptyImageCacheDirs(): void
     {
         $media = $this->filesystem->getDirectoryWrite(DirectoryList::MEDIA);
