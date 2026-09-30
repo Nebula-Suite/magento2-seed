@@ -52,6 +52,9 @@ class EntityTracker
     public const TYPE_WIDGET = 'widget';
     public const TYPE_INTEGRATION = 'integration';
     public const TYPE_QUOTE = 'quote';
+    public const TYPE_MEDIA_LINK = 'media_link';
+    public const TYPE_MEDIA_FILE = 'media_file';
+    public const TYPE_CONFIG = 'config';
 
     public function __construct(private readonly ResourceConnection $resource)
     {

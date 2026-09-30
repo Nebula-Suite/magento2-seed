@@ -10,9 +10,38 @@ namespace Siteation\Seed\Model\Profile;
  */
 class Profile
 {
-    /** @param array<string, mixed> $data */
-    public function __construct(private readonly array $data)
+    /**
+     * @param array<string, mixed> $data
+     * @param string $directory absolute directory the profile was loaded from, for files it references
+     */
+    public function __construct(private readonly array $data, private readonly string $directory = '')
     {
+    }
+
+    public function getDirectory(): string
+    {
+        return $this->directory;
+    }
+
+    /**
+     * Absolute path of a file the profile ships, refusing anything that climbs out of its directory.
+     *
+     * @param string $relative path relative to the profile directory
+     * @return string
+     */
+    public function resolveFile(string $relative): string
+    {
+        if ($this->directory === '' || $relative === '' || str_starts_with($relative, '/')
+            || in_array('..', explode('/', $relative), true)
+        ) {
+            throw new \InvalidArgumentException(sprintf(
+                'Profile "%s" references "%s", which is not a file inside its directory.',
+                $this->getCode(),
+                $relative
+            ));
+        }
+
+        return $this->directory . '/' . $relative;
     }
 
     public function getCode(): string

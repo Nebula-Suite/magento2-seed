@@ -16,6 +16,7 @@ use Magento\Eav\Api\AttributeSetRepositoryInterface;
 use Magento\Eav\Model\Config as EavConfig;
 use Magento\Framework\Api\SearchCriteriaBuilder;
 use Magento\Store\Model\StoreManagerInterface;
+use Siteation\Seed\Model\Catalog\DeclaredProductImporter;
 use Siteation\Seed\Model\Image\ImageAssigner;
 use Siteation\Seed\Model\Random\SeededRandom;
 use Siteation\Seed\Model\Run\RunContext;
@@ -23,10 +24,11 @@ use Siteation\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * Catalog phase. Two modes selected by products.json "mode":
+ * Catalog phase. Three modes selected by products.json "mode":
  *  - "simple"       (default): one simple product per slot (Phase 0 behaviour, used by the demo profile).
  *  - "configurable": a configurable parent per slot with axis children (e.g. shoe_size x color) on a
  *                    named attribute set, built via the configurable extension-attributes API.
+ *  - "declared":     the profile's own ImportExport CSV, see {@see DeclaredProductImporter}.
  *
  * Programmatic (not CSV import) on purpose: full control, real error messages, idempotency via the
  * tracker, and clean teardown. The CSV/bulk path stays the deferred high-volume option. Children are
@@ -45,7 +47,8 @@ class ProductGenerator implements GeneratorInterface
         private readonly StoreManagerInterface $storeManager,
         private readonly EavConfig $eavConfig,
         private readonly ImageAssigner $imageAssigner,
-        private readonly EntityTracker $tracker
+        private readonly EntityTracker $tracker,
+        private readonly DeclaredProductImporter $declaredImporter
     ) {
     }
 
@@ -57,6 +60,11 @@ class ProductGenerator implements GeneratorInterface
     public function generate(RunContext $context, OutputInterface $output): void
     {
         $config = $context->profile->getProducts();
+        if (($config['mode'] ?? null) === 'declared') {
+            $this->declaredImporter->import($context, $config, $output);
+            return;
+        }
+
         if ($config === [] || (int) ($config['per_category'] ?? 0) < 1) {
             $output->writeln('  <comment>No product config; skipping catalog.</comment>');
             return;

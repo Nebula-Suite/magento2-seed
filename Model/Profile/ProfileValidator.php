@@ -46,6 +46,17 @@ class ProfileValidator
             $this->validateTopology($store, $errors);
         }
 
+        $media = $profile->get('media');
+        if ($media !== null && (!is_array($media) || ($media['url'] ?? '') === ''
+            || !preg_match('/^[0-9a-f]{64}$/i', (string) ($media['sha256'] ?? '')))
+        ) {
+            $errors[] = 'media.json needs a "url" and a 64 character hex "sha256".';
+        }
+
+        if ($profile->get('activation') !== null && $store === []) {
+            $errors[] = 'activation needs a store section: it only writes at the profile\'s own store view.';
+        }
+
         return $errors;
     }
 
@@ -121,11 +132,34 @@ class ProfileValidator
 
     /**
      * @param array<string, mixed> $products
+     * @param string[] $errors
+     */
+    private function validateDeclaredProducts(Profile $profile, array $products, array &$errors): void
+    {
+        try {
+            $file = $profile->resolveFile((string) ($products['file'] ?? 'products.csv'));
+        } catch (\InvalidArgumentException $e) {
+            $errors[] = $e->getMessage();
+            return;
+        }
+
+        if (!is_file($file)) {
+            $errors[] = sprintf('Declared products file "%s" does not exist.', $file);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $products
      * @param array<int, string> $leafKeys
      * @param string[] $errors
      */
     private function validateProducts(Profile $profile, array $products, array $leafKeys, array &$errors): void
     {
+        if (($products['mode'] ?? null) === 'declared') {
+            $this->validateDeclaredProducts($profile, $products, $errors);
+            return;
+        }
+
         if (!isset($products['per_category'])) {
             $errors[] = 'Product config is present but missing "per_category".';
         }

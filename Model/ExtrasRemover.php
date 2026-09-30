@@ -60,6 +60,8 @@ class ExtrasRemover
                 EntityTracker::TYPE_ADMIN_USER => $this->deleteAdminUser((int) $entityId),
                 EntityTracker::TYPE_ADMIN_ROLE => $this->deleteRow('authorization_role', 'role_id', $entityId),
                 EntityTracker::TYPE_INTEGRATION => $this->deleteIntegration((int) $entityId),
+                EntityTracker::TYPE_MEDIA_LINK => $this->deleteMediaLink($naturalKey),
+                EntityTracker::TYPE_CONFIG => $this->deleteConfig($naturalKey),
                 default => false,
             };
         } catch (\Throwable) {
@@ -157,5 +159,42 @@ class ExtrasRemover
         }
 
         return true;
+    }
+
+    /**
+     * Removes a pub/media symlink the media phase created; a real file or directory is never touched.
+     *
+     * @param string $path relative to pub/media
+     * @return bool
+     */
+    private function deleteMediaLink(string $path): bool
+    {
+        $absolute = rtrim($this->filesystem->getDirectoryWrite(DirectoryList::MEDIA)->getAbsolutePath(), '/') . '/' . $path;
+        if (!is_link($absolute)) {
+            return false;
+        }
+
+        return unlink($absolute);
+    }
+
+    /**
+     * @param string $key `scope/scopeId/path`, as written by the activation phase
+     * @return bool
+     */
+    private function deleteConfig(string $key): bool
+    {
+        $parts = explode('/', $key, 3);
+        if (count($parts) !== 3) {
+            return false;
+        }
+
+        [$scope, $scopeId, $path] = $parts;
+        $connection = $this->resource->getConnection();
+
+        return $connection->delete($this->resource->getTableName('core_config_data'), [
+            'scope = ?' => $scope,
+            'scope_id = ?' => (int) $scopeId,
+            'path = ?' => $path,
+        ]) > 0;
     }
 }

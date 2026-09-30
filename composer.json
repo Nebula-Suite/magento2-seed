@@ -19,6 +19,7 @@
         "magento/module-authorization": "*",
         "magento/module-bundle": "*",
         "magento/module-catalog": "*",
+        "magento/module-catalog-import-export": "*",
         "magento/module-catalog-inventory": "*",
         "magento/module-catalog-rule": "*",
         "magento/module-catalog-url-rewrite": "*",
@@ -29,6 +30,7 @@
         "magento/module-eav": "*",
         "magento/module-email": "*",
         "magento/module-gift-message": "*",
+        "magento/module-import-export": "*",
         "magento/module-grouped-product": "*",
         "magento/module-integration": "*",
         "magento/module-inventory-api": "*",
@@ -47,7 +49,8 @@
         "magento/module-user": "*",
         "magento/module-variable": "*",
         "magento/module-widget": "*",
-        "magento/module-wishlist": "*"
+        "magento/module-wishlist": "*",
+        "symfony/process": "*"
     },
     "require-dev": {
         "phpunit/phpunit": "^12"

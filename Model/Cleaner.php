@@ -26,6 +26,7 @@ use Magento\Store\Model\WebsiteFactory;
 use Magento\Tax\Api\TaxClassRepositoryInterface;
 use Magento\Tax\Api\TaxRateRepositoryInterface;
 use Magento\Tax\Api\TaxRuleRepositoryInterface;
+use Siteation\Seed\Model\Media\ProductImageRemover;
 use Siteation\Seed\Model\Store\ValetEnvWriter;
 use Siteation\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -59,7 +60,8 @@ class Cleaner
         private readonly TaxRateRepositoryInterface $taxRateRepository,
         private readonly TaxRuleRepositoryInterface $taxRuleRepository,
         private readonly TaxClassRepositoryInterface $taxClassRepository,
-        private readonly ExtrasRemover $extrasRemover
+        private readonly ExtrasRemover $extrasRemover,
+        private readonly ProductImageRemover $productImageRemover
     ) {
     }
 
@@ -70,7 +72,13 @@ class Cleaner
         $removed = 0;
         $touchedStores = false;
         $bulkOrderIds = [];
+        $productImages = [];
         foreach ($this->tracker->entries($profile, $runId) as $entry) {
+            if ($entry['entity_type'] === EntityTracker::TYPE_MEDIA_FILE) {
+                // Only removable once no product links them, so after the product deletes.
+                $productImages[] = $entry['natural_key'];
+                continue;
+            }
             if ($entry['entity_type'] === EntityTracker::TYPE_BULK_ORDER) {
                 // Batched cascade delete below — far faster than per-order repository deletes.
                 $bulkOrderIds[] = (int) $entry['entity_id'];
@@ -85,6 +93,7 @@ class Cleaner
         }
 
         $removed += $this->deleteBulkOrders($bulkOrderIds);
+        $removed += $this->productImageRemover->remove($productImages);
 
         $this->tracker->delete($profile, $runId);
 
