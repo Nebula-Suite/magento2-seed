@@ -17,15 +17,18 @@ class MediaArchive
 {
     private const COMPLETE_MARKER = '.complete';
 
-    public function __construct(private readonly string $cacheRoot = '')
-    {
+    public function __construct(
+        private readonly string $cacheRoot = '',
+        private readonly GithubRelease $githubRelease = new GithubRelease()
+    ) {
     }
 
     /**
      * Returns the extracted archive directory, downloading and extracting only on a cache miss.
      *
      * @param string $profile profile code, the first cache level
-     * @param string $source http(s) or file:// url, or an absolute local path
+     * @param string $source http(s) or file:// url, or an absolute local path; GitHub release urls
+     *     download through the API with $GITHUB_TOKEN
      * @param string $sha256 expected checksum of the archive file
      * @return string absolute directory holding the archive contents
      */
@@ -137,6 +140,12 @@ class MediaArchive
     private function download(string $url, string $target): void
     {
         $partial = $target . '.part';
+        if ($this->githubRelease->handles($url)) {
+            $this->githubRelease->download($url, $partial);
+            rename($partial, $target);
+            return;
+        }
+
         $handle = fopen($partial, 'wb');
         if ($handle === false) {
             throw new \RuntimeException(sprintf('Cannot write %s.', $partial));
