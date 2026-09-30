@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Siteation\Seed\Model\Catalog;
 
 use Magento\Catalog\Api\CategoryRepositoryInterface;
+use Magento\Framework\App\Filesystem\DirectoryList;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Filesystem\Directory\ReadFactory;
 use Magento\ImportExport\Model\Import;
@@ -28,11 +29,13 @@ use Symfony\Component\Console\Output\OutputInterface;
  * SKUs are tracked before the import runs and ids, categories and image files after it, even when
  * it fails, so a half finished import is still cleanable and a rerun is not refused.
  * Attribute options the import adds to existing attributes are not tracked and survive clean.
+ * WebP images are converted first (see WebpImageConverter) into var/, removed after the import.
  */
 class DeclaredProductImporter
 {
     private const SKU_BATCH = 500;
     private const CATEGORY_SEPARATOR = ',';
+    private const WORK_DIR_PREFIX = 'seed-import-';
 
     public function __construct(
         private readonly ImportFactory $importFactory,
@@ -40,7 +43,9 @@ class DeclaredProductImporter
         private readonly ReadFactory $readFactory,
         private readonly ResourceConnection $resource,
         private readonly EntityTracker $tracker,
-        private readonly CategoryRepositoryInterface $categoryRepository
+        private readonly CategoryRepositoryInterface $categoryRepository,
+        private readonly WebpImageConverter $webpConverter,
+        private readonly DirectoryList $directoryList
     ) {
     }
 
@@ -73,14 +78,22 @@ class DeclaredProductImporter
         $categoriesBefore = $this->categoryIdsUnder($store->rootCategoryId);
         $importDataBefore = $this->lastImportDataId();
 
+        $imagesDir = $this->imagesDir($context, $config);
+        $workDir = $this->directoryList->getPath(DirectoryList::VAR_DIR) . '/' . self::WORK_DIR_PREFIX . $context->runId;
         try {
+            $converted = $this->webpConverter->convert($file, $this->absolute($imagesDir), $workDir);
+            if ($converted !== null) {
+                $file = $converted;
+                $imagesDir = $this->relative($workDir . '/' . WebpImageConverter::IMAGES_SUBDIR);
+            }
+
             $import = $this->importFactory->create();
             $import->setData([
                 'entity' => 'catalog_product',
                 'behavior' => Import::BEHAVIOR_APPEND,
                 Import::FIELD_NAME_VALIDATION_STRATEGY => ProcessingErrorAggregatorInterface::VALIDATION_STRATEGY_STOP_ON_ERROR,
                 Import::FIELD_NAME_ALLOWED_ERROR_COUNT => 0,
-                Import::FIELD_NAME_IMG_FILE_DIR => $this->imagesDir($context, $config),
+                Import::FIELD_NAME_IMG_FILE_DIR => $imagesDir,
             ]);
 
             $source = $this->csvFactory->create([
@@ -98,6 +111,7 @@ class DeclaredProductImporter
         } finally {
             $tracked = $this->trackCreated($context, $skus, $store->rootCategoryId, $categoriesBefore);
             $this->removeImportData($importDataBefore, $output);
+            $this->removeDir($workDir);
         }
 
         $output->writeln(sprintf(
@@ -269,6 +283,31 @@ class DeclaredProductImporter
         return $context->profile->get('media') !== null
             ? 'pub/media/' . MediaGenerator::IMPORT_LINK_PREFIX . $context->profile->getCode()
             : '';
+    }
+
+    private function absolute(string $rootRelative): string
+    {
+        return $this->directoryList->getRoot() . '/' . ($rootRelative !== '' ? $rootRelative : 'pub/media/import');
+    }
+
+    private function relative(string $absolute): string
+    {
+        return ltrim(substr($absolute, strlen($this->directoryList->getRoot())), '/');
+    }
+
+    private function removeDir(string $dir): void
+    {
+        if (!is_dir($dir)) {
+            return;
+        }
+        $entries = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($entries as $entry) {
+            $entry->isDir() && !$entry->isLink() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
+        }
+        rmdir($dir);
     }
 
     /**

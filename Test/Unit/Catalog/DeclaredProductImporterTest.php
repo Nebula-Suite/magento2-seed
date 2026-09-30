@@ -6,6 +6,7 @@ namespace Siteation\Seed\Test\Unit\Catalog;
 
 use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Magento\Catalog\Api\Data\CategoryInterface;
+use Magento\Framework\App\Filesystem\DirectoryList;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
@@ -16,6 +17,7 @@ use Magento\ImportExport\Model\Import\Source\CsvFactory;
 use Magento\ImportExport\Model\ImportFactory;
 use PHPUnit\Framework\TestCase;
 use Siteation\Seed\Model\Catalog\DeclaredProductImporter;
+use Siteation\Seed\Model\Catalog\WebpImageConverter;
 use Siteation\Seed\Model\Profile\Profile;
 use Siteation\Seed\Model\Profile\ProfileValidator;
 use Siteation\Seed\Model\Random\SeededRandom;
@@ -38,12 +40,58 @@ class DeclaredProductImporterTest extends TestCase
     private array $deleted = [];
 
     private string $profileDir;
+    private string $root;
+
+    /** @var array<string, mixed> */
+    private array $importData = [];
+
+    /** @var array<string, mixed> */
+    private array $csvSource = [];
 
     protected function setUp(): void
     {
         $this->recorded = [];
         $this->deleted = [];
         $this->profileDir = $this->tempDir();
+        $this->root = $this->tempDir();
+        $this->importData = [];
+        $this->csvSource = [];
+    }
+
+    public function testImportsConvertedWebpFromAWorkDirectoryAndRemovesItAfterwards(): void
+    {
+        $this->writeFile(
+            $this->profileDir . '/products.csv',
+            "sku,categories,base_image\nFX-1,\"Fixture Root/Tops\",/b/p/front.webp\n"
+        );
+        $image = imagecreatetruecolor(4, 4);
+        mkdir($this->root . '/pub/media/import/seed/fixture/b/p', 0775, true);
+        imagewebp($image, $this->root . '/pub/media/import/seed/fixture/b/p/front.webp');
+        $import = $this->createStub(Import::class);
+        $import->method('validateSource')->willReturnCallback(function (): bool {
+            $work = $this->root . '/var/seed-import-run-1';
+            self::assertSame(IMAGETYPE_JPEG, getimagesize($work . '/images/b/p/front.jpg')[2]);
+            self::assertStringContainsString('/b/p/front.jpg', (string) file_get_contents($work . '/products.csv'));
+            return true;
+        });
+        $import->method('importSource')->willReturn(true);
+        $import->method('getErrorAggregator')->willReturn(
+            $this->createStub(Import\ErrorProcessing\ProcessingErrorAggregatorInterface::class)
+        );
+        $import->method('setData')->willReturnCallback(function (array $data) use ($import): Import {
+            $this->importData = $data;
+            return $import;
+        });
+
+        $this->importer($import)->import(
+            $this->context(true),
+            ['mode' => 'declared', 'images_dir' => 'pub/media/import/seed/fixture'],
+            new NullOutput()
+        );
+
+        self::assertSame('var/seed-import-run-1/images', $this->importData[Import::FIELD_NAME_IMG_FILE_DIR]);
+        self::assertSame('products.csv', $this->csvSource['file']);
+        self::assertDirectoryDoesNotExist($this->root . '/var/seed-import-run-1');
     }
 
     public function testTracksSkusBeforeImportAndCreatedEntitiesWhenImportDies(): void
@@ -211,7 +259,14 @@ class DeclaredProductImporterTest extends TestCase
         $importFactory->method('create')->willReturn($import);
 
         $csvFactory = $this->createStub(CsvFactory::class);
-        $csvFactory->method('create')->willReturn($this->createStub(Csv::class));
+        $csvFactory->method('create')->willReturnCallback(function (array $args): Csv {
+            $this->csvSource = $args;
+            return $this->createStub(Csv::class);
+        });
+
+        $directoryList = $this->createStub(DirectoryList::class);
+        $directoryList->method('getRoot')->willReturn($this->root);
+        $directoryList->method('getPath')->willReturn($this->root . '/var');
 
         return new DeclaredProductImporter(
             $importFactory,
@@ -219,7 +274,9 @@ class DeclaredProductImporterTest extends TestCase
             $this->createStub(ReadFactory::class),
             $resource,
             $tracker,
-            $categories
+            $categories,
+            new WebpImageConverter(),
+            $directoryList
         );
     }
 }

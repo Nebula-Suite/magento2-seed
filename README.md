@@ -187,6 +187,11 @@ import and created categories and image files after it, also when it fails, so `
 half finished import. Attribute options the import adds to existing attributes are not tracked and
 stay behind after `clean`.
 
+Magento's import accepts jpg, jpeg, gif and png only. When the CSV references `.webp` images, the seed
+converts each one to JPEG (PNG when the file declares alpha) in `var/seed-import-<run>/`, rewrites the
+image columns to match and imports from there; the directory is removed afterwards. The archive itself
+stays WebP. This needs PHP GD with WebP support.
+
 ### media.json
 
 `url` and `sha256` name a media archive that is downloaded once per machine, checked against the
