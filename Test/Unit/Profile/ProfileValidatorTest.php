@@ -1,0 +1,66 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Siteation\Seed\Test\Unit\Profile;
+
+use PHPUnit\Framework\TestCase;
+use Siteation\Seed\Model\Profile\Profile;
+use Siteation\Seed\Model\Profile\ProfileValidator;
+
+class ProfileValidatorTest extends TestCase
+{
+    private const SETS = [
+        ['name' => 'Skincare', 'attributes' => ['brand']],
+        ['name' => 'Fragrance', 'attributes' => ['brand']],
+    ];
+
+    public function testProductsMayNameAnyListedSet(): void
+    {
+        self::assertSame([], $this->validate(['sets' => self::SETS], 'Fragrance'));
+    }
+
+    public function testRefusesProductSetOutsideTheList(): void
+    {
+        self::assertSame(
+            ['products.attribute_set "Hair Care" does not match an attribute set defined in attributes.json ("Skincare", "Fragrance").'],
+            $this->validate(['sets' => self::SETS], 'Hair Care')
+        );
+    }
+
+    public function testSingleSetShapeIsUnchanged(): void
+    {
+        self::assertSame([], $this->validate(['set' => self::SETS[0]], 'Skincare'));
+        self::assertCount(1, $this->validate(['set' => self::SETS[0]], 'Fragrance'));
+    }
+
+    public function testRefusesBothShapesAtOnce(): void
+    {
+        self::assertSame(
+            ['attributes.json declares both "set" and "sets"; use one.'],
+            $this->validate(['set' => self::SETS[0], 'sets' => self::SETS], 'Skincare')
+        );
+    }
+
+    public function testRefusesDuplicateAndNamelessSets(): void
+    {
+        self::assertSame([
+            'Attribute set "Skincare" is declared twice in attributes.json.',
+            'An attribute set in attributes.json has no "name".',
+        ], $this->validate(['sets' => [self::SETS[0], self::SETS[0], ['attributes' => []]]], 'Skincare'));
+    }
+
+    /**
+     * @param array<string, mixed> $attributes
+     * @return string[]
+     */
+    private function validate(array $attributes, string $productSet): array
+    {
+        return (new ProfileValidator())->validate(new Profile([
+            'code' => 'beauty',
+            'categories' => [['name' => 'Face', 'url_key' => 'face']],
+            'attributes' => $attributes,
+            'products' => ['per_category' => 1, 'attribute_set' => $productSet],
+        ]));
+    }
+}

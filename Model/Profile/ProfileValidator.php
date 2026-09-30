@@ -7,7 +7,7 @@ namespace Siteation\Seed\Model\Profile;
 /**
  * Validates a loaded profile and returns a list of human-readable error strings (empty = valid).
  * Covers structural essentials plus cross-reference checks that catch real authoring mistakes:
- * category-keyed maps must reference real leaf url-keys, the configured attribute set must be the one
+ * category-keyed maps must reference real leaf url-keys, the configured attribute set must be one
  * the profile defines, configurable axes must exist, and referenced image tags must be in the manifest.
  */
 class ProfileValidator
@@ -32,6 +32,24 @@ class ProfileValidator
             if (!isset($category['url_key']) || (string) $category['url_key'] === '') {
                 $errors[] = sprintf('Category at "%s" is missing a "url_key".', $path);
             }
+        }
+
+        $attributes = $profile->getAttributes();
+        if (isset($attributes['set'], $attributes['sets'])) {
+            $errors[] = 'attributes.json declares both "set" and "sets"; use one.';
+        }
+        if (isset($attributes['sets']) && !is_array($attributes['sets'])) {
+            $errors[] = 'attributes.json "sets" must be a list of attribute sets.';
+        }
+        $setNames = [];
+        foreach ($profile->getAttributeSets() as $set) {
+            $name = (string) ($set['name'] ?? '');
+            if ($name === '') {
+                $errors[] = 'An attribute set in attributes.json has no "name".';
+            } elseif (in_array($name, $setNames, true)) {
+                $errors[] = sprintf('Attribute set "%s" is declared twice in attributes.json.', $name);
+            }
+            $setNames[] = $name;
         }
 
         $leafKeys = $this->leafUrlKeys($profile->getCategories());
@@ -167,14 +185,16 @@ class ProfileValidator
             $errors[] = 'Product config is present but missing "per_category".';
         }
 
-        // Attribute set referenced by products must be the one the profile defines.
         $setReferenced = (string) ($products['attribute_set'] ?? '');
-        $setDefined = (string) ($profile->getAttributes()['set']['name'] ?? '');
-        if ($setReferenced !== '' && $setDefined !== '' && $setReferenced !== $setDefined) {
+        $setsDefined = array_map(
+            static fn (array $set): string => (string) ($set['name'] ?? ''),
+            $profile->getAttributeSets()
+        );
+        if ($setReferenced !== '' && $setsDefined !== [] && !in_array($setReferenced, $setsDefined, true)) {
             $errors[] = sprintf(
-                'products.attribute_set "%s" does not match the attribute set defined in attributes.json ("%s").',
+                'products.attribute_set "%s" does not match an attribute set defined in attributes.json ("%s").',
                 $setReferenced,
-                $setDefined
+                implode('", "', $setsDefined)
             );
         }
 

@@ -21,7 +21,7 @@ use Siteation\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * Builds the EAV layer for a profile: select attributes (with options) and a custom attribute set
+ * Builds the EAV layer for a profile: select attributes (with options) and custom attribute sets
  * based on Default. Idempotent — an attribute/set that already exists is reused (and, if we did not
  * create it, not tracked, so teardown never removes pre-existing Magento attributes such as `color`).
  */
@@ -61,8 +61,8 @@ class SchemaGenerator implements GeneratorInterface
         }
         $output->writeln(sprintf('  <info>%d new attributes created.</info>', $created));
 
-        if (is_array($config['set'] ?? null)) {
-            $this->ensureAttributeSet($context, $config['set'], $output);
+        foreach ($context->profile->getAttributeSets() as $setConfig) {
+            $this->ensureAttributeSet($context, $setConfig, $output);
         }
     }
 
