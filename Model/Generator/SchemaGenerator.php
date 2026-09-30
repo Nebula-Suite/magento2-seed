@@ -13,7 +13,6 @@ use Magento\Eav\Api\AttributeSetRepositoryInterface;
 use Magento\Eav\Api\Data\AttributeOptionInterfaceFactory;
 use Magento\Eav\Api\Data\AttributeOptionLabelInterfaceFactory;
 use Magento\Eav\Model\Config as EavConfig;
-use Magento\Eav\Model\Entity\Attribute\Backend\ArrayBackend;
 use Magento\Eav\Model\Entity\Attribute\ScopedAttributeInterface;
 use Magento\Eav\Model\Entity\Attribute\SetFactory as AttributeSetFactory;
 use Magento\Framework\Exception\NoSuchEntityException;
@@ -136,9 +135,6 @@ class SchemaGenerator implements GeneratorInterface
         if ($input === 'select' || $input === 'multiselect') {
             $rawOptions = (array) ($definition['options'] ?? []);
             $attribute->setOptions($this->buildOptions($rawOptions));
-        }
-        if ($input === 'multiselect') {
-            $attribute->setBackendModel(ArrayBackend::class);
         }
         if ($input === 'select') {
             $this->applySwatches($attribute, $code, $rawOptions, (string) ($definition['swatch_input_type'] ?? ''));

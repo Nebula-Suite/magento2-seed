@@ -109,9 +109,9 @@ class DeclaredProductImporter
             }
             $import->invalidateIndex();
         } finally {
+            $this->removeDir($workDir);
             $tracked = $this->trackCreated($context, $skus, $store->rootCategoryId, $categoriesBefore);
             $this->removeImportData($importDataBefore, $output);
-            $this->removeDir($workDir);
         }
 
         $output->writeln(sprintf(

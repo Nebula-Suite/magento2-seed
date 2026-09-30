@@ -45,6 +45,11 @@ class WebpImageConverter
         if ($renamed === []) {
             return null;
         }
+        if (!$this->gdSupportsWebp()) {
+            throw new \RuntimeException(
+                'The product CSV references WebP images but PHP runs GD without WebP support (imagecreatefromwebp is missing).'
+            );
+        }
 
         $targetDir = $workDir . '/' . self::IMAGES_SUBDIR;
         foreach ($rows as &$row) {
@@ -103,6 +108,11 @@ class WebpImageConverter
         $renamed[$path] = $converted;
 
         return $converted;
+    }
+
+    protected function gdSupportsWebp(): bool
+    {
+        return function_exists('imagecreatefromwebp');
     }
 
     private function writeConverted(string $source, string $target, bool $alpha): void

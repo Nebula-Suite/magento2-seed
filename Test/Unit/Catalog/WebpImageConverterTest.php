@@ -46,6 +46,37 @@ class WebpImageConverterTest extends TestCase
         self::assertFileExists($this->imagesDir . '/b/p/front.webp');
     }
 
+    public function testFailsClearlyWhenGdLacksWebpSupport(): void
+    {
+        $this->webp('/b/p/front.webp', false);
+        $this->writeCsv([['sku', 'base_image'], ['FX-1', '/b/p/front.webp']]);
+        $converter = new class () extends WebpImageConverter {
+            protected function gdSupportsWebp(): bool
+            {
+                return false;
+            }
+        };
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('GD without WebP support');
+
+        $converter->convert($this->csv, $this->imagesDir, $this->workDir);
+    }
+
+    public function testDoesNotRequireWebpSupportWhenNoWebpIsReferenced(): void
+    {
+        $this->writeFile($this->imagesDir . '/b/p/back.jpg', 'jpeg bytes');
+        $this->writeCsv([['sku', 'base_image'], ['FX-1', '/b/p/back.jpg']]);
+        $converter = new class () extends WebpImageConverter {
+            protected function gdSupportsWebp(): bool
+            {
+                return false;
+            }
+        };
+
+        self::assertNull($converter->convert($this->csv, $this->imagesDir, $this->workDir));
+    }
+
     public function testConvertsWebpWithAlphaToPngKeepingTransparency(): void
     {
         $this->webp('/b/p/cutout.webp', true);
