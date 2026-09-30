@@ -16,8 +16,6 @@ use Magento\Eav\Model\Config as EavConfig;
 use Magento\Eav\Model\Entity\Attribute\Backend\ArrayBackend;
 use Magento\Eav\Model\Entity\Attribute\ScopedAttributeInterface;
 use Magento\Eav\Model\Entity\Attribute\SetFactory as AttributeSetFactory;
-use Magento\Eav\Model\Entity\Attribute\Source\Boolean as BooleanSource;
-use Magento\Eav\Model\Entity\Attribute\Source\Table as TableSource;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Siteation\Seed\Model\Run\RunContext;
 use Siteation\Seed\Model\Tracking\EntityTracker;
@@ -32,16 +30,22 @@ class SchemaGenerator implements GeneratorInterface
 {
     private const HEX_COLOR = '/^#[0-9a-f]{3,8}$/i';
 
-    /** Profile input => [Magento frontend_input, backend_type, frontend_class], as the admin attribute form stores them. */
+    /** Inputs the catalog attribute repository refuses to save as filterable. */
+    private const UNFILTERABLE_INPUTS = ['date', 'datetime', 'text', 'textarea', 'texteditor'];
+
+    /**
+     * Profile input => [Magento frontend_input, frontend_class]. Backend type and source model are left to
+     * the catalog attribute repository, which derives them from the input and rejects any other value.
+     */
     private const INPUTS = [
-        'select' => ['select', 'int', null],
-        'boolean' => ['boolean', 'int', null],
-        'multiselect' => ['multiselect', 'varchar', null],
-        'textarea' => ['textarea', 'text', null],
-        'date' => ['date', 'datetime', null],
-        'price' => ['price', 'decimal', null],
-        'text' => ['text', 'varchar', null],
-        'number' => ['text', 'decimal', 'validate-number'],
+        'select' => ['select', null],
+        'boolean' => ['boolean', null],
+        'multiselect' => ['multiselect', null],
+        'textarea' => ['textarea', null],
+        'date' => ['date', null],
+        'price' => ['price', null],
+        'text' => ['text', null],
+        'number' => ['text', 'validate-number'],
     ];
 
     public function __construct(
@@ -110,7 +114,7 @@ class SchemaGenerator implements GeneratorInterface
                 implode(', ', array_keys(self::INPUTS))
             ));
         }
-        [$frontendInput, $backendType, $frontendClass] = self::INPUTS[$input];
+        [$frontendInput, $frontendClass] = self::INPUTS[$input];
         $entityTypeId = (int) $this->eavConfig->getEntityType(Product::ENTITY)->getId();
 
         $attribute = $this->attributeFactory->create();
@@ -118,23 +122,18 @@ class SchemaGenerator implements GeneratorInterface
             ->setEntityTypeId($entityTypeId)
             ->setIsUserDefined(true)
             ->setFrontendInput($frontendInput)
-            ->setBackendType($backendType)
             ->setFrontendClass($frontendClass)
             ->setDefaultFrontendLabel((string) ($definition['label'] ?? $code))
             ->setIsRequired(false)
             ->setScope(ScopedAttributeInterface::SCOPE_GLOBAL) // global → usable as configurable axis
             ->setIsVisible(true)
             ->setIsSearchable(false)
-            ->setIsFilterable(true)
+            ->setIsFilterable(!in_array($frontendInput, self::UNFILTERABLE_INPUTS, true))
             ->setIsComparable(false)
             ->setIsVisibleOnFront(true)
             ->setUsedInProductListing(true);
 
-        if ($input === 'boolean') {
-            $attribute->setSourceModel(BooleanSource::class);
-        }
         if ($input === 'select' || $input === 'multiselect') {
-            $attribute->setSourceModel(TableSource::class);
             $rawOptions = (array) ($definition['options'] ?? []);
             $attribute->setOptions($this->buildOptions($rawOptions));
         }

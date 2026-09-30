@@ -12,7 +12,6 @@ use Magento\Eav\Api\AttributeSetRepositoryInterface;
 use Magento\Eav\Api\Data\AttributeOptionInterfaceFactory;
 use Magento\Eav\Api\Data\AttributeOptionLabelInterfaceFactory;
 use Magento\Eav\Model\Config as EavConfig;
-use Magento\Eav\Model\Entity\Attribute\Source\Boolean as BooleanSource;
 use Magento\Framework\DataObject;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Eav\Model\Entity\Attribute\Set;
@@ -153,41 +152,49 @@ class SchemaGeneratorTest extends TestCase
     }
 
     #[DataProvider('inputProvider')]
-    public function testBackendTypeFollowsFrontendInput(
+    public function testInputMapsToFrontendInputAndLeavesStorageToMagento(
         string $input,
         string $frontendInput,
-        string $backendType,
         ?string $frontendClass
     ): void {
         $saved = $this->generateAttribute(['code' => 'probe', 'input' => $input, 'options' => ['A']]);
 
         self::assertSame($frontendInput, $saved->getFrontendInput());
-        self::assertSame($backendType, $saved->getBackendType());
         self::assertSame($frontendClass, $saved->getFrontendClass());
+        self::assertNull($saved->getBackendType());
+        self::assertNull($saved->getSourceModel());
     }
 
     /**
-     * @return array<string, array{string, string, string, ?string}>
+     * @return array<string, array{string, string, ?string}>
      */
     public static function inputProvider(): array
     {
         return [
-            'select' => ['select', 'select', 'int', null],
-            'boolean' => ['boolean', 'boolean', 'int', null],
-            'multiselect' => ['multiselect', 'multiselect', 'varchar', null],
-            'textarea' => ['textarea', 'textarea', 'text', null],
-            'date' => ['date', 'date', 'datetime', null],
-            'price' => ['price', 'price', 'decimal', null],
-            'text' => ['text', 'text', 'varchar', null],
-            'number' => ['number', 'text', 'decimal', 'validate-number'],
+            'select' => ['select', 'select', null],
+            'boolean' => ['boolean', 'boolean', null],
+            'multiselect' => ['multiselect', 'multiselect', null],
+            'textarea' => ['textarea', 'textarea', null],
+            'date' => ['date', 'date', null],
+            'price' => ['price', 'price', null],
+            'text' => ['text', 'text', null],
+            'number' => ['number', 'text', 'validate-number'],
         ];
     }
 
-    public function testBooleanUsesTheBooleanSourceAndNoOptions(): void
+    #[DataProvider('inputProvider')]
+    public function testOnlyInputsMagentoAllowsAreFilterable(string $input, string $frontendInput, ?string $class): void
+    {
+        $saved = $this->generateAttribute(['code' => 'probe', 'input' => $input, 'options' => ['A']]);
+
+        $expected = !in_array($frontendInput, ['date', 'text', 'textarea'], true);
+        self::assertSame($expected, (bool) $saved->getIsFilterable());
+    }
+
+    public function testBooleanHasNoOptions(): void
     {
         $saved = $this->generateAttribute(['code' => 'vegan', 'input' => 'boolean', 'options' => ['x']]);
 
-        self::assertSame(BooleanSource::class, $saved->getSourceModel());
         self::assertNull($saved->getOptions());
     }
 
