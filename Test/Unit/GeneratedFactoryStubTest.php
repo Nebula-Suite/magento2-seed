@@ -24,6 +24,6 @@ class GeneratedFactoryStubTest extends TestCase
 
     public function testNoStubWithoutAProductClass(): void
     {
-        $this->assertTrue(class_exists('Siteation\\Seed\\DoesNotExistFactory'));
+        $this->assertFalse(class_exists('Siteation\\Seed\\DoesNotExistFactory'));
     }
 }
