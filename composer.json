@@ -49,6 +49,9 @@
         "magento/module-widget": "*",
         "magento/module-wishlist": "*"
     },
+    "require-dev": {
+        "phpunit/phpunit": "^12"
+    },
     "autoload": {
         "files": [
             "registration.php"
