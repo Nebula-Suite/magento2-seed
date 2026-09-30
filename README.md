@@ -187,6 +187,14 @@ import and created categories and image files after it, also when it fails, so `
 half finished import. Attribute options the import adds to existing attributes are not tracked and
 stay behind after `clean`.
 
+### media.json
+
+`url` and `sha256` name a media archive that is downloaded once per machine, checked against the
+checksum and cached under `$SEED_MEDIA_CACHE` (default `~/.cache/siteation-seed`). A GitHub release
+url (`github.com/<owner>/<repo>/releases/download/<tag>/<file>`, draft releases included) downloads
+through the GitHub API with the token in `GITHUB_TOKEN`, so archives on private repos work. Without a
+token that can read the repo, the media phase stops with an error naming the variable.
+
 ## Images
 
 Two stages: **acquire** (a provider fills a cached pool under `pub/media/seed/pool/<tag>/`) then
