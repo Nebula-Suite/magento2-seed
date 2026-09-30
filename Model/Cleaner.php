@@ -61,7 +61,8 @@ class Cleaner
         private readonly TaxRuleRepositoryInterface $taxRuleRepository,
         private readonly TaxClassRepositoryInterface $taxClassRepository,
         private readonly ExtrasRemover $extrasRemover,
-        private readonly ProductImageRemover $productImageRemover
+        private readonly ProductImageRemover $productImageRemover,
+        private readonly ResidueCleaner $residueCleaner
     ) {
     }
 
@@ -73,6 +74,8 @@ class Cleaner
         $touchedStores = false;
         $bulkOrderIds = [];
         $productImages = [];
+        $productSkus = [];
+        $productIds = [];
         foreach ($this->tracker->entries($profile, $runId) as $entry) {
             if ($entry['entity_type'] === EntityTracker::TYPE_MEDIA_FILE) {
                 // Only removable once no product links them, so after the product deletes.
@@ -84,6 +87,12 @@ class Cleaner
                 $bulkOrderIds[] = (int) $entry['entity_id'];
                 continue;
             }
+            if ($entry['entity_type'] === EntityTracker::TYPE_PRODUCT) {
+                $productSkus[] = $entry['natural_key'];
+                if ($entry['entity_id'] !== '') {
+                    $productIds[] = (int) $entry['entity_id'];
+                }
+            }
             if (in_array($entry['entity_type'], [EntityTracker::TYPE_STORE_VIEW, EntityTracker::TYPE_STORE_GROUP, EntityTracker::TYPE_WEBSITE], true)) {
                 $touchedStores = true;
             }
@@ -94,6 +103,8 @@ class Cleaner
 
         $removed += $this->deleteBulkOrders($bulkOrderIds);
         $removed += $this->productImageRemover->remove($productImages);
+        $this->residueCleaner->removeProductStock($productSkus, $productIds);
+        $this->residueCleaner->removeEmptyImageCacheDirs();
 
         $this->tracker->delete($profile, $runId);
 
@@ -200,6 +211,7 @@ class Cleaner
             return false;
         }
         $this->storeResource->delete($store);
+        $this->residueCleaner->removeStoreView($storeId);
 
         // Drop the store-view-scoped config rows (theme, base_url, name, locale).
         $connection = $this->resource->getConnection();

@@ -34,11 +34,15 @@ class DeclaredProductImporterTest extends TestCase
     /** @var array<int, array{string, string, string}> type, entity id, natural key */
     private array $recorded = [];
 
+    /** @var array<int, array{string, mixed}> table, where */
+    private array $deleted = [];
+
     private string $profileDir;
 
     protected function setUp(): void
     {
         $this->recorded = [];
+        $this->deleted = [];
         $this->profileDir = $this->tempDir();
     }
 
@@ -65,6 +69,43 @@ class DeclaredProductImporterTest extends TestCase
             [EntityTracker::TYPE_MEDIA_FILE, sha1(self::LONG_IMAGE), self::LONG_IMAGE],
         ], $this->recorded);
         self::assertGreaterThan(64, strlen(self::LONG_IMAGE));
+    }
+
+    public function testDeletesOnlyTheImportDataRowsThisRunAdded(): void
+    {
+        $this->writeCsv(['FX-1,"Fixture Root/Tops"']);
+        $import = $this->createStub(Import::class);
+        $import->method('validateSource')->willReturn(true);
+        $import->method('importSource')->willThrowException(new \RuntimeException('killed mid import'));
+
+        try {
+            $this->importer($import)->import($this->context(true), ['mode' => 'declared'], new NullOutput());
+        } catch (\RuntimeException) {
+        }
+
+        self::assertSame(
+            [['importexport_importdata', ['id > ?' => 40, 'is_processed = ?' => 1]]],
+            $this->deleted
+        );
+    }
+
+    public function testTracksCreatedEntitiesAndKeepsTheImportErrorWhenTheImportDataDeleteFails(): void
+    {
+        $this->writeCsv(['FX-1,"Fixture Root/Tops"', 'FX-2,"Fixture Root/Tops/Tees"']);
+        $import = $this->createStub(Import::class);
+        $import->method('validateSource')->willReturn(true);
+        $import->method('importSource')->willThrowException(new \RuntimeException('killed mid import'));
+
+        try {
+            $this->importer($import, new \RuntimeException('lock wait timeout'))
+                ->import($this->context(true), ['mode' => 'declared'], new NullOutput());
+            self::fail('The import failure must reach the caller.');
+        } catch (\RuntimeException $e) {
+            self::assertSame('killed mid import', $e->getMessage());
+        }
+
+        self::assertContains([EntityTracker::TYPE_PRODUCT, '11', 'FX-1'], $this->recorded);
+        self::assertContains([EntityTracker::TYPE_PRODUCT, '12', 'FX-2'], $this->recorded);
     }
 
     public function testRefusesCategoryPathsOutsideTheProfileRoot(): void
@@ -120,7 +161,7 @@ class DeclaredProductImporterTest extends TestCase
         return $context;
     }
 
-    private function importer(Import $import): DeclaredProductImporter
+    private function importer(Import $import, ?\Throwable $deleteFailure = null): DeclaredProductImporter
     {
         $tracker = $this->createStub(EntityTracker::class);
         $tracker->method('entriesOfType')->willReturn([]);
@@ -130,14 +171,32 @@ class DeclaredProductImporterTest extends TestCase
             }
         );
 
+        $table = '';
         $select = $this->createStub(Select::class);
-        foreach (['from', 'where', 'order', 'distinct', 'join'] as $method) {
+        foreach (['where', 'order', 'distinct', 'join'] as $method) {
             $select->method($method)->willReturnSelf();
         }
+        $select->method('from')->willReturnCallback(function (mixed $name) use (&$table, $select): Select {
+            $table = $name;
+            return $select;
+        });
         $connection = $this->createStub(AdapterInterface::class);
         $connection->method('select')->willReturn($select);
         $connection->method('fetchPairs')->willReturnOnConsecutiveCalls([], ['FX-1' => 11, 'FX-2' => 12]);
-        $connection->method('fetchOne')->willReturn('1/5');
+        $connection->method('fetchOne')->willReturnCallback(
+            static function () use (&$table): string {
+                return $table === 'importexport_importdata' ? '40' : '1/5';
+            }
+        );
+        $connection->method('delete')->willReturnCallback(
+            function (string $name, mixed $where) use ($deleteFailure): int {
+                $this->deleted[] = [$name, $where];
+                if ($deleteFailure !== null) {
+                    throw $deleteFailure;
+                }
+                return 1;
+            }
+        );
         $connection->method('fetchCol')->willReturnOnConsecutiveCalls([6], [6, 7], [self::LONG_IMAGE]);
         $resource = $this->createStub(ResourceConnection::class);
         $resource->method('getConnection')->willReturn($connection);
