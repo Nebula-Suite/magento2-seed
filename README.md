@@ -68,7 +68,7 @@ sibling section files merged by `ProfileLoader`:
 | File | Purpose |
 |------|---------|
 | `profile.json` | `code`, `label`, `seed`, `reference_date` |
-| `attributes.json` | `{ definitions: [{code,label,input,options}], set: {name, based_on, attributes:[codes]} }`, or `sets: [{name, based_on, attributes:[codes]}, ...]` in place of `set` |
+| `attributes.json` | `{ definitions: [{code,label,input,options}], set: {name, based_on, attributes:[codes]} }`, or `sets: [{name, based_on, attributes:[codes]}, ...]` in place of `set`. Sets always derive from the default attribute set, so `based_on` (and any `group` key) is ignored. |
 | `categories.json` | nested tree of `{name, url_key, children?}` |
 | `products.json` | see below |
 | `images.json` | `{ tags: { <tag>: {provider, query, count} } }` |
