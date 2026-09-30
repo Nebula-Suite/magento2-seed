@@ -64,6 +64,25 @@ class ResidueCleanerTest extends TestCase
         self::assertSame(['sku IN (?)' => ['SKU-A']], $deleted['inventory_source_item']);
     }
 
+    public function testKeepsStockRowsWhenTheStoredSkuDiffersOnlyInCase(): void
+    {
+        $deleted = [];
+        $select = $this->createStub(\Magento\Framework\DB\Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('where')->willReturnSelf();
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('fetchCol')->willReturn(['sku-a']);
+        $connection->method('delete')->willReturnCallback(function (string $table, array $where) use (&$deleted): int {
+            $deleted[$table] = $where;
+            return 1;
+        });
+
+        $this->cleaner($this->tempDir(), $connection)->removeProductStock(['SKU-A'], []);
+
+        self::assertArrayNotHasKey('inventory_source_item', $deleted);
+    }
+
     private function cleaner(string $mediaRoot, ?AdapterInterface $connection = null): ResidueCleaner
     {
         $resource = $this->createStub(ResourceConnection::class);
