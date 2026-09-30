@@ -95,6 +95,10 @@ class DeclaredProductImporter
             }
             $import->invalidateIndex();
         } finally {
+            $this->resource->getConnection()->delete(
+                $this->resource->getTableName('importexport_importdata'),
+                ['is_processed = ?' => 1]
+            );
             $tracked = $this->trackCreated($context, $skus, $store->rootCategoryId, $categoriesBefore);
         }
 
