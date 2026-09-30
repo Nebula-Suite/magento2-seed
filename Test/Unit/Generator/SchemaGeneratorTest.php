@@ -131,7 +131,10 @@ class SchemaGeneratorTest extends TestCase
             ['value' => ['option_1' => [0 => '5 ml'], 'option_2' => [0 => '8 ml']]],
             $saved->getData('swatchtext')
         );
-        self::assertSame(['option_1' => [0 => '5 ml'], 'option_2' => [0 => '8 ml']], $saved->getData('optiontext')['value']);
+        self::assertSame(
+            ['option_1' => [0 => '5 ml'], 'option_2' => [0 => '8 ml']],
+            $saved->getData('optiontext')['value']
+        );
     }
 
     public function testMixedStringAndObjectOptionsAreBothAccepted(): void
