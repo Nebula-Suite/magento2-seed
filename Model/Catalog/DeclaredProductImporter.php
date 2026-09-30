@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Siteation\Seed\Model\Catalog;
 
+use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Filesystem\Directory\ReadFactory;
 use Magento\ImportExport\Model\Import;
@@ -22,19 +23,24 @@ use Symfony\Component\Console\Output\OutputInterface;
  *   { "mode": "declared", "file": "products.csv", "images_dir": "pub/media/import/seed/<code>" }
  *
  * `images_dir` is relative to the Magento root and defaults to the media phase's link when the
- * profile has a media archive. Every SKU, every category the import creates under the profile's
- * root category, and every image file it copies is tracked, so clean removes exactly those.
+ * profile has a media archive. The profile needs a store section, and every CSV category path must
+ * start with its root category, so whatever the import creates sits under a root clean removes.
+ * SKUs are tracked before the import runs and ids, categories and image files after it, even when
+ * it fails, so a half finished import is still cleanable and a rerun is not refused.
+ * Attribute options the import adds to existing attributes are not tracked and survive clean.
  */
 class DeclaredProductImporter
 {
     private const SKU_BATCH = 500;
+    private const CATEGORY_SEPARATOR = ',';
 
     public function __construct(
         private readonly ImportFactory $importFactory,
         private readonly CsvFactory $csvFactory,
         private readonly ReadFactory $readFactory,
         private readonly ResourceConnection $resource,
-        private readonly EntityTracker $tracker
+        private readonly EntityTracker $tracker,
+        private readonly CategoryRepositoryInterface $categoryRepository
     ) {
     }
 
@@ -47,38 +53,71 @@ class DeclaredProductImporter
     {
         $profile = $context->profile;
         $code = $profile->getCode();
+        $store = $context->getStore();
+        if ($store === null) {
+            throw new \RuntimeException('Declared products need the profile to create its own store (store.json).');
+        }
+
         $file = $profile->resolveFile((string) ($config['file'] ?? 'products.csv'));
         if (!is_file($file)) {
             throw new \RuntimeException(sprintf('Declared products file %s not found.', $file));
         }
 
-        $skus = $this->readSkus($file);
+        ['skus' => $skus, 'categories' => $categoryPaths] = $this->readCsv($file);
         $this->guardForeignSkus($code, $skus);
+        $this->guardCategoryRoot($store->rootCategoryId, $categoryPaths);
 
-        $rootCategoryId = $context->getStore()?->rootCategoryId;
-        $categoriesBefore = $rootCategoryId !== null ? $this->categoryIdsUnder($rootCategoryId) : [];
-
-        $import = $this->importFactory->create();
-        $import->setData([
-            'entity' => 'catalog_product',
-            'behavior' => Import::BEHAVIOR_APPEND,
-            Import::FIELD_NAME_VALIDATION_STRATEGY => ProcessingErrorAggregatorInterface::VALIDATION_STRATEGY_STOP_ON_ERROR,
-            Import::FIELD_NAME_ALLOWED_ERROR_COUNT => 0,
-            Import::FIELD_NAME_IMG_FILE_DIR => $this->imagesDir($context, $config),
-        ]);
-
-        $source = $this->csvFactory->create([
-            'file' => basename($file),
-            'directory' => $this->readFactory->create(dirname($file)),
-        ]);
-
-        if (!$import->validateSource($source)) {
-            throw new \RuntimeException('Declared products are invalid: ' . $this->errors($import));
+        foreach ($skus as $sku) {
+            $this->tracker->record($context->runId, $code, EntityTracker::TYPE_PRODUCT, '', $sku);
         }
-        if (!$import->importSource() || $import->getErrorAggregator()->hasToBeTerminated()) {
-            throw new \RuntimeException('Declared product import failed: ' . $this->errors($import));
+        $categoriesBefore = $this->categoryIdsUnder($store->rootCategoryId);
+
+        try {
+            $import = $this->importFactory->create();
+            $import->setData([
+                'entity' => 'catalog_product',
+                'behavior' => Import::BEHAVIOR_APPEND,
+                Import::FIELD_NAME_VALIDATION_STRATEGY => ProcessingErrorAggregatorInterface::VALIDATION_STRATEGY_STOP_ON_ERROR,
+                Import::FIELD_NAME_ALLOWED_ERROR_COUNT => 0,
+                Import::FIELD_NAME_IMG_FILE_DIR => $this->imagesDir($context, $config),
+            ]);
+
+            $source = $this->csvFactory->create([
+                'file' => basename($file),
+                'directory' => $this->readFactory->create(dirname($file)),
+            ]);
+
+            if (!$import->validateSource($source)) {
+                throw new \RuntimeException('Declared products are invalid: ' . $this->errors($import));
+            }
+            if (!$import->importSource() || $import->getErrorAggregator()->hasToBeTerminated()) {
+                throw new \RuntimeException('Declared product import failed: ' . $this->errors($import));
+            }
+            $import->invalidateIndex();
+        } finally {
+            $tracked = $this->trackCreated($context, $skus, $store->rootCategoryId, $categoriesBefore);
         }
-        $import->invalidateIndex();
+
+        $output->writeln(sprintf(
+            '  <info>%d declared products imported, %d categories created, %d image files.</info>',
+            $tracked['products'],
+            $tracked['categories'],
+            $tracked['images']
+        ));
+    }
+
+    /**
+     * Records what the import actually created, keyed so clean can find it again.
+     *
+     * @param RunContext $context
+     * @param string[] $skus
+     * @param int $rootCategoryId
+     * @param int[] $categoriesBefore
+     * @return array{products: int, categories: int, images: int}
+     */
+    private function trackCreated(RunContext $context, array $skus, int $rootCategoryId, array $categoriesBefore): array
+    {
+        $code = $context->profile->getCode();
 
         $ids = $this->productIds($skus);
         foreach ($skus as $sku) {
@@ -87,32 +126,25 @@ class DeclaredProductImporter
             }
         }
 
-        $newCategories = 0;
-        if ($rootCategoryId !== null) {
-            foreach (array_diff($this->categoryIdsUnder($rootCategoryId), $categoriesBefore) as $categoryId) {
-                $this->tracker->record($context->runId, $code, EntityTracker::TYPE_CATEGORY, (string) $categoryId, 'import:' . $categoryId);
-                $newCategories++;
-            }
+        $newCategories = array_diff($this->categoryIdsUnder($rootCategoryId), $categoriesBefore);
+        foreach ($newCategories as $categoryId) {
+            $this->tracker->record($context->runId, $code, EntityTracker::TYPE_CATEGORY, (string) $categoryId, 'import:' . $categoryId);
         }
 
+        // Gallery paths can outgrow the 64 character entity_id column; clean reads the natural key.
         $images = $this->galleryFiles(array_values($ids));
         foreach ($images as $image) {
-            $this->tracker->record($context->runId, $code, EntityTracker::TYPE_MEDIA_FILE, $image, $image);
+            $this->tracker->record($context->runId, $code, EntityTracker::TYPE_MEDIA_FILE, sha1($image), $image);
         }
 
-        $output->writeln(sprintf(
-            '  <info>%d declared products imported, %d categories created, %d image files.</info>',
-            count($ids),
-            $newCategories,
-            count($images)
-        ));
+        return ['products' => count($ids), 'categories' => count($newCategories), 'images' => count($images)];
     }
 
     /**
      * @param string $file
-     * @return string[] SKUs in file order
+     * @return array{skus: string[], categories: string[]} SKUs in file order and distinct category paths
      */
-    private function readSkus(string $file): array
+    private function readCsv(string $file): array
     {
         $handle = fopen($file, 'rb');
         if ($handle === false) {
@@ -125,25 +157,60 @@ class DeclaredProductImporter
             fclose($handle);
             throw new \RuntimeException(sprintf('%s has no "sku" column.', $file));
         }
+        $categoryColumn = array_search('categories', $header, true);
 
         $skus = [];
+        $categories = [];
         while (($row = fgetcsv($handle, null, ',', '"', '\\')) !== false) {
             $sku = trim((string) ($row[$column] ?? ''));
             if ($sku !== '') {
                 $skus[$sku] = true; // store view rows repeat the SKU
             }
+            if ($categoryColumn === false) {
+                continue;
+            }
+            foreach (explode(self::CATEGORY_SEPARATOR, (string) ($row[$categoryColumn] ?? '')) as $path) {
+                if (trim($path) !== '') {
+                    $categories[trim($path)] = true;
+                }
+            }
         }
         fclose($handle);
 
-        return array_map('strval', array_keys($skus));
+        return [
+            'skus' => array_map('strval', array_keys($skus)),
+            'categories' => array_map('strval', array_keys($categories)),
+        ];
     }
 
     /**
-     * Refuses to import over products this profile did not create: clean would delete them.
+     * Refuses category paths outside the profile's root: the import would create them under another
+     * root, where nothing tracks them.
      *
-     * @param string $code
-     * @param string[] $skus
+     * @param int $rootCategoryId
+     * @param string[] $paths
      */
+    private function guardCategoryRoot(int $rootCategoryId, array $paths): void
+    {
+        if ($paths === []) {
+            return;
+        }
+
+        $rootName = (string) $this->categoryRepository->get($rootCategoryId, 0)->getName();
+        $outside = array_filter(
+            $paths,
+            static fn (string $path): bool => trim(explode('/', $path, 2)[0]) !== $rootName
+        );
+        if ($outside !== []) {
+            throw new \RuntimeException(sprintf(
+                '%d CSV category paths do not start with the profile root "%s" (for example %s).',
+                count($outside),
+                $rootName,
+                implode(', ', array_slice($outside, 0, 3))
+            ));
+        }
+    }
+
     private function guardForeignSkus(string $code, array $skus): void
     {
         $tracked = array_column($this->tracker->entriesOfType($code, EntityTracker::TYPE_PRODUCT), 'natural_key');

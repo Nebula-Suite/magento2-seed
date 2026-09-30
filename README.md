@@ -180,6 +180,13 @@ Common: `per_category`, `price:[min,max]`, `attribute_set` (name of the set defi
 Reused attributes (e.g. `color`) keep their existing Magento options; axis labels are intersected with
 what actually exists. Configurable axis attributes are created global.
 
+`mode: "declared"` imports the profile's own ImportExport CSV (`file`, default `products.csv`). It
+needs a `store` section, and every path in the CSV `categories` column must start with the profile's
+root category name; anything else is refused before the import starts. SKUs are tracked before the
+import and created categories and image files after it, also when it fails, so `seed:clean` removes a
+half finished import. Attribute options the import adds to existing attributes are not tracked and
+stay behind after `clean`.
+
 ## Images
 
 Two stages: **acquire** (a provider fills a cached pool under `pub/media/seed/pool/<tag>/`) then

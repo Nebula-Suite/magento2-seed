@@ -146,6 +146,9 @@ class ProfileValidator
         if (!is_file($file)) {
             $errors[] = sprintf('Declared products file "%s" does not exist.', $file);
         }
+        if ((array) $profile->get('store', []) === []) {
+            $errors[] = 'Declared products need a store section: their categories must sit under the profile\'s own root.';
+        }
     }
 
     /**
