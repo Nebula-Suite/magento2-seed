@@ -20,7 +20,7 @@ class ProfileLoader
 {
     private const SECTION_FILES = [
         'store', 'config', 'attributes', 'categories', 'products', 'tax', 'customers', 'orders', 'cms', 'images',
-        'translations', 'extras', 'media', 'activation',
+        'translations', 'extras', 'media', 'menu', 'activation',
     ];
 
     /**

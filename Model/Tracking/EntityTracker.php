@@ -55,6 +55,7 @@ class EntityTracker
     public const TYPE_MEDIA_LINK = 'media_link';
     public const TYPE_MEDIA_FILE = 'media_file';
     public const TYPE_CONFIG = 'config';
+    public const TYPE_MENU = 'nebula_menu';
 
     public function __construct(private readonly ResourceConnection $resource)
     {

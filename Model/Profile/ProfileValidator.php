@@ -75,6 +75,14 @@ class ProfileValidator
             $errors[] = 'activation needs a store section: it only writes at the profile\'s own store view.';
         }
 
+        $menu = $profile->get('menu');
+        if ($menu !== null && $store === []) {
+            $errors[] = 'menu needs a store section: it only links the menu to the profile\'s own store view.';
+        }
+        if ($menu !== null && !is_array($menu['items'] ?? null)) {
+            $errors[] = 'menu.json needs an "items" list of menu nodes.';
+        }
+
         return $errors;
     }
 

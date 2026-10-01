@@ -62,6 +62,7 @@ class ExtrasRemover
                 EntityTracker::TYPE_INTEGRATION => $this->deleteIntegration((int) $entityId),
                 EntityTracker::TYPE_MEDIA_LINK => $this->deleteMediaLink($naturalKey),
                 EntityTracker::TYPE_CONFIG => $this->deleteConfig($naturalKey),
+                EntityTracker::TYPE_MENU => $this->deleteRow('siteation_nebula_menu', 'entity_id', $entityId),
                 default => false,
             };
         } catch (\Throwable) {
