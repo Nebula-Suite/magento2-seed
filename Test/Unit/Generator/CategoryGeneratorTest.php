@@ -1,0 +1,176 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Siteation\Seed\Test\Unit\Generator;
+
+use Magento\Catalog\Api\CategoryRepositoryInterface;
+use Magento\Catalog\Api\Data\CategoryInterfaceFactory;
+use Magento\Catalog\Model\Category;
+use Magento\Framework\Filesystem;
+use Magento\Framework\Filesystem\Directory\WriteInterface;
+use Magento\Store\Model\StoreManagerInterface;
+use PHPUnit\Framework\TestCase;
+use Siteation\Seed\Model\Generator\CategoryGenerator;
+use Siteation\Seed\Model\Profile\Profile;
+use Siteation\Seed\Model\Random\SeededRandom;
+use Siteation\Seed\Model\Run\RunContext;
+use Siteation\Seed\Model\Tracking\EntityTracker;
+use Siteation\Seed\Test\Unit\TempDir;
+use Symfony\Component\Console\Output\NullOutput;
+
+class CategoryGeneratorTest extends TestCase
+{
+    use TempDir;
+
+    private string $media;
+
+    /** @var array<int, array<string, mixed>> data set on each created category, in save order */
+    private array $saved = [];
+
+    /** @var array<int, array{string, string}> tracked [type, natural key] pairs */
+    private array $recorded = [];
+
+    protected function setUp(): void
+    {
+        $this->media = $this->tempDir();
+        $this->writeFile($this->media . '/import/seed/beauty/category/skin.webp', 'skin');
+    }
+
+    public function testMapsProfileFieldsOntoCategory(): void
+    {
+        $this->generate([[
+            'name' => 'Skincare',
+            'url_key' => 'skincare',
+            'description' => 'Comforting creams.',
+            'short_description' => '<p>Cleansers and serums.</p>',
+            'meta_title' => 'Skincare | Beauty',
+            'display_mode' => 'PRODUCTS_AND_PAGE',
+            'include_in_menu' => false,
+            'is_anchor' => false,
+            'image' => 'category/skin.webp',
+        ]]);
+
+        $data = $this->saved[0];
+        self::assertSame('Comforting creams.', $data['description']);
+        self::assertSame('<p>Cleansers and serums.</p>', $data['short_description']);
+        self::assertSame('Skincare | Beauty', $data['meta_title']);
+        self::assertSame('PRODUCTS_AND_PAGE', $data['display_mode']);
+        self::assertSame(0, $data['include_in_menu']);
+        self::assertSame(0, $data['is_anchor']);
+        self::assertSame('skin.webp', $data['image']);
+    }
+
+    public function testCopiesImageIntoCategoryMediaAndTracksIt(): void
+    {
+        $this->generate([['name' => 'Skincare', 'url_key' => 'skincare', 'image' => 'category/skin.webp']]);
+
+        $copy = $this->media . '/catalog/category/skin.webp';
+        self::assertSame('skin', file_get_contents($copy));
+        self::assertFalse(is_link($copy));
+        self::assertContains([EntityTracker::TYPE_CATEGORY_IMAGE, 'catalog/category/skin.webp'], $this->recorded);
+    }
+
+    public function testKeepsAndDoesNotTrackExistingCategoryImage(): void
+    {
+        $this->writeFile($this->media . '/catalog/category/skin.webp', 'owner');
+
+        $this->generate([['name' => 'Skincare', 'url_key' => 'skincare', 'image' => 'category/skin.webp']]);
+
+        self::assertSame('owner', file_get_contents($this->media . '/catalog/category/skin.webp'));
+        self::assertNotContains([EntityTracker::TYPE_CATEGORY_IMAGE, 'catalog/category/skin.webp'], $this->recorded);
+        self::assertSame('skin.webp', $this->saved[0]['image']);
+    }
+
+    public function testDefaultsToVisibleAnchorWithoutImage(): void
+    {
+        $this->generate([['name' => 'Plain', 'url_key' => 'plain']]);
+
+        $data = $this->saved[0];
+        self::assertSame(1, $data['include_in_menu']);
+        self::assertSame(1, $data['is_anchor']);
+        self::assertArrayNotHasKey('image', $data);
+        self::assertArrayNotHasKey('description', $data);
+    }
+
+    public function testRefusesImageMissingFromProfileMedia(): void
+    {
+        $this->expectExceptionMessage('category/gone.webp');
+        $this->generate([['name' => 'Gone', 'url_key' => 'gone', 'image' => 'category/gone.webp']]);
+    }
+
+    public function testRefusesImageClimbingOutOfProfileMedia(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->generate([['name' => 'Up', 'url_key' => 'up', 'image' => '../../../app/etc/env.php']]);
+    }
+
+    /** @param array<int, array<string, mixed>> $categories */
+    private function generate(array $categories): void
+    {
+        $nextId = 10;
+        $factory = $this->createStub(CategoryInterfaceFactory::class);
+        $factory->method('create')->willReturnCallback(fn () => $this->category());
+
+        $parent = $this->createStub(Category::class);
+        $parent->method('getPath')->willReturn('1/2');
+
+        $repository = $this->createStub(CategoryRepositoryInterface::class);
+        $repository->method('get')->willReturn($parent);
+        $repository->method('save')->willReturnCallback(function (Category $category) use (&$nextId): Category {
+            $category->setId($nextId++);
+            $category->setPath($category->getPath() . '/' . $category->getId());
+            $this->saved[] = $category->getData();
+
+            return $category;
+        });
+
+        $tracker = $this->createStub(EntityTracker::class);
+        $tracker->method('findEntityId')->willReturn(null);
+        $tracker->method('record')->willReturnCallback(
+            function (string $run, string $profile, string $type, string $id, string $key): void {
+                $this->recorded[] = [$type, $key];
+            }
+        );
+
+        $directory = $this->createStub(WriteInterface::class);
+        $directory->method('getAbsolutePath')->willReturn($this->media . '/');
+        $filesystem = $this->createStub(Filesystem::class);
+        $filesystem->method('getDirectoryWrite')->willReturn($directory);
+
+        $generator = new CategoryGenerator(
+            $factory,
+            $repository,
+            $this->createStub(StoreManagerInterface::class),
+            $tracker,
+            $filesystem
+        );
+
+        $profile = new Profile(['code' => 'beauty', 'categories' => $categories]);
+        $generator->generate(new RunContext('run-1', 1, $profile, '2026-01-01', new SeededRandom(1)), new NullOutput());
+    }
+
+    /**
+     * A category that keeps its data in a plain array, enough for the generator's setters.
+     *
+     * @return Category
+     */
+    private function category(): Category
+    {
+        return new class extends Category {
+            public function __construct()
+            {
+            }
+
+            public function setAvailableSortBy($availableSortBy)
+            {
+                return $this->setData('available_sort_by', $availableSortBy);
+            }
+
+            public function setDefaultSortBy($defaultSortBy)
+            {
+                return $this->setData('default_sort_by', $defaultSortBy);
+            }
+        };
+    }
+}

@@ -61,6 +61,7 @@ class ExtrasRemover
                 EntityTracker::TYPE_ADMIN_ROLE => $this->deleteRow('authorization_role', 'role_id', $entityId),
                 EntityTracker::TYPE_INTEGRATION => $this->deleteIntegration((int) $entityId),
                 EntityTracker::TYPE_MEDIA_LINK => $this->deleteMediaLink($naturalKey),
+                EntityTracker::TYPE_CATEGORY_IMAGE => $this->deleteMediaFile($naturalKey),
                 EntityTracker::TYPE_CONFIG => $this->deleteConfig($naturalKey),
                 EntityTracker::TYPE_MENU => $this->deleteRow('siteation_nebula_menu', 'entity_id', $entityId),
                 default => false,
@@ -172,6 +173,22 @@ class ExtrasRemover
     {
         $absolute = rtrim($this->filesystem->getDirectoryWrite(DirectoryList::MEDIA)->getAbsolutePath(), '/') . '/' . $path;
         if (!is_link($absolute)) {
+            return false;
+        }
+
+        return unlink($absolute);
+    }
+
+    /**
+     * Removes a file the seed copied into pub/media; a symlink or directory is never touched.
+     *
+     * @param string $path relative to pub/media
+     * @return bool
+     */
+    private function deleteMediaFile(string $path): bool
+    {
+        $absolute = rtrim($this->filesystem->getDirectoryWrite(DirectoryList::MEDIA)->getAbsolutePath(), '/') . '/' . $path;
+        if (is_link($absolute) || !is_file($absolute)) {
             return false;
         }
 

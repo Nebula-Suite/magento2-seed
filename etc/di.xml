@@ -22,9 +22,9 @@
                 <item name="languagePacks" xsi:type="object">Siteation\Seed\Model\Generator\LanguagePackGenerator</item>
                 <item name="config" xsi:type="object">Siteation\Seed\Model\Generator\ConfigGenerator</item>
                 <item name="schema" xsi:type="object">Siteation\Seed\Model\Generator\SchemaGenerator</item>
+                <item name="media" xsi:type="object">Siteation\Seed\Model\Generator\MediaGenerator</item>
                 <item name="categories" xsi:type="object">Siteation\Seed\Model\Generator\CategoryGenerator</item>
                 <item name="images" xsi:type="object">Siteation\Seed\Model\Generator\ImageGenerator</item>
-                <item name="media" xsi:type="object">Siteation\Seed\Model\Generator\MediaGenerator</item>
                 <item name="catalog" xsi:type="object">Siteation\Seed\Model\Generator\ProductGenerator</item>
                 <item name="productTypes" xsi:type="object">Siteation\Seed\Model\Generator\ProductTypesGenerator</item>
                 <item name="tax" xsi:type="object">Siteation\Seed\Model\Generator\TaxGenerator</item>

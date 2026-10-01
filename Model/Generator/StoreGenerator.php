@@ -26,7 +26,8 @@ use Symfony\Component\Console\Output\OutputInterface;
  * Provisions the profile's storefront scope(s). Two `store` section shapes:
  *
  *  - Single store (the original shape): `{view_code, view_name, group_name, root_category_name,
- *    theme, locale, host}` creates one root category + store group + view on the default website.
+ *    theme, locale, host}` creates one root category + store group + view on the default website
+ *    and makes that group the website default, so the bare host serves the seeded view.
  *
  *  - Topology: `{websites: [{code, name, currency?, groups: [{code, name, root_category_name?,
  *    views: [{code, name, locale, theme?, host?}]}]}], root_category_name, primary_view?}` creates
@@ -305,6 +306,8 @@ class StoreGenerator implements GeneratorInterface
                 [$websiteId],
                 [(int) $view->getId() => (string) ($store['locale'] ?? '')]
             ));
+            $this->setWebsiteDefaultGroup($websiteId, $groupId);
+            $this->storeManager->reinitStores();
             $this->hostMap->rebuild();
             $output->writeln(sprintf('  <comment>Store view "%s" already present.</comment>', $viewCode));
             return;
@@ -336,6 +339,8 @@ class StoreGenerator implements GeneratorInterface
         $this->tracker->record($context->runId, $profileCode, EntityTracker::TYPE_STORE_VIEW, (string) $viewId, $viewCode);
 
         $this->setGroupDefaultStore($groupId, $viewId);
+        // A single-store shop is the shop: the bare host must serve it, not the empty Default Store View.
+        $this->setWebsiteDefaultGroup($websiteId, $groupId);
 
         // Refresh in-memory store list so config writes + later phases see the new view.
         $this->storeManager->reinitStores();
