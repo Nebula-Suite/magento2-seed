@@ -209,6 +209,33 @@ class SchemaGeneratorTest extends TestCase
         self::assertFalse((bool) $saved->getIsFilterableInSearch());
     }
 
+    public function testFilterableCanBeSwitchedOff(): void
+    {
+        $saved = $this->generateAttribute(
+            ['code' => 'probe', 'input' => 'select', 'options' => ['A'], 'filterable' => 0]
+        );
+
+        self::assertFalse((bool) $saved->getIsFilterable());
+    }
+
+    public function testSortAndPositionAreApplied(): void
+    {
+        $saved = $this->generateAttribute(
+            ['code' => 'probe', 'input' => 'select', 'options' => ['A'], 'used_for_sort_by' => true, 'position' => 7]
+        );
+
+        self::assertTrue((bool) $saved->getUsedForSortBy());
+        self::assertSame(7, (int) $saved->getPosition());
+    }
+
+    public function testSortAndPositionDefaultToOff(): void
+    {
+        $saved = $this->generateAttribute(['code' => 'probe', 'input' => 'select', 'options' => ['A']]);
+
+        self::assertFalse((bool) $saved->getUsedForSortBy());
+        self::assertSame(0, (int) $saved->getPosition());
+    }
+
     public function testBooleanHasNoOptions(): void
     {
         $saved = $this->generateAttribute(['code' => 'vegan', 'input' => 'boolean', 'options' => ['x']]);

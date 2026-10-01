@@ -108,8 +108,8 @@ class CategoryGenerator implements GeneratorInterface
             ->setPath($parent->getPath())
             ->setData('url_key', (string) ($node['url_key'] ?? ''))
             ->setData('is_anchor', $this->flag($node, 'is_anchor'))
-            ->setAvailableSortBy(['position'])
-            ->setDefaultSortBy('position');
+            ->setAvailableSortBy($this->sortOptions($node))
+            ->setDefaultSortBy((string) ($node['default_sort_by'] ?? 'position'));
 
         foreach (self::TEXT_FIELDS as $field) {
             if (isset($node[$field]) && (string) $node[$field] !== '') {
@@ -133,6 +133,17 @@ class CategoryGenerator implements GeneratorInterface
         }
 
         return (int) $saved->getId();
+    }
+
+    /**
+     * @param array<string, mixed> $node
+     * @return string[] attribute codes the shopper can sort by, position when the node names none
+     */
+    private function sortOptions(array $node): array
+    {
+        $options = array_values(array_filter(array_map('strval', (array) ($node['available_sort_by'] ?? []))));
+
+        return $options === [] ? ['position'] : $options;
     }
 
     /**
