@@ -61,6 +61,27 @@ class CategoryGeneratorTest extends TestCase
         self::assertSame('skin.webp', $data['image']);
     }
 
+    public function testAppliesProfileSortOptions(): void
+    {
+        $this->generate([[
+            'name' => 'Skincare',
+            'url_key' => 'skincare',
+            'available_sort_by' => ['position', 'name', 'price', 'net_content'],
+            'default_sort_by' => 'name',
+        ]]);
+
+        self::assertSame(['position', 'name', 'price', 'net_content'], $this->saved[0]['available_sort_by']);
+        self::assertSame('name', $this->saved[0]['default_sort_by']);
+    }
+
+    public function testSortsByPositionWhenProfileNamesNoSortOptions(): void
+    {
+        $this->generate([['name' => 'Skincare', 'url_key' => 'skincare']]);
+
+        self::assertSame(['position'], $this->saved[0]['available_sort_by']);
+        self::assertSame('position', $this->saved[0]['default_sort_by']);
+    }
+
     public function testCopiesImageIntoCategoryMediaAndTracksIt(): void
     {
         $this->generate([['name' => 'Skincare', 'url_key' => 'skincare', 'image' => 'category/skin.webp']]);

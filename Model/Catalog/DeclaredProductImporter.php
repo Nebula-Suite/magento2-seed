@@ -21,8 +21,11 @@ use Symfony\Component\Console\Output\OutputInterface;
  * Declared catalog mode: imports the products a profile ships as a Magento ImportExport CSV instead
  * of generating them. products.json:
  *
- *   { "mode": "declared", "file": "products.csv", "images_dir": "pub/media/import/seed/<code>" }
+ *   { "mode": "declared", "file": "products.csv", "images_dir": "pub/media/import/seed/<code>",
+ *     "positions": { "<Root>/<Category>": ["SKU-1", "SKU-2"] } }
  *
+ * `positions` ranks the listed SKUs first, in the given order, in the category at that path (the CSV
+ * import has no position column); products not listed follow in their default order.
  * `images_dir` is relative to the Magento root and defaults to the media phase's link when the
  * profile has a media archive. The profile needs a store section, and every CSV category path must
  * start with its root category, so whatever the import creates sits under a root clean removes.
@@ -108,6 +111,7 @@ class DeclaredProductImporter
                 throw new \RuntimeException('Declared product import failed: ' . $this->errors($import));
             }
             $import->invalidateIndex();
+            $this->applyPositions($store->rootCategoryId, (array) ($config['positions'] ?? []));
         } finally {
             $this->removeDir($workDir);
             $tracked = $this->trackCreated($context, $skus, $store->rootCategoryId, $categoriesBefore);
@@ -154,6 +158,80 @@ class DeclaredProductImporter
         }
 
         return ['products' => count($ids), 'categories' => count($newCategories), 'images' => count($images)];
+    }
+
+    /**
+     * @param int $rootCategoryId
+     * @param array<string, string[]> $positions category path (starting with the root name) => SKUs in order
+     */
+    private function applyPositions(int $rootCategoryId, array $positions): void
+    {
+        $connection = $this->resource->getConnection();
+        $table = $this->resource->getTableName('catalog_category_product');
+
+        foreach ($positions as $path => $skus) {
+            $categoryId = $this->categoryIdByPath($rootCategoryId, (string) $path);
+            if ($categoryId === null) {
+                throw new \RuntimeException(sprintf('Positions category "%s" does not exist.', $path));
+            }
+
+            $ids = $this->productIds(array_map('strval', $skus));
+            $rank = 0;
+            $rows = [];
+            foreach ($skus as $sku) {
+                if (isset($ids[$sku])) {
+                    $rows[] = ['category_id' => $categoryId, 'product_id' => $ids[$sku], 'position' => ++$rank];
+                }
+            }
+            if ($rows === []) {
+                continue;
+            }
+
+            $connection->update(
+                $table,
+                ['position' => $rank + 1],
+                ['category_id = ?' => $categoryId, 'product_id NOT IN (?)' => array_column($rows, 'product_id')]
+            );
+            $connection->insertOnDuplicate($table, $rows, ['position']);
+        }
+    }
+
+    /**
+     * @param int $rootCategoryId
+     * @param string $path category names from the root down, joined by "/"
+     * @return int|null
+     */
+    private function categoryIdByPath(int $rootCategoryId, string $path): ?int
+    {
+        $connection = $this->resource->getConnection();
+        $entity = $this->resource->getTableName('catalog_category_entity');
+        $name = $this->resource->getTableName('catalog_category_entity_varchar');
+        $attribute = $this->resource->getTableName('eav_attribute');
+        $entityType = $this->resource->getTableName('eav_entity_type');
+
+        $nameAttributeId = (int) $connection->fetchOne(
+            $connection->select()->from(['a' => $attribute], 'attribute_id')
+                ->join(['t' => $entityType], 't.entity_type_id = a.entity_type_id', [])
+                ->where('t.entity_type_code = ?', 'catalog_category')
+                ->where('a.attribute_code = ?', 'name')
+        );
+
+        $currentId = $rootCategoryId;
+        foreach (array_slice(explode('/', $path), 1) as $segment) {
+            $found = $connection->fetchOne(
+                $connection->select()->from(['e' => $entity], 'entity_id')
+                    ->join(['n' => $name], 'n.entity_id = e.entity_id AND n.store_id = 0', [])
+                    ->where('e.parent_id = ?', $currentId)
+                    ->where('n.attribute_id = ?', $nameAttributeId)
+                    ->where('n.value = ?', trim($segment))
+            );
+            if ($found === false) {
+                return null;
+            }
+            $currentId = (int) $found;
+        }
+
+        return $currentId;
     }
 
     private function lastImportDataId(): int

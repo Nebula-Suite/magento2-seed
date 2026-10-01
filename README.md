@@ -68,8 +68,8 @@ sibling section files merged by `ProfileLoader`:
 | File | Purpose |
 |------|---------|
 | `profile.json` | `code`, `label`, `seed`, `reference_date` |
-| `attributes.json` | `{ definitions: [{code,label,input,options,swatch_input_type,filterable_in_search}], set: {name, based_on, attributes:[codes]} }`, or `sets: [{name, based_on, attributes:[codes]}, ...]` in place of `set`. `input` is one of `select`, `multiselect`, `boolean`, `text`, `textarea`, `date`, `price` or `number` (a text input with `validate-number`); anything else fails the run. Date, text and number attributes are not filterable, as Magento allows no layered filter on them. Every other new attribute is also filterable in search results; set `filterable_in_search: false` to opt out. Attributes that already exist (such as `color`) are reused untouched. Select `options` are strings or `{label, swatch}` objects; a swatch is a hex colour (visual) or text, and `swatch_input_type: visual` with a non-hex value fails the run. Sets always derive from the default attribute set, so `based_on` (and any `group` key) is ignored. |
-| `categories.json` | nested tree of `{name, url_key, children?}`, each node optionally with `description`, `short_description`, `meta_title`, `meta_description`, `display_mode`, `include_in_menu` and `is_anchor` (both default true) and `image`. `image` is a path inside the media archive; the file is copied to `pub/media/catalog/category` and removed again by `clean` unless it was already there. |
+| `attributes.json` | `{ definitions: [{code,label,input,options,swatch_input_type,filterable,filterable_in_search,used_for_sort_by,position}], set: {name, based_on, attributes:[codes]} }`, or `sets: [{name, based_on, attributes:[codes]}, ...]` in place of `set`. `input` is one of `select`, `multiselect`, `boolean`, `text`, `textarea`, `date`, `price` or `number` (a text input with `validate-number`); anything else fails the run. Date, text and number attributes are not filterable, as Magento allows no layered filter on them. Every other new attribute is also filterable in search results; set `filterable_in_search: false` to opt out. `filterable: 0` keeps an attribute out of the layered navigation, `position` orders it there and `used_for_sort_by: true` adds it to the sort options. Attributes that already exist (such as `color`) are reused untouched. Select `options` are strings or `{label, swatch}` objects; a swatch is a hex colour (visual) or text, and `swatch_input_type: visual` with a non-hex value fails the run. Sets always derive from the default attribute set, so `based_on` (and any `group` key) is ignored. |
+| `categories.json` | nested tree of `{name, url_key, children?}`, each node optionally with `description`, `short_description`, `meta_title`, `meta_description`, `display_mode`, `include_in_menu` and `is_anchor` (both default true), `image`, `available_sort_by` (attribute codes, default `["position"]`) and `default_sort_by` (default `position`). `image` is a path inside the media archive; the file is copied to `pub/media/catalog/category` and removed again by `clean` unless it was already there. |
 | `products.json` | see below |
 | `images.json` | `{ tags: { <tag>: {provider, query, count} } }` |
 | `customers.json` | `{ count, group_id }` |
@@ -185,7 +185,8 @@ needs a `store` section, and every path in the CSV `categories` column must star
 root category name; anything else is refused before the import starts. SKUs are tracked before the
 import and created categories and image files after it, also when it fails, so `seed:clean` removes a
 half finished import. Attribute options the import adds to existing attributes are not tracked and
-stay behind after `clean`.
+stay behind after `clean`. An optional `positions` object maps a category path (starting with the root
+name) to a SKU list; those products come first in that category, in that order.
 
 Magento's import accepts jpg, jpeg, gif and png only. When the CSV references `.webp` images, the seed
 converts each one to JPEG (PNG when the file declares alpha) in `var/seed-import-<run>/`, rewrites the

@@ -114,7 +114,8 @@ class SchemaGenerator implements GeneratorInterface
             ));
         }
         [$frontendInput, $frontendClass] = self::INPUTS[$input];
-        $filterable = !in_array($frontendInput, self::UNFILTERABLE_INPUTS, true);
+        $filterable = !in_array($frontendInput, self::UNFILTERABLE_INPUTS, true)
+            && (int) ($definition['filterable'] ?? 1) > 0;
         $entityTypeId = (int) $this->eavConfig->getEntityType(Product::ENTITY)->getId();
 
         $attribute = $this->attributeFactory->create();
@@ -132,7 +133,9 @@ class SchemaGenerator implements GeneratorInterface
             ->setIsFilterableInSearch($filterable && (bool) ($definition['filterable_in_search'] ?? true))
             ->setIsComparable(false)
             ->setIsVisibleOnFront(true)
-            ->setUsedInProductListing(true);
+            ->setUsedInProductListing(true)
+            ->setUsedForSortBy((bool) ($definition['used_for_sort_by'] ?? false))
+            ->setPosition((int) ($definition['position'] ?? 0));
 
         if ($input === 'select' || $input === 'multiselect') {
             $rawOptions = (array) ($definition['options'] ?? []);
