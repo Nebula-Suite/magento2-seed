@@ -291,9 +291,34 @@ class Cleaner
         if (!$group->getId()) {
             return false;
         }
+        $this->releaseWebsiteDefaultGroup((int) $group->getWebsiteId(), $groupId);
         $this->groupResource->delete($group);
 
         return true;
+    }
+
+    /**
+     * A single-store profile makes its group the website default. Hand that back to the website's
+     * oldest remaining group first, or the website is left pointing at a group that no longer exists.
+     */
+    private function releaseWebsiteDefaultGroup(int $websiteId, int $groupId): void
+    {
+        $connection = $this->resource->getConnection();
+        $websiteTable = $this->resource->getTableName('store_website');
+        $isDefault = (int) $connection->fetchOne(
+            $connection->select()->from($websiteTable, 'default_group_id')->where('website_id = ?', $websiteId)
+        ) === $groupId;
+        if (!$isDefault) {
+            return;
+        }
+
+        $fallback = (int) $connection->fetchOne(
+            $connection->select()->from($this->resource->getTableName('store_group'), 'MIN(group_id)')
+                ->where('website_id = ?', $websiteId)->where('group_id <> ?', $groupId)
+        );
+        if ($fallback > 0) {
+            $connection->update($websiteTable, ['default_group_id' => $fallback], ['website_id = ?' => $websiteId]);
+        }
     }
 
     private function deleteWebsite(int $websiteId): bool

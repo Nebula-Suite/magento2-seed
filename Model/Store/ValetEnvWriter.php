@@ -19,8 +19,14 @@ class ValetEnvWriter
     private const FILE = '/.valet-env.php';
     private const BASE_URL_PATH = 'web/unsecure/base_url';
 
-    public function __construct(private readonly ResourceConnection $resource)
+    /** @param string|null $root project root holding the host map; defaults to Magento's BP */
+    public function __construct(private readonly ResourceConnection $resource, private readonly ?string $root = null)
     {
+    }
+
+    private function path(): string
+    {
+        return ($this->root ?? BP) . self::FILE;
     }
 
     /**
@@ -30,7 +36,7 @@ class ValetEnvWriter
      */
     private function enabled(): bool
     {
-        return file_exists(BP . self::FILE) || getenv('SEED_VALET') === '1';
+        return file_exists($this->path()) || getenv('SEED_VALET') === '1';
     }
 
     public function rebuild(): void
@@ -45,13 +51,17 @@ class ValetEnvWriter
 
         $env = [];
 
-        // The default store view (id 1) owns the bare base host.
+        // The default website's default store view owns the bare base host. That is view 1 until a
+        // single-store profile makes its own group the website default.
         $defaultBase = (string) $connection->fetchOne(
             $connection->select()->from($configTable, 'value')
                 ->where('path = ?', self::BASE_URL_PATH)->where('scope = ?', 'default')->where('scope_id = ?', 0)
         );
         $defaultCode = (string) $connection->fetchOne(
-            $connection->select()->from($storeTable, 'code')->where('store_id = ?', 1)
+            $connection->select()->from(['w' => $this->resource->getTableName('store_website')], [])
+                ->join(['g' => $this->resource->getTableName('store_group')], 'g.group_id = w.default_group_id', [])
+                ->join(['s' => $storeTable], 's.store_id = g.default_store_id', ['code'])
+                ->where('w.is_default = ?', 1)
         );
         if (($key = $this->siteKey($defaultBase)) !== null && $defaultCode !== '') {
             $env[$key] = $defaultCode;
@@ -100,6 +110,6 @@ class ValetEnvWriter
         }
         $lines[] = '];';
 
-        file_put_contents(BP . self::FILE, implode("\n", $lines) . "\n");
+        file_put_contents($this->path(), implode("\n", $lines) . "\n");
     }
 }
