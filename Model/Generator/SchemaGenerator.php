@@ -114,6 +114,7 @@ class SchemaGenerator implements GeneratorInterface
             ));
         }
         [$frontendInput, $frontendClass] = self::INPUTS[$input];
+        $filterable = !in_array($frontendInput, self::UNFILTERABLE_INPUTS, true);
         $entityTypeId = (int) $this->eavConfig->getEntityType(Product::ENTITY)->getId();
 
         $attribute = $this->attributeFactory->create();
@@ -127,7 +128,8 @@ class SchemaGenerator implements GeneratorInterface
             ->setScope(ScopedAttributeInterface::SCOPE_GLOBAL) // global → usable as configurable axis
             ->setIsVisible(true)
             ->setIsSearchable(false)
-            ->setIsFilterable(!in_array($frontendInput, self::UNFILTERABLE_INPUTS, true))
+            ->setIsFilterable($filterable)
+            ->setIsFilterableInSearch($filterable && (bool) ($definition['filterable_in_search'] ?? true))
             ->setIsComparable(false)
             ->setIsVisibleOnFront(true)
             ->setUsedInProductListing(true);

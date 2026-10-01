@@ -191,6 +191,24 @@ class SchemaGeneratorTest extends TestCase
         self::assertSame($expected, (bool) $saved->getIsFilterable());
     }
 
+    #[DataProvider('inputProvider')]
+    public function testFilterableAttributesAreFilterableInSearch(string $input, string $frontendInput, ?string $class): void
+    {
+        $saved = $this->generateAttribute(['code' => 'probe', 'input' => $input, 'options' => ['A']]);
+
+        self::assertSame((bool) $saved->getIsFilterable(), (bool) $saved->getIsFilterableInSearch());
+    }
+
+    public function testFilterableInSearchCanBeSwitchedOff(): void
+    {
+        $saved = $this->generateAttribute(
+            ['code' => 'probe', 'input' => 'select', 'options' => ['A'], 'filterable_in_search' => false]
+        );
+
+        self::assertTrue((bool) $saved->getIsFilterable());
+        self::assertFalse((bool) $saved->getIsFilterableInSearch());
+    }
+
     public function testBooleanHasNoOptions(): void
     {
         $saved = $this->generateAttribute(['code' => 'vegan', 'input' => 'boolean', 'options' => ['x']]);
