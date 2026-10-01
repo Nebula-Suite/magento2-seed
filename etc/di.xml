@@ -48,6 +48,7 @@
                 <item name="urlRewrites" xsi:type="object">Siteation\Seed\Model\Generator\UrlRewriteGenerator</item>
                 <item name="translations" xsi:type="object">Siteation\Seed\Model\Generator\TranslationGenerator</item>
                 <item name="emailTemplates" xsi:type="object">Siteation\Seed\Model\Generator\EmailTemplateGenerator</item>
+                <item name="menu" xsi:type="object">Siteation\Seed\Model\Generator\MenuGenerator</item>
                 <item name="activation" xsi:type="object">Siteation\Seed\Model\Generator\ActivationGenerator</item>
             </argument>
         </arguments>
