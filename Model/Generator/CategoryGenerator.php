@@ -6,6 +6,8 @@ namespace Siteation\Seed\Model\Generator;
 
 use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Magento\Catalog\Api\Data\CategoryInterfaceFactory;
+use Magento\Framework\App\Filesystem\DirectoryList;
+use Magento\Framework\Filesystem;
 use Magento\Store\Model\StoreManagerInterface;
 use Siteation\Seed\Model\Run\RunContext;
 use Siteation\Seed\Model\Tracking\EntityTracker;
@@ -14,14 +16,21 @@ use Symfony\Component\Console\Output\OutputInterface;
 /**
  * Builds the category tree from the profile's "categories" definition. Idempotent: a category whose
  * url-key path is already tracked is reused as the parent for its children rather than recreated.
+ *
+ * A node's `image` is a path inside the profile's media archive, read through the media phase's
+ * import link (which therefore runs first) and copied into pub/media/catalog/category.
  */
 class CategoryGenerator implements GeneratorInterface
 {
+    private const TEXT_FIELDS = ['description', 'short_description', 'meta_title', 'meta_description', 'display_mode'];
+    private const IMAGE_DIR = 'catalog/category';
+
     public function __construct(
         private readonly CategoryInterfaceFactory $categoryFactory,
         private readonly CategoryRepositoryInterface $categoryRepository,
         private readonly StoreManagerInterface $storeManager,
-        private readonly EntityTracker $tracker
+        private readonly EntityTracker $tracker,
+        private readonly Filesystem $filesystem
     ) {
     }
 
@@ -59,7 +68,7 @@ class CategoryGenerator implements GeneratorInterface
             if ($existingId !== null) {
                 $categoryId = (int) $existingId;
             } else {
-                $categoryId = $this->createCategory($node, $parentId);
+                $categoryId = $this->createCategory($context, $node, $parentId);
                 $this->tracker->record(
                     $context->runId,
                     $profileCode,
@@ -78,24 +87,38 @@ class CategoryGenerator implements GeneratorInterface
         return $created;
     }
 
-    /** @param array<string, mixed> $node */
-    private function createCategory(array $node, int $parentId): int
+    /**
+     * @param RunContext $context
+     * @param array<string, mixed> $node
+     * @param int $parentId
+     * @return int id of the saved category
+     */
+    private function createCategory(RunContext $context, array $node, int $parentId): int
     {
         $parent = $this->categoryRepository->get($parentId);
 
         // Set parent_id + parent path; the resource model appends this category's own id to the path
-        // and computes level on save. is_active / include_in_menu are set EXPLICITLY (not left to the
-        // attribute default) so a category can never be saved inactive or hidden from the menu.
+        // and computes level on save. is_active, include_in_menu and is_anchor are set EXPLICITLY (not
+        // left to the attribute default); only the profile can hide a category from the menu.
         $category = $this->categoryFactory->create();
         $category->setName((string) ($node['name'] ?? 'Unnamed'))
             ->setIsActive(true)
-            ->setData('include_in_menu', 1)
+            ->setData('include_in_menu', $this->flag($node, 'include_in_menu'))
             ->setParentId($parentId)
             ->setPath($parent->getPath())
             ->setData('url_key', (string) ($node['url_key'] ?? ''))
-            ->setData('is_anchor', 1)
+            ->setData('is_anchor', $this->flag($node, 'is_anchor'))
             ->setAvailableSortBy(['position'])
             ->setDefaultSortBy('position');
+
+        foreach (self::TEXT_FIELDS as $field) {
+            if (isset($node[$field]) && (string) $node[$field] !== '') {
+                $category->setData($field, (string) $node[$field]);
+            }
+        }
+        if (isset($node['image']) && (string) $node['image'] !== '') {
+            $category->setData('image', $this->copyImage($context, (string) $node['image']));
+        }
 
         $saved = $this->categoryRepository->save($category);
 
@@ -110,6 +133,62 @@ class CategoryGenerator implements GeneratorInterface
         }
 
         return (int) $saved->getId();
+    }
+
+    /**
+     * @param array<string, mixed> $node
+     * @param string $field
+     * @return int 1 unless the profile turns the flag off
+     */
+    private function flag(array $node, string $field): int
+    {
+        return array_key_exists($field, $node) ? (int) (bool) $node[$field] : 1;
+    }
+
+    /**
+     * Copies a profile media image into pub/media/catalog/category. A file already there is kept and
+     * left untracked, so clean never removes an image the seed did not put there.
+     *
+     * @param RunContext $context
+     * @param string $image path inside the profile's media archive
+     * @return string file name, the value Magento stores for an image in catalog/category
+     */
+    private function copyImage(RunContext $context, string $image): string
+    {
+        $image = trim($image, '/');
+        if (in_array('..', explode('/', $image), true)) {
+            throw new \InvalidArgumentException(sprintf('Category image "%s" climbs out of the profile media.', $image));
+        }
+
+        $code = $context->profile->getCode();
+        $mediaRoot = rtrim($this->filesystem->getDirectoryWrite(DirectoryList::MEDIA)->getAbsolutePath(), '/');
+        $source = $mediaRoot . '/' . MediaGenerator::IMPORT_LINK_PREFIX . $code . '/' . $image;
+        if (!is_file($source)) {
+            throw new \RuntimeException(sprintf(
+                'Category image "%s" is not in the profile media (pub/media/%s%s).',
+                $image,
+                MediaGenerator::IMPORT_LINK_PREFIX,
+                $code
+            ));
+        }
+
+        $name = basename($image);
+        $relative = self::IMAGE_DIR . '/' . $name;
+        $target = $mediaRoot . '/' . $relative;
+        if (file_exists($target)) {
+            return $name;
+        }
+
+        $dir = dirname($target);
+        if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+            throw new \RuntimeException(sprintf('Cannot create %s.', $dir));
+        }
+        if (!copy($source, $target)) {
+            throw new \RuntimeException(sprintf('Cannot copy category image to pub/media/%s.', $relative));
+        }
+        $this->tracker->record($context->runId, $code, EntityTracker::TYPE_CATEGORY_IMAGE, $relative, $relative);
+
+        return $name;
     }
 
     private function resolveRootCategoryId(): int
