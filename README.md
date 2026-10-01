@@ -68,7 +68,7 @@ sibling section files merged by `ProfileLoader`:
 | File | Purpose |
 |------|---------|
 | `profile.json` | `code`, `label`, `seed`, `reference_date` |
-| `attributes.json` | `{ definitions: [{code,label,input,options}], set: {name, based_on, attributes:[codes]} }`, or `sets: [{name, based_on, attributes:[codes]}, ...]` in place of `set`. Sets always derive from the default attribute set, so `based_on` (and any `group` key) is ignored. |
+| `attributes.json` | `{ definitions: [{code,label,input,options,swatch_input_type}], set: {name, based_on, attributes:[codes]} }`, or `sets: [{name, based_on, attributes:[codes]}, ...]` in place of `set`. `input` is one of `select`, `multiselect`, `boolean`, `text`, `textarea`, `date`, `price` or `number` (a text input with `validate-number`); anything else fails the run. Date, text and number attributes are not filterable, as Magento allows no layered filter on them. Select `options` are strings or `{label, swatch}` objects; a swatch is a hex colour (visual) or text, and `swatch_input_type: visual` with a non-hex value fails the run. Sets always derive from the default attribute set, so `based_on` (and any `group` key) is ignored. |
 | `categories.json` | nested tree of `{name, url_key, children?}` |
 | `products.json` | see below |
 | `images.json` | `{ tags: { <tag>: {provider, query, count} } }` |
@@ -186,6 +186,11 @@ root category name; anything else is refused before the import starts. SKUs are 
 import and created categories and image files after it, also when it fails, so `seed:clean` removes a
 half finished import. Attribute options the import adds to existing attributes are not tracked and
 stay behind after `clean`.
+
+Magento's import accepts jpg, jpeg, gif and png only. When the CSV references `.webp` images, the seed
+converts each one to JPEG (PNG when the file declares alpha) in `var/seed-import-<run>/`, rewrites the
+image columns to match and imports from there; the directory is removed afterwards. The archive itself
+stays WebP. This needs PHP GD with WebP support.
 
 ### media.json
 

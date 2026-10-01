@@ -7,6 +7,7 @@ namespace Siteation\Seed\Model\Generator;
 use Magento\Catalog\Api\Data\ProductAttributeInterfaceFactory;
 use Magento\Catalog\Api\ProductAttributeRepositoryInterface;
 use Magento\Catalog\Model\Product;
+use Magento\Catalog\Model\ResourceModel\Eav\Attribute;
 use Magento\Eav\Api\AttributeManagementInterface;
 use Magento\Eav\Api\AttributeSetRepositoryInterface;
 use Magento\Eav\Api\Data\AttributeOptionInterfaceFactory;
@@ -14,7 +15,6 @@ use Magento\Eav\Api\Data\AttributeOptionLabelInterfaceFactory;
 use Magento\Eav\Model\Config as EavConfig;
 use Magento\Eav\Model\Entity\Attribute\ScopedAttributeInterface;
 use Magento\Eav\Model\Entity\Attribute\SetFactory as AttributeSetFactory;
-use Magento\Eav\Model\Entity\Attribute\Source\Table as TableSource;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Siteation\Seed\Model\Run\RunContext;
 use Siteation\Seed\Model\Tracking\EntityTracker;
@@ -27,6 +27,26 @@ use Symfony\Component\Console\Output\OutputInterface;
  */
 class SchemaGenerator implements GeneratorInterface
 {
+    private const HEX_COLOR = '/^#[0-9a-f]{3,8}$/i';
+
+    /** Inputs the catalog attribute repository refuses to save as filterable. */
+    private const UNFILTERABLE_INPUTS = ['date', 'datetime', 'text', 'textarea', 'texteditor'];
+
+    /**
+     * Profile input => [Magento frontend_input, frontend_class]. Backend type and source model are left to
+     * the catalog attribute repository, which derives them from the input and rejects any other value.
+     */
+    private const INPUTS = [
+        'select' => ['select', null],
+        'boolean' => ['boolean', null],
+        'multiselect' => ['multiselect', null],
+        'textarea' => ['textarea', null],
+        'date' => ['date', null],
+        'price' => ['price', null],
+        'text' => ['text', null],
+        'number' => ['text', 'validate-number'],
+    ];
+
     public function __construct(
         private readonly ProductAttributeRepositoryInterface $attributeRepository,
         private readonly ProductAttributeInterfaceFactory $attributeFactory,
@@ -85,27 +105,39 @@ class SchemaGenerator implements GeneratorInterface
         }
 
         $input = (string) ($definition['input'] ?? 'select');
+        if (!isset(self::INPUTS[$input])) {
+            throw new \InvalidArgumentException(sprintf(
+                'Attribute "%s" has unsupported input "%s"; use one of: %s.',
+                $code,
+                $input,
+                implode(', ', array_keys(self::INPUTS))
+            ));
+        }
+        [$frontendInput, $frontendClass] = self::INPUTS[$input];
         $entityTypeId = (int) $this->eavConfig->getEntityType(Product::ENTITY)->getId();
 
         $attribute = $this->attributeFactory->create();
         $attribute->setAttributeCode($code)
             ->setEntityTypeId($entityTypeId)
             ->setIsUserDefined(true)
-            ->setFrontendInput($input)
-            ->setBackendType($input === 'select' ? 'int' : 'varchar')
+            ->setFrontendInput($frontendInput)
+            ->setFrontendClass($frontendClass)
             ->setDefaultFrontendLabel((string) ($definition['label'] ?? $code))
             ->setIsRequired(false)
             ->setScope(ScopedAttributeInterface::SCOPE_GLOBAL) // global → usable as configurable axis
             ->setIsVisible(true)
             ->setIsSearchable(false)
-            ->setIsFilterable(true)
+            ->setIsFilterable(!in_array($frontendInput, self::UNFILTERABLE_INPUTS, true))
             ->setIsComparable(false)
             ->setIsVisibleOnFront(true)
             ->setUsedInProductListing(true);
 
+        if ($input === 'select' || $input === 'multiselect') {
+            $rawOptions = (array) ($definition['options'] ?? []);
+            $attribute->setOptions($this->buildOptions($rawOptions));
+        }
         if ($input === 'select') {
-            $attribute->setSourceModel(TableSource::class);
-            $attribute->setOptions($this->buildOptions((array) ($definition['options'] ?? [])));
+            $this->applySwatches($attribute, $code, $rawOptions, (string) ($definition['swatch_input_type'] ?? ''));
         }
 
         $this->attributeRepository->save($attribute);
@@ -122,27 +154,98 @@ class SchemaGenerator implements GeneratorInterface
     }
 
     /**
-     * @param string[] $labels
+     * @param array<int, string|array{label: string, swatch?: string}> $options
      * @return \Magento\Eav\Api\Data\AttributeOptionInterface[]
      */
-    private function buildOptions(array $labels): array
+    private function buildOptions(array $options): array
     {
-        $options = [];
-        foreach (array_values($labels) as $index => $label) {
+        $built = [];
+        foreach (array_values($options) as $index => $rawOption) {
+            $label = $this->optionLabel($rawOption);
             $storeLabel = $this->optionLabelFactory->create();
             $storeLabel->setStoreId(0);
-            $storeLabel->setLabel((string) $label);
+            $storeLabel->setLabel($label);
 
             $option = $this->optionFactory->create();
-            $option->setLabel((string) $label);
+            $option->setLabel($label);
             $option->setStoreLabels([$storeLabel]);
             $option->setSortOrder($index);
             $option->setIsDefault(false);
 
-            $options[] = $option;
+            $built[] = $option;
         }
 
-        return $options;
+        return $built;
+    }
+
+    /**
+     * Turns the swatch values of {label, swatch} options into the data the Swatches plugin reads on save.
+     * Options are keyed option_N, the same keys the catalog attribute repository gives them.
+     *
+     * @param array<int, string|array{label: string, swatch?: string}> $options
+     * @param string $declaredType "visual" or "text" as the profile declares it, empty to infer
+     */
+    private function applySwatches(Attribute $attribute, string $code, array $options, string $declaredType): void
+    {
+        $swatches = [];
+        foreach (array_values($options) as $index => $rawOption) {
+            $swatch = is_array($rawOption) ? trim((string) ($rawOption['swatch'] ?? '')) : '';
+            if ($swatch !== '') {
+                $swatches['option_' . ($index + 1)] = $swatch;
+            }
+        }
+        if ($swatches === []) {
+            return;
+        }
+
+        $type = in_array($declaredType, ['visual', 'text'], true) ? $declaredType : $this->inferSwatchType($swatches);
+        if ($type === 'visual') {
+            foreach ($swatches as $swatch) {
+                if (preg_match(self::HEX_COLOR, $swatch) !== 1) {
+                    throw new \InvalidArgumentException(sprintf(
+                        'Attribute "%s" declares visual swatches but "%s" is not a hex colour.',
+                        $code,
+                        $swatch
+                    ));
+                }
+            }
+        }
+        $labels = [];
+        $order = [];
+        foreach (array_values($options) as $index => $rawOption) {
+            $key = 'option_' . ($index + 1);
+            $labels[$key] = [0 => $this->optionLabel($rawOption)];
+            $order[$key] = $index;
+        }
+
+        $attribute->setData('swatch_input_type', $type);
+        $attribute->setData('option' . $type, ['value' => $labels, 'order' => $order]);
+        $values = $type === 'visual'
+            ? $swatches
+            : array_map(static fn (string $value): array => [0 => $value], $swatches);
+        $attribute->setData('swatch' . $type, ['value' => $values]);
+    }
+
+    /**
+     * @param string[] $swatches
+     */
+    private function inferSwatchType(array $swatches): string
+    {
+        foreach ($swatches as $swatch) {
+            if (preg_match(self::HEX_COLOR, $swatch) !== 1) {
+                return 'text';
+            }
+        }
+
+        return 'visual';
+    }
+
+    /**
+     * @param string|array{label?: string} $option
+     */
+    private function optionLabel(string|array $option): string
+    {
+        return (string) (is_array($option) ? ($option['label'] ?? '') : $option);
     }
 
     /**
