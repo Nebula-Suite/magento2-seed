@@ -8,6 +8,8 @@ use Magento\Framework\App\Area;
 use Magento\Framework\App\State;
 use Siteation\Seed\Model\Cleaner;
 use Siteation\Seed\Model\Media\MediaArchive;
+use Siteation\Seed\Model\Run\ProfileLock;
+use Siteation\Seed\Model\Run\ProfileLockedException;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -22,6 +24,7 @@ class Clean extends Command
         private readonly Cleaner $cleaner,
         private readonly State $appState,
         private readonly MediaArchive $mediaArchive,
+        private readonly ProfileLock $profileLock,
         ?string $name = null
     ) {
         parent::__construct($name);
@@ -57,11 +60,19 @@ class Clean extends Command
             return Command::FAILURE;
         }
 
-        $this->cleaner->clean(
-            $profile !== null ? (string) $profile : null,
-            $runId !== null ? (string) $runId : null,
-            $output
-        );
+        try {
+            $this->profileLock->run(
+                $profile !== null ? (string) $profile : 'run_' . $runId,
+                fn (): int => $this->cleaner->clean(
+                    $profile !== null ? (string) $profile : null,
+                    $runId !== null ? (string) $runId : null,
+                    $output
+                )
+            );
+        } catch (ProfileLockedException $e) {
+            $output->writeln('<error>' . $e->getMessage() . '</error>');
+            return Command::FAILURE;
+        }
 
         if ($input->getOption('purge-media-cache')) {
             if ($this->mediaArchive->purge((string) $profile)) {

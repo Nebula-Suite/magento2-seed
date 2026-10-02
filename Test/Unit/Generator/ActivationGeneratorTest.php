@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Siteation\Seed\Test\Unit\Generator;
 
 use Magento\Framework\App\Config\Storage\WriterInterface;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\View\Design\Theme\ThemeProviderInterface;
+use Magento\Store\Model\StoreManagerInterface;
 use Magento\Theme\Model\Theme;
 use PHPUnit\Framework\TestCase;
 use Siteation\Seed\Model\Generator\ActivationGenerator;
@@ -42,7 +44,7 @@ class ActivationGeneratorTest extends TestCase
         ]);
         $context->setStore(new StoreContext(1, 4, 7, 50));
 
-        (new ActivationGenerator($writer, $this->themes(12), $tracker))->generate($context, new NullOutput());
+        (new ActivationGenerator($writer, $this->themes(12), $tracker, $this->stores()))->generate($context, new NullOutput());
 
         self::assertSame([
             ['design/theme/theme_id', '12', 'stores', 7],
@@ -60,7 +62,7 @@ class ActivationGeneratorTest extends TestCase
         $writer->expects(self::never())->method('save');
 
         $this->expectExceptionMessage('own store view');
-        (new ActivationGenerator($writer, $this->themes(12), $this->createStub(EntityTracker::class)))
+        (new ActivationGenerator($writer, $this->themes(12), $this->createStub(EntityTracker::class), $this->stores()))
             ->generate($this->context(['skin' => 'beauty']), new NullOutput());
     }
 
@@ -73,8 +75,28 @@ class ActivationGeneratorTest extends TestCase
         (new ActivationGenerator(
             $this->createStub(WriterInterface::class),
             $this->themes(null),
-            $this->createStub(EntityTracker::class)
+            $this->createStub(EntityTracker::class),
+            $this->stores()
         ))->generate($context, new NullOutput());
+    }
+
+    public function testWritesNothingWhenTheStoreViewIsGone(): void
+    {
+        $stores = $this->createStub(StoreManagerInterface::class);
+        $stores->method('getStore')->willThrowException(new NoSuchEntityException());
+        $writer = $this->createMock(WriterInterface::class);
+        $writer->expects(self::never())->method('save');
+        $context = $this->context(['skin' => 'beauty']);
+        $context->setStore(new StoreContext(1, 4, 7, 50));
+
+        $this->expectExceptionMessage('no longer exists');
+        (new ActivationGenerator($writer, $this->themes(12), $this->createStub(EntityTracker::class), $stores))
+            ->generate($context, new NullOutput());
+    }
+
+    private function stores(): StoreManagerInterface
+    {
+        return $this->createStub(StoreManagerInterface::class);
     }
 
     private function themes(?int $id): ThemeProviderInterface
