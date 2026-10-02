@@ -236,6 +236,19 @@ class SchemaGeneratorTest extends TestCase
         self::assertSame(0, (int) $saved->getPosition());
     }
 
+    public function testExistingAttributeIsOnlyRepositionedWhenAsked(): void
+    {
+        $untouched = $this->existingAttribute();
+        $untouched->setPosition(1);
+        $this->generateAttribute(['code' => 'price', 'input' => 'price', 'position' => 27], $untouched);
+        self::assertSame(1, (int) $untouched->getPosition());
+
+        $moved = $this->existingAttribute();
+        $moved->setPosition(1);
+        $this->generateAttribute(['code' => 'price', 'input' => 'price', 'position' => 27, 'reposition' => true], $moved);
+        self::assertSame(27, (int) $moved->getPosition());
+    }
+
     public function testBooleanHasNoOptions(): void
     {
         $saved = $this->generateAttribute(['code' => 'vegan', 'input' => 'boolean', 'options' => ['x']]);
@@ -271,10 +284,19 @@ class SchemaGeneratorTest extends TestCase
         ]);
     }
 
+    private function existingAttribute(): Attribute
+    {
+        return new class () extends Attribute {
+            public function __construct()
+            {
+            }
+        };
+    }
+
     /**
      * @param array<string, mixed> $definition
      */
-    private function generateAttribute(array $definition): Attribute
+    private function generateAttribute(array $definition, ?Attribute $existing = null): Attribute
     {
         $double = new class () extends Attribute {
             public function __construct()
@@ -293,7 +315,11 @@ class SchemaGeneratorTest extends TestCase
         };
         $attribute = $double;
         $repository = $this->createStub(ProductAttributeRepositoryInterface::class);
-        $repository->method('get')->willThrowException(new NoSuchEntityException());
+        if ($existing === null) {
+            $repository->method('get')->willThrowException(new NoSuchEntityException());
+        } else {
+            $repository->method('get')->willReturn($existing);
+        }
         $repository->method('save')->willReturnCallback(fn (Attribute $saved) => $saved);
 
         $attributeFactory = $this->createStub(ProductAttributeInterfaceFactory::class);
@@ -321,7 +347,7 @@ class SchemaGeneratorTest extends TestCase
         );
         $generator->generate($this->context(['definitions' => [$definition]]), new NullOutput());
 
-        return $attribute;
+        return $existing ?? $attribute;
     }
 
     /**
