@@ -69,7 +69,6 @@ bin/magento setup:upgrade</code></pre>
 <h2>Quick start</h2>
 <pre><code>bin/magento seed:profiles:list                 # what can I build?
 bin/magento seed:generate --profile=nebula-qa  # build it, reindexes at the end
-bin/magento cache:flush
 bin/magento seed:verify                        # which grids still lack data?
 bin/magento seed:clean --profile=nebula-qa     # remove exactly what was built</code></pre>
 <p><code>seed:generate --fresh</code> cleans the profile first and rebuilds it. <code>--seed=N</code> overrides the profile's seed when you want a different but equally reproducible dataset.</p>
@@ -165,7 +164,7 @@ bin/magento seed:clean --run=&lt;run id&gt;        # one specific generate run</
 <details><summary>Downloadable products were skipped.</summary>
 <p>Magento only accepts downloadable link URLs on domains whitelisted in env.php. Add one with <code>bin/magento downloadable:domains:add yourshop.test</code> and re-run the generate; the phase picks the first whitelisted domain automatically.</p></details>
 <details><summary>The storefront shows no products after generating.</summary>
-<p>Flush the cache: <code>bin/magento cache:flush</code>. The generate command reindexes the catalog, price, stock, catalog rule and search indexers itself, unless you passed <code>--no-reindex</code>; then run <code>bin/magento indexer:reindex</code> first.</p></details>
+<p>The generate command cleans the config, layout, block_html and full_page caches itself, and overwrites the CMS pages and blocks it owns on a re-run. It reindexes the catalog, price, stock, catalog rule and search indexers itself, unless you passed <code>--no-reindex</code>; then run <code>bin/magento indexer:reindex</code> first.</p></details>
 
 <p class="foot">docs/user-guide.html &middot; Siteation/magento2-seed &middot; written 2026-09-20, describing the module as of that date. The README covers the full profile format; etc/seed-verify.json and etc/language-packs.json are the two manifests a user may want to extend.</p>
 

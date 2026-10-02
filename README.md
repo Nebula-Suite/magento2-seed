@@ -34,7 +34,8 @@ bin/magento seed:verify   [--all]
   are the build backlog. `--all` lists passing grids too.
 - `seed:generate` refuses to run on a production-mode install unless `--force` is given.
 - `--fresh` cleans the profile first, then generates.
-- The command rebuilds the catalog, price, stock, catalog rule and search indexers at the end; `--no-reindex` skips that (run `indexer:reindex` yourself). Then `cache:flush` (the command prints a reminder). Never `s:s:d -f`.
+- The command rebuilds the catalog, price, stock, catalog rule and search indexers at the end; `--no-reindex` skips that (run `indexer:reindex` yourself). It also cleans the config, layout, block_html and full_page caches plus the CMS tags, so no `cache:flush` is needed. Never `s:s:d -f`.
+- A run without `--fresh` overwrites the CMS pages and blocks it owns (matched by identifier), even when a merchant edited them. Pages and blocks it did not create are left alone.
 - `db_schema.xml` / `module.xml` sequence changes require `setup:upgrade`.
 
 Bundled profiles: `demo` (simple smoke test), `shoes` + `furniture` (configurable), `wine` (simple,

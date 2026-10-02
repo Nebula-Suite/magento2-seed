@@ -13,6 +13,7 @@ use Siteation\Seed\Model\Profile\ProfileLoader;
 use Siteation\Seed\Model\Profile\ProfileValidator;
 use Siteation\Seed\Model\Run\ProfileLock;
 use Siteation\Seed\Model\Run\ProfileLockedException;
+use Siteation\Seed\Model\Run\CacheCleaner;
 use Siteation\Seed\Model\Run\Reindexer;
 use Siteation\Seed\Model\Run\RunContextFactory;
 use Symfony\Component\Console\Command\Command;
@@ -35,6 +36,7 @@ class Generate extends Command
         private readonly State $appState,
         private readonly ProfileLock $profileLock,
         private readonly Reindexer $reindexer,
+        private readonly CacheCleaner $cacheCleaner,
         ?string $name = null
     ) {
         parent::__construct($name);
@@ -120,8 +122,11 @@ class Generate extends Command
             $this->reindexer->reindex($output);
         }
 
+        $output->writeln('Phase: <comment>Cache</comment>');
+        $this->cacheCleaner->clean($output);
+
         $output->writeln('<info>Done. Run id: ' . $context->runId . '</info>');
-        $output->writeln('<comment>cache:flush as needed (do not run s:s:d -f).</comment>');
+        $output->writeln('<comment>Do not run s:s:d -f.</comment>');
 
         return Command::SUCCESS;
     }

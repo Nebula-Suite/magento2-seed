@@ -14,6 +14,21 @@
         </arguments>
     </type>
 
+    <type name="Siteation\Seed\Model\Run\CacheCleaner">
+        <arguments>
+            <argument name="types" xsi:type="array">
+                <item name="config" xsi:type="string">config</item>
+                <item name="layout" xsi:type="string">layout</item>
+                <item name="blockHtml" xsi:type="string">block_html</item>
+                <item name="fullPage" xsi:type="string">full_page</item>
+            </argument>
+            <argument name="tags" xsi:type="array">
+                <item name="cmsPage" xsi:type="string">cms_p</item>
+                <item name="cmsBlock" xsi:type="string">cms_b</item>
+            </argument>
+        </arguments>
+    </type>
+
     <type name="Siteation\Seed\Model\Run\Reindexer">
         <arguments>
             <argument name="indexerIds" xsi:type="array">
