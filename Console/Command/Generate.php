@@ -13,6 +13,7 @@ use Siteation\Seed\Model\Profile\ProfileLoader;
 use Siteation\Seed\Model\Profile\ProfileValidator;
 use Siteation\Seed\Model\Run\ProfileLock;
 use Siteation\Seed\Model\Run\ProfileLockedException;
+use Siteation\Seed\Model\Run\Reindexer;
 use Siteation\Seed\Model\Run\RunContextFactory;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -33,6 +34,7 @@ class Generate extends Command
         private readonly Cleaner $cleaner,
         private readonly State $appState,
         private readonly ProfileLock $profileLock,
+        private readonly Reindexer $reindexer,
         ?string $name = null
     ) {
         parent::__construct($name);
@@ -45,6 +47,7 @@ class Generate extends Command
         $this->addOption('profile', 'p', InputOption::VALUE_REQUIRED, 'Profile code, e.g. demo or shoes.');
         $this->addOption('seed', 's', InputOption::VALUE_REQUIRED, 'Seed override (defaults to profile seed or 1).');
         $this->addOption('fresh', null, InputOption::VALUE_NONE, 'Clean this profile first, then generate.');
+        $this->addOption('no-reindex', null, InputOption::VALUE_NONE, 'Skip the indexer rebuild at the end.');
         $this->addOption('force', 'f', InputOption::VALUE_NONE, 'Skip the production-mode guard.');
     }
 
@@ -110,8 +113,15 @@ class Generate extends Command
             $generator->generate($context, $output);
         }
 
+        if ($input->getOption('no-reindex')) {
+            $output->writeln('<comment>Skipped reindex: run indexer:reindex before browsing the store.</comment>');
+        } else {
+            $output->writeln('Phase: <comment>Reindex</comment>');
+            $this->reindexer->reindex($output);
+        }
+
         $output->writeln('<info>Done. Run id: ' . $context->runId . '</info>');
-        $output->writeln('<comment>Reindex + cache:flush as needed (do not run s:s:d -f).</comment>');
+        $output->writeln('<comment>cache:flush as needed (do not run s:s:d -f).</comment>');
 
         return Command::SUCCESS;
     }
