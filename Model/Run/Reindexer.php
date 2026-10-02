@@ -10,6 +10,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 /**
  * Rebuilds the indexers a seed run leaves stale, so a generated store shows products without a
  * manual indexer:reindex. Indexers this install does not have (inventory without MSI) are skipped.
+ * Order matters: the price index leaves out products that have no stock status yet.
  */
 class Reindexer
 {
