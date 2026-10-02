@@ -98,7 +98,12 @@ class SchemaGenerator implements GeneratorInterface
         }
 
         try {
-            $this->attributeRepository->get($code);
+            $existing = $this->attributeRepository->get($code);
+            // Opt-in, so reusing an attribute stays untouched unless the profile asks for a layered nav slot
+            if (!empty($definition['reposition']) && isset($definition['position'])) {
+                $existing->setPosition((int) $definition['position']);
+                $this->attributeRepository->save($existing);
+            }
             return false; // already exists (ours or Magento's) — reuse, do not track
         } catch (NoSuchEntityException) {
             // fall through and create
