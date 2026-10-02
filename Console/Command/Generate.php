@@ -8,8 +8,11 @@ use Magento\Framework\App\Area;
 use Magento\Framework\App\State;
 use Siteation\Seed\Model\Cleaner;
 use Siteation\Seed\Model\Generator\GeneratorPool;
+use Siteation\Seed\Model\Profile\Profile;
 use Siteation\Seed\Model\Profile\ProfileLoader;
 use Siteation\Seed\Model\Profile\ProfileValidator;
+use Siteation\Seed\Model\Run\ProfileLock;
+use Siteation\Seed\Model\Run\ProfileLockedException;
 use Siteation\Seed\Model\Run\RunContextFactory;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -29,6 +32,7 @@ class Generate extends Command
         private readonly GeneratorPool $generatorPool,
         private readonly Cleaner $cleaner,
         private readonly State $appState,
+        private readonly ProfileLock $profileLock,
         ?string $name = null
     ) {
         parent::__construct($name);
@@ -74,6 +78,16 @@ class Generate extends Command
             return Command::FAILURE;
         }
 
+        try {
+            return $this->profileLock->run($code, fn (): int => $this->generate($input, $output, $code, $profile));
+        } catch (ProfileLockedException $e) {
+            $output->writeln('<error>' . $e->getMessage() . '</error>');
+            return Command::FAILURE;
+        }
+    }
+
+    private function generate(InputInterface $input, OutputInterface $output, string $code, Profile $profile): int
+    {
         $seedOption = $input->getOption('seed');
         $seed = $seedOption !== null ? (int) $seedOption : ($profile->getSeed() ?? 1);
 

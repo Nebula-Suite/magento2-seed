@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Siteation\Seed\Model\Generator;
 
 use Magento\Framework\App\Config\Storage\WriterInterface;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\View\Design\Theme\ThemeProviderInterface;
 use Magento\Store\Model\ScopeInterface;
+use Magento\Store\Model\StoreManagerInterface;
 use Siteation\Seed\Model\Run\RunContext;
 use Siteation\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -27,7 +29,8 @@ class ActivationGenerator implements GeneratorInterface
     public function __construct(
         private readonly WriterInterface $configWriter,
         private readonly ThemeProviderInterface $themeProvider,
-        private readonly EntityTracker $tracker
+        private readonly EntityTracker $tracker,
+        private readonly StoreManagerInterface $storeManager
     ) {
     }
 
@@ -48,6 +51,8 @@ class ActivationGenerator implements GeneratorInterface
         if ($store === null) {
             throw new \RuntimeException('activation needs the profile to create its own store view.');
         }
+
+        $this->assertViewExists($store->storeViewId);
 
         $values = [];
         $themeCode = (string) ($activation['theme'] ?? '');
@@ -70,6 +75,20 @@ class ActivationGenerator implements GeneratorInterface
             $key = ScopeInterface::SCOPE_STORES . '/' . $store->storeViewId . '/' . $path;
             $this->tracker->record($context->runId, $context->profile->getCode(), EntityTracker::TYPE_CONFIG, $key, $key);
             $output->writeln(sprintf('  %s = %s', $path, $value));
+        }
+    }
+
+    /** Config written at a view id that is gone survives as orphan rows and breaks every later boot. */
+    private function assertViewExists(int $viewId): void
+    {
+        $this->storeManager->reinitStores();
+        try {
+            $this->storeManager->getStore($viewId);
+        } catch (NoSuchEntityException) {
+            throw new \RuntimeException(sprintf(
+                'Store view %d no longer exists; another seed run probably removed it. Nothing written.',
+                $viewId
+            ));
         }
     }
 }
