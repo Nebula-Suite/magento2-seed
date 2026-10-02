@@ -14,6 +14,22 @@
         </arguments>
     </type>
 
+    <type name="Siteation\Seed\Model\Run\Reindexer">
+        <arguments>
+            <argument name="indexerIds" xsi:type="array">
+                <item name="categoryProduct" xsi:type="string">catalog_category_product</item>
+                <item name="productCategory" xsi:type="string">catalog_product_category</item>
+                <item name="productAttribute" xsi:type="string">catalog_product_attribute</item>
+                <item name="price" xsi:type="string">catalog_product_price</item>
+                <item name="stock" xsi:type="string">cataloginventory_stock</item>
+                <item name="inventory" xsi:type="string">inventory</item>
+                <item name="catalogRuleRule" xsi:type="string">catalogrule_rule</item>
+                <item name="catalogRuleProduct" xsi:type="string">catalogrule_product</item>
+                <item name="fulltext" xsi:type="string">catalogsearch_fulltext</item>
+            </argument>
+        </arguments>
+    </type>
+
     <!-- Phase 0 generators, run in this order. Later phases add schema, customers, orders, cms. -->
     <type name="Siteation\Seed\Model\Generator\GeneratorPool">
         <arguments>
