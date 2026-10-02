@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Siteation\Seed\Test\Unit\Generator;
+
+use Magento\Cms\Api\BlockRepositoryInterface;
+use Magento\Cms\Api\Data\BlockInterfaceFactory;
+use Magento\Cms\Api\Data\PageInterfaceFactory;
+use Magento\Cms\Api\PageRepositoryInterface;
+use Magento\Cms\Model\Block;
+use Magento\Cms\Model\Page;
+use Magento\Framework\Exception\NoSuchEntityException;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\TestCase;
+use Siteation\Seed\Model\Generator\CmsGenerator;
+use Siteation\Seed\Model\Profile\Profile;
+use Siteation\Seed\Model\Random\SeededRandom;
+use Siteation\Seed\Model\Run\RunContext;
+use Siteation\Seed\Model\Tracking\EntityTracker;
+use Symfony\Component\Console\Output\NullOutput;
+
+class CmsGeneratorTest extends TestCase
+{
+    public function testRerunOverwritesTrackedPageContent(): void
+    {
+        $existing = $this->page();
+        $existing->expects(self::once())->method('setContent')->with('<div class="beauty-skin-card"></div>');
+
+        $pageFactory = $this->createMock(PageInterfaceFactory::class);
+        $pageFactory->expects(self::never())->method('create');
+        $pageRepository = $this->createMock(PageRepositoryInterface::class);
+        $pageRepository->method('getById')->with('222')->willReturn($existing);
+        $pageRepository->expects(self::once())->method('save')->with($existing)->willReturn($existing);
+
+        $tracker = $this->tracker([EntityTracker::TYPE_CMS_PAGE . '|beauty-guide' => '222']);
+        $tracker->expects(self::never())->method('record');
+
+        $this->generator($pageFactory, $pageRepository, null, null, $tracker)->generate($this->context([
+            'pages' => [['identifier' => 'beauty-guide', 'title' => 'Guide', 'content' => '<div class="beauty-skin-card"></div>']],
+        ]), new NullOutput());
+    }
+
+    public function testRerunOverwritesTrackedBlockContent(): void
+    {
+        $existing = $this->createMock(Block::class);
+        foreach (['setIdentifier', 'setTitle', 'setContent', 'setIsActive'] as $setter) {
+            $existing->method($setter)->willReturnSelf();
+        }
+        $existing->method('setData')->willReturnSelf();
+        $existing->expects(self::once())->method('setContent')->with('new');
+
+        $blockFactory = $this->createMock(BlockInterfaceFactory::class);
+        $blockFactory->expects(self::never())->method('create');
+        $blockRepository = $this->createMock(BlockRepositoryInterface::class);
+        $blockRepository->method('getById')->with('47')->willReturn($existing);
+        $blockRepository->expects(self::once())->method('save')->with($existing)->willReturn($existing);
+
+        $tracker = $this->tracker([EntityTracker::TYPE_CMS_BLOCK . '|promo' => '47']);
+
+        $this->generator(null, null, $blockFactory, $blockRepository, $tracker)->generate($this->context([
+            'blocks' => [['identifier' => 'promo', 'title' => 'Promo', 'content' => 'new']],
+        ]), new NullOutput());
+    }
+
+    public function testRecreatesAndTracksPageWhenTheTrackedOneIsGone(): void
+    {
+        $fresh = $this->page();
+        $fresh->method('getId')->willReturn('300');
+
+        $pageFactory = $this->createMock(PageInterfaceFactory::class);
+        $pageFactory->expects(self::once())->method('create')->willReturn($fresh);
+        $pageRepository = $this->createMock(PageRepositoryInterface::class);
+        $pageRepository->method('getById')->willThrowException(new NoSuchEntityException());
+        $pageRepository->expects(self::once())->method('save')->willReturn($fresh);
+
+        $tracker = $this->tracker([EntityTracker::TYPE_CMS_PAGE . '|beauty-guide' => '222']);
+        $tracker->expects(self::once())->method('record')
+            ->with('run-1', 'beauty', EntityTracker::TYPE_CMS_PAGE, '300', 'beauty-guide');
+
+        $this->generator($pageFactory, $pageRepository, null, null, $tracker)->generate($this->context([
+            'pages' => [['identifier' => 'beauty-guide', 'title' => 'Guide', 'content' => 'x']],
+        ]), new NullOutput());
+    }
+
+    /** @return Page&MockObject */
+    private function page(): Page
+    {
+        $page = $this->createMock(Page::class);
+        foreach (['setIdentifier', 'setTitle', 'setContent', 'setContentHeading', 'setPageLayout', 'setIsActive'] as $setter) {
+            $page->method($setter)->willReturnSelf();
+        }
+        $page->method('setData')->willReturnSelf();
+
+        return $page;
+    }
+
+    /**
+     * @param array<string, string> $tracked
+     * @return EntityTracker&MockObject
+     */
+    private function tracker(array $tracked): EntityTracker
+    {
+        $tracker = $this->createMock(EntityTracker::class);
+        $tracker->method('findEntityId')->willReturnCallback(
+            fn (string $profile, string $type, string $key): ?string => $tracked[$type . '|' . $key] ?? null
+        );
+
+        return $tracker;
+    }
+
+    private function generator(
+        ?PageInterfaceFactory $pageFactory,
+        ?PageRepositoryInterface $pageRepository,
+        ?BlockInterfaceFactory $blockFactory,
+        ?BlockRepositoryInterface $blockRepository,
+        EntityTracker $tracker
+    ): CmsGenerator {
+        return new CmsGenerator(
+            $pageFactory ?? $this->createStub(PageInterfaceFactory::class),
+            $pageRepository ?? $this->createStub(PageRepositoryInterface::class),
+            $blockFactory ?? $this->createStub(BlockInterfaceFactory::class),
+            $blockRepository ?? $this->createStub(BlockRepositoryInterface::class),
+            $tracker
+        );
+    }
+
+    /** @param array<string, mixed> $cms */
+    private function context(array $cms): RunContext
+    {
+        $profile = new Profile(['code' => 'beauty', 'cms' => $cms], '/srv/seed/beauty');
+
+        return new RunContext('run-1', 1, $profile, '2026-01-01', new SeededRandom(1));
+    }
+}
