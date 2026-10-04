@@ -12,6 +12,8 @@ use Symfony\Component\Process\Process;
  * downloaded once, not per shop.
  *
  * Cache root: the `cacheRoot` argument, else $SEED_MEDIA_CACHE, else ~/.cache/siteation-seed.
+ * $SEED_MEDIA_ARCHIVE replaces the profile's source with a local file, still checked against the
+ * profile's sha256, so a private release works without a token or editing the profile.
  */
 class MediaArchive
 {
@@ -28,7 +30,7 @@ class MediaArchive
      *
      * @param string $profile profile code, the first cache level
      * @param string $source http(s) or file:// url, or an absolute local path; GitHub release urls
-     *     download through the API with $GITHUB_TOKEN
+     *     download through the API with $GITHUB_TOKEN. Ignored when $SEED_MEDIA_ARCHIVE is set.
      * @param string $sha256 expected checksum of the archive file
      * @return string absolute directory holding the archive contents
      */
@@ -40,6 +42,11 @@ class MediaArchive
         }
         if (!preg_match('/^[a-z0-9][a-z0-9_-]*$/i', $profile)) {
             throw new \InvalidArgumentException(sprintf('Profile code "%s" cannot name a cache directory.', $profile));
+        }
+
+        $override = getenv('SEED_MEDIA_ARCHIVE');
+        if (is_string($override) && $override !== '') {
+            $source = $override;
         }
 
         $dir = $this->cacheRoot() . '/' . $profile . '/' . $sha256;
