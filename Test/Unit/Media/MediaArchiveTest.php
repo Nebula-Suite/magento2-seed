@@ -10,7 +10,9 @@ use Siteation\Seed\Test\Unit\TempDir;
 
 class MediaArchiveTest extends TestCase
 {
-    use TempDir;
+    use TempDir {
+        tearDown as private removeTempDirs;
+    }
 
     private string $cache;
     private string $archive;
@@ -26,6 +28,12 @@ class MediaArchiveTest extends TestCase
         $this->archive = $this->tempDir() . '/beauty-media.tar.gz';
         exec(sprintf('tar -czf %s -C %s b wysiwyg', escapeshellarg($this->archive), escapeshellarg($source)));
         $this->sha256 = hash_file('sha256', $this->archive);
+    }
+
+    protected function tearDown(): void
+    {
+        putenv('SEED_MEDIA_ARCHIVE');
+        $this->removeTempDirs();
     }
 
     public function testExtractsVerifiedArchiveIntoCache(): void
@@ -60,6 +68,33 @@ class MediaArchiveTest extends TestCase
 
         self::assertFileDoesNotExist($this->cache . '/beauty/' . $wrong . '/files');
         self::assertFileDoesNotExist($this->cache . '/beauty/' . $wrong . '/.complete');
+    }
+
+    public function testLocalArchiveEnvReplacesSourceWhenChecksumMatches(): void
+    {
+        putenv('SEED_MEDIA_ARCHIVE=' . $this->archive);
+
+        $files = (new MediaArchive($this->cache))->ensure(
+            'beauty',
+            'https://github.com/acme/private/releases/download/v1/beauty-media.tar.gz',
+            $this->sha256
+        );
+
+        self::assertSame('banner', file_get_contents($files . '/wysiwyg/banner.webp'));
+    }
+
+    public function testLocalArchiveEnvIsStillCheckedAgainstChecksum(): void
+    {
+        putenv('SEED_MEDIA_ARCHIVE=' . $this->archive);
+        $wrong = str_repeat('0', 64);
+
+        try {
+            (new MediaArchive($this->cache))->ensure('beauty', 'https://example.test/media.tar.gz', $wrong);
+            self::fail('A checksum mismatch must throw.');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('expected ' . $wrong, $e->getMessage());
+        }
+        self::assertDirectoryDoesNotExist($this->cache . '/beauty/' . $wrong . '/files');
     }
 
     public function testRejectsMalformedChecksum(): void

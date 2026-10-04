@@ -202,6 +202,10 @@ url (`github.com/<owner>/<repo>/releases/download/<tag>/<file>`, draft releases 
 through the GitHub API with the token in `GITHUB_TOKEN`, so archives on private repos work. Without a
 token that can read the repo, the media phase stops with an error naming the variable.
 
+To skip the download, fetch the archive yourself (for example with `gh release download`) and set
+`SEED_MEDIA_ARCHIVE` to its absolute path. It replaces `url`, needs no `GITHUB_TOKEN` and is still
+checked against the profile's `sha256`, so a wrong file stops the media phase.
+
 ## Images
 
 Two stages: **acquire** (a provider fills a cached pool under `pub/media/seed/pool/<tag>/`) then
