@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Siteation\Seed\Test\Unit\Plugin;
 
-use Magento\MediaContentApi\Api\ExtractAssetsFromContentInterface;
 use PHPUnit\Framework\TestCase;
 use Siteation\Seed\Model\Media\ContentAssetLookupGuard;
 use Siteation\Seed\Plugin\SkipSeedAssetLookup;
@@ -15,7 +14,7 @@ class SkipSeedAssetLookupTest extends TestCase
     {
         $guard = new ContentAssetLookupGuard();
         $plugin = new SkipSeedAssetLookup($guard);
-        $subject = $this->createMock(ExtractAssetsFromContentInterface::class);
+        $subject = new \stdClass();
         $proceedCalls = 0;
         $proceed = static function (string $content) use (&$proceedCalls): array {
             $proceedCalls++;
@@ -31,7 +30,7 @@ class SkipSeedAssetLookupTest extends TestCase
     public function testLooksUpAssetsOutsideSeedRuns(): void
     {
         $plugin = new SkipSeedAssetLookup(new ContentAssetLookupGuard());
-        $subject = $this->createMock(ExtractAssetsFromContentInterface::class);
+        $subject = new \stdClass();
 
         $result = $plugin->aroundExecute($subject, static fn (string $content): array => [7 => 'asset'], 'content');
 

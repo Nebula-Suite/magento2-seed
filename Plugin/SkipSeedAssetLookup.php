@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace Siteation\Seed\Plugin;
 
-use Magento\MediaContentApi\Api\ExtractAssetsFromContentInterface;
 use Siteation\Seed\Model\Media\ContentAssetLookupGuard;
 
 /**
- * Stops core from looking up content images as gallery assets while the seed saves CMS content.
+ * Stops core (ExtractAssetsFromContentInterface) from looking up content images as gallery assets while the seed saves CMS content.
  */
 class SkipSeedAssetLookup
 {
@@ -20,7 +19,7 @@ class SkipSeedAssetLookup
      * @param callable(string): array<int, mixed> $proceed
      * @return array<int, mixed>
      */
-    public function aroundExecute(ExtractAssetsFromContentInterface $subject, callable $proceed, string $content): array
+    public function aroundExecute(object $subject, callable $proceed, string $content): array
     {
         return $this->guard->isActive() ? [] : $proceed($content);
     }
