@@ -14,6 +14,7 @@ use Magento\Framework\Exception\NoSuchEntityException;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Siteation\Seed\Model\Generator\CmsGenerator;
+use Siteation\Seed\Model\Media\ContentAssetLookupGuard;
 use Siteation\Seed\Model\Profile\Profile;
 use Siteation\Seed\Model\Random\SeededRandom;
 use Siteation\Seed\Model\Run\RunContext;
@@ -39,6 +40,41 @@ class CmsGeneratorTest extends TestCase
         $this->generator($pageFactory, $pageRepository, null, null, $tracker)->generate($this->context([
             'pages' => [['identifier' => 'beauty-guide', 'title' => 'Guide', 'content' => '<div class="beauty-skin-card"></div>']],
         ]), new NullOutput());
+    }
+
+    public function testPageAndBlockSavesRunInsideTheAssetLookupGuard(): void
+    {
+        $guard = new ContentAssetLookupGuard();
+        $activeDuringSave = [];
+
+        $pageRepository = $this->createMock(PageRepositoryInterface::class);
+        $pageRepository->method('save')->willReturnCallback(function (Page $page) use ($guard, &$activeDuringSave): Page {
+            $activeDuringSave['page'] = $guard->isActive();
+            return $page;
+        });
+        $pageFactory = $this->createMock(PageInterfaceFactory::class);
+        $pageFactory->method('create')->willReturn($this->page());
+
+        $block = $this->createMock(Block::class);
+        foreach (['setIdentifier', 'setTitle', 'setContent', 'setIsActive'] as $setter) {
+            $block->method($setter)->willReturnSelf();
+        }
+        $block->method('setData')->willReturnSelf();
+        $blockRepository = $this->createMock(BlockRepositoryInterface::class);
+        $blockRepository->method('save')->willReturnCallback(function (Block $saved) use ($guard, &$activeDuringSave): Block {
+            $activeDuringSave['block'] = $guard->isActive();
+            return $saved;
+        });
+        $blockFactory = $this->createMock(BlockInterfaceFactory::class);
+        $blockFactory->method('create')->willReturn($block);
+
+        $this->generator($pageFactory, $pageRepository, $blockFactory, $blockRepository, $this->tracker([]), $guard)->generate($this->context([
+            'pages' => [['identifier' => 'guide', 'title' => 'Guide', 'content' => '<img src="import/seed/beauty/a.webp">']],
+            'blocks' => [['identifier' => 'promo', 'title' => 'Promo', 'content' => '<img src="import/seed/beauty/b.webp">']],
+        ]), new NullOutput());
+
+        self::assertSame(['page' => true, 'block' => true], $activeDuringSave);
+        self::assertFalse($guard->isActive());
     }
 
     public function testRerunOverwritesTrackedBlockContent(): void
@@ -114,14 +150,16 @@ class CmsGeneratorTest extends TestCase
         ?PageRepositoryInterface $pageRepository,
         ?BlockInterfaceFactory $blockFactory,
         ?BlockRepositoryInterface $blockRepository,
-        EntityTracker $tracker
+        EntityTracker $tracker,
+        ?ContentAssetLookupGuard $guard = null
     ): CmsGenerator {
         return new CmsGenerator(
             $pageFactory ?? $this->createStub(PageInterfaceFactory::class),
             $pageRepository ?? $this->createStub(PageRepositoryInterface::class),
             $blockFactory ?? $this->createStub(BlockInterfaceFactory::class),
             $blockRepository ?? $this->createStub(BlockRepositoryInterface::class),
-            $tracker
+            $tracker,
+            $guard ?? new ContentAssetLookupGuard()
         );
     }
 
