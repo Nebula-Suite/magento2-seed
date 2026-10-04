@@ -10,6 +10,7 @@ use Magento\Cms\Api\Data\PageInterfaceFactory;
 use Magento\Cms\Api\PageRepositoryInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Store\Model\Store;
+use Siteation\Seed\Model\Media\ContentAssetLookupGuard;
 use Siteation\Seed\Model\Run\RunContext;
 use Siteation\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -31,7 +32,8 @@ class CmsGenerator implements GeneratorInterface
         private readonly PageRepositoryInterface $pageRepository,
         private readonly BlockInterfaceFactory $blockFactory,
         private readonly BlockRepositoryInterface $blockRepository,
-        private readonly EntityTracker $tracker
+        private readonly EntityTracker $tracker,
+        private readonly ContentAssetLookupGuard $guard
     ) {
     }
 
@@ -157,7 +159,7 @@ class CmsGenerator implements GeneratorInterface
             ->setData('stores', $storeIds);
 
         try {
-            $saved = $this->pageRepository->save($page);
+            $saved = $this->guard->run(fn () => $this->pageRepository->save($page));
         } catch (\Throwable $e) {
             $output->writeln(sprintf('  <comment>CMS page %s skipped: %s</comment>', $identifier, $e->getMessage()));
             return null;
@@ -208,7 +210,7 @@ class CmsGenerator implements GeneratorInterface
             ->setData('stores', $storeIds);
 
         try {
-            $saved = $this->blockRepository->save($block);
+            $saved = $this->guard->run(fn () => $this->blockRepository->save($block));
         } catch (\Throwable $e) {
             $output->writeln(sprintf('  <comment>CMS block %s skipped: %s</comment>', $identifier, $e->getMessage()));
             return null;

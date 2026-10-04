@@ -14,6 +14,10 @@
         </arguments>
     </type>
 
+    <type name="Magento\MediaContentApi\Api\ExtractAssetsFromContentInterface">
+        <plugin name="siteation_seed_skip_asset_lookup" type="Siteation\Seed\Plugin\SkipSeedAssetLookup"/>
+    </type>
+
     <type name="Siteation\Seed\Model\Run\CacheCleaner">
         <arguments>
             <argument name="types" xsi:type="array">

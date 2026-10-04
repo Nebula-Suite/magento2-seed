@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Siteation\Seed\Test\Unit;
 
+use Magento\Cms\Api\BlockRepositoryInterface;
+use Magento\Cms\Api\PageRepositoryInterface;
 use Magento\Eav\Api\AttributeSetRepositoryInterface;
 use PHPUnit\Framework\TestCase;
 use Siteation\Seed\Model\Cleaner;
+use Siteation\Seed\Model\Media\ContentAssetLookupGuard;
 use Siteation\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\NullOutput;
 
@@ -31,6 +34,38 @@ class CleanerTest extends TestCase
 
         self::assertSame([102, 101], $deleted);
         self::assertSame(2, $removed);
+    }
+
+    public function testSkipsTheAssetLookupWhileDeletingCmsContent(): void
+    {
+        $tracker = $this->createStub(EntityTracker::class);
+        $tracker->method('entries')->willReturn([
+            ['entity_type' => EntityTracker::TYPE_CMS_BLOCK, 'entity_id' => '7', 'natural_key' => 'beauty-hero'],
+            ['entity_type' => EntityTracker::TYPE_CMS_PAGE, 'entity_id' => '9', 'natural_key' => 'beauty-about'],
+        ]);
+        $guard = new ContentAssetLookupGuard();
+        $activeDuringDelete = [];
+        $blocks = $this->createStub(BlockRepositoryInterface::class);
+        $blocks->method('deleteById')->willReturnCallback(function () use ($guard, &$activeDuringDelete): bool {
+            $activeDuringDelete[] = $guard->isActive();
+            return true;
+        });
+        $pages = $this->createStub(PageRepositoryInterface::class);
+        $pages->method('deleteById')->willReturnCallback(function () use ($guard, &$activeDuringDelete): bool {
+            $activeDuringDelete[] = $guard->isActive();
+            return true;
+        });
+
+        $removed = $this->cleaner([
+            EntityTracker::class => $tracker,
+            BlockRepositoryInterface::class => $blocks,
+            PageRepositoryInterface::class => $pages,
+            ContentAssetLookupGuard::class => $guard,
+        ])->clean('beauty', null, new NullOutput());
+
+        self::assertSame(2, $removed);
+        self::assertSame([true, true], $activeDuringDelete);
+        self::assertFalse($guard->isActive());
     }
 
     /** @param array<class-string, object> $overrides */
