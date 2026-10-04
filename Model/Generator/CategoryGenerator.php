@@ -6,6 +6,7 @@ namespace Siteation\Seed\Model\Generator;
 
 use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Magento\Catalog\Api\Data\CategoryInterfaceFactory;
+use Magento\Catalog\Model\ResourceModel\Category as CategoryResource;
 use Magento\Framework\App\Filesystem\DirectoryList;
 use Magento\Framework\Filesystem;
 use Magento\Store\Model\StoreManagerInterface;
@@ -28,6 +29,7 @@ class CategoryGenerator implements GeneratorInterface
     public function __construct(
         private readonly CategoryInterfaceFactory $categoryFactory,
         private readonly CategoryRepositoryInterface $categoryRepository,
+        private readonly CategoryResource $categoryResource,
         private readonly StoreManagerInterface $storeManager,
         private readonly EntityTracker $tracker,
         private readonly Filesystem $filesystem
@@ -97,9 +99,11 @@ class CategoryGenerator implements GeneratorInterface
     {
         $parent = $this->categoryRepository->get($parentId);
 
-        // Set parent_id + parent path; the resource model appends this category's own id to the path
-        // and computes level on save. is_active, include_in_menu and is_anchor are set EXPLICITLY (not
-        // left to the attribute default); only the profile can hide a category from the menu.
+        // The resource model appends this category's own id to the path and computes the level when it
+        // saves a new row. The repository cannot be used for that: it saves a new category with the
+        // parent's path and leaves it there, which the Nebula path guard then reports on the repair.
+        // is_active, include_in_menu and is_anchor are set EXPLICITLY (not left to the attribute default);
+        // only the profile can hide a category from the menu.
         $category = $this->categoryFactory->create();
         $category->setName((string) ($node['name'] ?? 'Unnamed'))
             ->setIsActive(true)
@@ -120,19 +124,20 @@ class CategoryGenerator implements GeneratorInterface
             $category->setData('image', $this->copyImage($context, (string) $node['image']));
         }
 
-        $saved = $this->categoryRepository->save($category);
+        $category->setStoreId((int) $this->storeManager->getStore()->getId());
+        $this->categoryResource->save($category);
 
-        // Defensive: guarantee the path ends with the category's own id and level matches its depth,
-        // even if a future Magento change stops auto-appending in this flow (the 9fb6af3 failure mode).
-        $expectedPath = $parent->getPath() . '/' . $saved->getId();
-        if ($saved->getPath() !== $expectedPath) {
-            $saved->setPath($expectedPath)
-                ->setLevel(substr_count($expectedPath, '/'))
-                ->setData('url_key', (string) ($node['url_key'] ?? ''));
-            $saved = $this->categoryRepository->save($saved);
+        $expectedPath = $parent->getPath() . '/' . $category->getId();
+        if ($category->getPath() !== $expectedPath) {
+            throw new \RuntimeException(sprintf(
+                'Category "%s" was saved with path "%s", expected "%s".',
+                (string) $category->getName(),
+                (string) $category->getPath(),
+                $expectedPath
+            ));
         }
 
-        return (int) $saved->getId();
+        return (int) $category->getId();
     }
 
     /**

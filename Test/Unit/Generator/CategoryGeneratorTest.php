@@ -7,8 +7,10 @@ namespace Siteation\Seed\Test\Unit\Generator;
 use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Magento\Catalog\Api\Data\CategoryInterfaceFactory;
 use Magento\Catalog\Model\Category;
+use Magento\Catalog\Model\ResourceModel\Category as CategoryResource;
 use Magento\Framework\Filesystem;
 use Magento\Framework\Filesystem\Directory\WriteInterface;
+use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Siteation\Seed\Model\Generator\CategoryGenerator;
@@ -27,6 +29,11 @@ class CategoryGeneratorTest extends TestCase
 
     /** @var array<int, array<string, mixed>> data set on each created category, in save order */
     private array $saved = [];
+
+    /** @var int saves made through the category repository, which leaves a new row on the parent's path */
+    private int $repositorySaves = 0;
+
+    private bool $appendOwnId = true;
 
     /** @var array<int, array{string, string}> tracked [type, natural key] pairs */
     private array $recorded = [];
@@ -114,6 +121,25 @@ class CategoryGeneratorTest extends TestCase
         self::assertArrayNotHasKey('description', $data);
     }
 
+    public function testSavesEachCategoryOnceWithItsOwnIdInThePath(): void
+    {
+        $this->generate([['name' => 'Skincare', 'url_key' => 'skincare', 'children' => [
+            ['name' => 'Cleansers', 'url_key' => 'cleansers'],
+        ]]]);
+
+        self::assertCount(2, $this->saved);
+        self::assertSame('1/2/10', $this->saved[0]['path']);
+        self::assertSame(0, $this->repositorySaves);
+    }
+
+    public function testRefusesCategorySavedWithoutItsOwnIdInThePath(): void
+    {
+        $this->appendOwnId = false;
+
+        $this->expectExceptionMessage('expected "1/2/10"');
+        $this->generate([['name' => 'Skincare', 'url_key' => 'skincare']]);
+    }
+
     public function testRefusesImageMissingFromProfileMedia(): void
     {
         $this->expectExceptionMessage('category/gone.webp');
@@ -138,12 +164,21 @@ class CategoryGeneratorTest extends TestCase
 
         $repository = $this->createStub(CategoryRepositoryInterface::class);
         $repository->method('get')->willReturn($parent);
-        $repository->method('save')->willReturnCallback(function (Category $category) use (&$nextId): Category {
-            $category->setId($nextId++);
-            $category->setPath($category->getPath() . '/' . $category->getId());
-            $this->saved[] = $category->getData();
+        $repository->method('save')->willReturnCallback(function (Category $category): Category {
+            $this->repositorySaves++;
 
             return $category;
+        });
+
+        $resource = $this->createStub(CategoryResource::class);
+        $resource->method('save')->willReturnCallback(function (Category $category) use (&$nextId): CategoryResource {
+            $category->setId($nextId++);
+            if ($this->appendOwnId) {
+                $category->setPath($category->getPath() . '/' . $category->getId());
+            }
+            $this->saved[] = $category->getData();
+
+            return $this->createStub(CategoryResource::class);
         });
 
         $tracker = $this->createStub(EntityTracker::class);
@@ -159,10 +194,16 @@ class CategoryGeneratorTest extends TestCase
         $filesystem = $this->createStub(Filesystem::class);
         $filesystem->method('getDirectoryWrite')->willReturn($directory);
 
+        $store = $this->createStub(StoreInterface::class);
+        $store->method('getId')->willReturn(1);
+        $storeManager = $this->createStub(StoreManagerInterface::class);
+        $storeManager->method('getStore')->willReturn($store);
+
         $generator = new CategoryGenerator(
             $factory,
             $repository,
-            $this->createStub(StoreManagerInterface::class),
+            $resource,
+            $storeManager,
             $tracker,
             $filesystem
         );
@@ -186,6 +227,11 @@ class CategoryGeneratorTest extends TestCase
             public function setAvailableSortBy($availableSortBy)
             {
                 return $this->setData('available_sort_by', $availableSortBy);
+            }
+
+            public function setStoreId($storeId)
+            {
+                return $this->setData('store_id', $storeId);
             }
 
             public function setDefaultSortBy($defaultSortBy)
