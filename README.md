@@ -11,7 +11,7 @@ PHP 8.3 or 8.4. Magento Open Source or Mage-OS, current lines. The module is a d
 install it with `--dev` and never deploy it to a production build.
 
 Laravel Valet host maps are opt-in: the writer only maintains `.valet-env.php` when that file
-already exists in the project root (create an empty one to opt in) or when `SEED_VALET=1` is set.
+already exists in the project root (create an empty one to opt in) or when `SEED_VALET=1` is set. Store entries are merged into the file, so other entries and comments are kept.
 
 UI translation packs install themselves: when a profile's store views use a locale other than
 en_US, the language-packs phase runs `composer require` for the vetted pack from
