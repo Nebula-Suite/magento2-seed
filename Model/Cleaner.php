@@ -26,6 +26,7 @@ use Magento\Store\Model\WebsiteFactory;
 use Magento\Tax\Api\TaxClassRepositoryInterface;
 use Magento\Tax\Api\TaxRateRepositoryInterface;
 use Magento\Tax\Api\TaxRuleRepositoryInterface;
+use Siteation\Seed\Model\Media\ContentAssetLookupGuard;
 use Siteation\Seed\Model\Media\ProductImageRemover;
 use Siteation\Seed\Model\Store\ValetEnvWriter;
 use Siteation\Seed\Model\Tracking\EntityTracker;
@@ -62,7 +63,8 @@ class Cleaner
         private readonly TaxClassRepositoryInterface $taxClassRepository,
         private readonly ExtrasRemover $extrasRemover,
         private readonly ProductImageRemover $productImageRemover,
-        private readonly ResidueCleaner $residueCleaner
+        private readonly ResidueCleaner $residueCleaner,
+        private readonly ContentAssetLookupGuard $assetLookupGuard
     ) {
     }
 
@@ -143,10 +145,10 @@ class Cleaner
                     $this->customerRepository->deleteById((int) $entityId);
                     return true;
                 case EntityTracker::TYPE_CMS_PAGE:
-                    $this->pageRepository->deleteById($entityId);
+                    $this->assetLookupGuard->run(fn () => $this->pageRepository->deleteById($entityId));
                     return true;
                 case EntityTracker::TYPE_CMS_BLOCK:
-                    $this->blockRepository->deleteById($entityId);
+                    $this->assetLookupGuard->run(fn () => $this->blockRepository->deleteById($entityId));
                     return true;
                 case EntityTracker::TYPE_STORE_VIEW:
                     return $this->deleteStoreView((int) $entityId);

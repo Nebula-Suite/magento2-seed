@@ -7,7 +7,7 @@ namespace Siteation\Seed\Plugin;
 use Siteation\Seed\Model\Media\ContentAssetLookupGuard;
 
 /**
- * Stops core (ExtractAssetsFromContentInterface) from looking up content images as gallery assets while the seed saves CMS content.
+ * Stops core (ExtractAssetsFromContentInterface) from looking up content images as gallery assets while the seed saves or deletes CMS content.
  */
 class SkipSeedAssetLookup
 {
