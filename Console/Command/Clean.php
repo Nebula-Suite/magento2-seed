@@ -10,6 +10,7 @@ use Siteation\Seed\Model\Cleaner;
 use Siteation\Seed\Model\Media\MediaArchive;
 use Siteation\Seed\Model\Run\ProfileLock;
 use Siteation\Seed\Model\Run\ProfileLockedException;
+use Siteation\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -25,6 +26,7 @@ class Clean extends Command
         private readonly State $appState,
         private readonly MediaArchive $mediaArchive,
         private readonly ProfileLock $profileLock,
+        private readonly EntityTracker $tracker,
         ?string $name = null
     ) {
         parent::__construct($name);
@@ -60,15 +62,20 @@ class Clean extends Command
             return Command::FAILURE;
         }
 
+        $clean = fn (): int => $this->cleaner->clean(
+            $profile !== null ? (string) $profile : null,
+            $runId !== null ? (string) $runId : null,
+            $output
+        );
+
         try {
-            $this->profileLock->run(
-                $profile !== null ? (string) $profile : 'run_' . $runId,
-                fn (): int => $this->cleaner->clean(
-                    $profile !== null ? (string) $profile : null,
-                    $runId !== null ? (string) $runId : null,
-                    $output
-                )
-            );
+            // A run is cleaned under the lock of the profile(s) it belongs to, the one generate holds.
+            $profiles = $profile !== null ? [(string) $profile] : $this->tracker->profilesOfRun((string) $runId);
+            foreach (array_reverse($profiles) as $code) {
+                $inner = $clean;
+                $clean = fn (): int => $this->profileLock->run($code, $inner);
+            }
+            $clean();
         } catch (ProfileLockedException $e) {
             $output->writeln('<error>' . $e->getMessage() . '</error>');
             return Command::FAILURE;

@@ -138,6 +138,20 @@ class EntityTracker
         return $connection->fetchAll($select);
     }
 
+    /**
+     * @return string[] profile codes that own entries of the run
+     */
+    public function profilesOfRun(string $runId): array
+    {
+        $connection = $this->resource->getConnection();
+        $select = $connection->select()
+            ->distinct()
+            ->from($this->table(), ['profile'])
+            ->where('run_id = ?', $runId);
+
+        return array_map('strval', $connection->fetchCol($select));
+    }
+
     public function delete(?string $profile, ?string $runId): void
     {
         $connection = $this->resource->getConnection();
