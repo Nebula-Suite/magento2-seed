@@ -33,6 +33,41 @@ class ValetEnvWriterTest extends TestCase
         $this->assertContains('store_group', $this->joinedTables);
     }
 
+    public function testExistingEntriesAndCommentsSurviveTheRebuild(): void
+    {
+        $root = $this->tempDir();
+        $this->writeFile($root . '/.valet-env.php', <<<'PHP'
+<?php declare(strict_types=1);
+
+// Local override, keep this.
+return [
+    'other.shop' => ['MAGE_RUN_CODE' => 'other', 'MAGE_RUN_TYPE' => 'store'],
+];
+
+PHP);
+
+        $this->writer($root, 'https://beauty.test/', 'beauty')->rebuild();
+
+        $written = (string) file_get_contents($root . '/.valet-env.php');
+        $this->assertStringContainsString('// Local override, keep this.', $written);
+        $this->assertStringContainsString("'other.shop' => ['MAGE_RUN_CODE' => 'other'", $written);
+        $this->assertStringContainsString("'beauty' => ['MAGE_RUN_CODE' => 'beauty'", $written);
+        $this->assertSame(['other.shop', 'beauty'], array_keys(include $root . '/.valet-env.php'));
+    }
+
+    public function testExistingEntryForTheSameSiteIsReplacedNotDuplicated(): void
+    {
+        $root = $this->tempDir();
+        $this->writeFile($root . '/.valet-env.php', "<?php\nreturn [\n    'beauty' => ['MAGE_RUN_CODE' => 'old', 'MAGE_RUN_TYPE' => 'store'],\n];\n");
+
+        $this->writer($root, 'https://beauty.test/', 'beauty')->rebuild();
+
+        $written = (string) file_get_contents($root . '/.valet-env.php');
+        $this->assertSame(1, substr_count($written, "'beauty' =>"));
+        $map = include $root . '/.valet-env.php';
+        $this->assertSame('beauty', $map['beauty']['MAGE_RUN_CODE']);
+    }
+
     public function testWithoutOptInNothingIsWritten(): void
     {
         $root = $this->tempDir();
