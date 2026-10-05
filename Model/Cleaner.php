@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Siteation\Seed\Model;
 
 use Magento\Catalog\Api\CategoryRepositoryInterface;
+use Magento\Catalog\Api\ProductAttributeOptionManagementInterface;
 use Magento\Catalog\Api\ProductAttributeRepositoryInterface;
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Cms\Api\BlockRepositoryInterface;
@@ -64,7 +65,8 @@ class Cleaner
         private readonly ExtrasRemover $extrasRemover,
         private readonly ProductImageRemover $productImageRemover,
         private readonly ResidueCleaner $residueCleaner,
-        private readonly ContentAssetLookupGuard $assetLookupGuard
+        private readonly ContentAssetLookupGuard $assetLookupGuard,
+        private readonly ProductAttributeOptionManagementInterface $optionManagement
     ) {
     }
 
@@ -137,6 +139,16 @@ class Cleaner
                     return true;
                 case EntityTracker::TYPE_ATTRIBUTE:
                     $this->attributeRepository->deleteById($naturalKey); // attribute code
+                    return true;
+                case EntityTracker::TYPE_ATTRIBUTE_SWATCH:
+                    // runs after the added options are gone (newest first), then the dropdown is restored
+                    $attribute = $this->attributeRepository->get($naturalKey);
+                    $attribute->setData('swatch_input_type', 'dropdown');
+                    $this->attributeRepository->save($attribute);
+                    return true;
+                case EntityTracker::TYPE_ATTRIBUTE_OPTION:
+                    // natural key is "<attribute code>/<label>"; the attribute itself is not ours
+                    $this->optionManagement->delete(strstr($naturalKey, '/', true) ?: $naturalKey, (int) $entityId);
                     return true;
                 case EntityTracker::TYPE_ORDER:
                     $this->orderRepository->delete($this->orderRepository->get((int) $entityId));

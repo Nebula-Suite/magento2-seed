@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Siteation\Seed\Test\Unit;
 
+use Magento\Catalog\Api\ProductAttributeOptionManagementInterface;
 use Magento\Cms\Api\BlockRepositoryInterface;
 use Magento\Cms\Api\PageRepositoryInterface;
 use Magento\Eav\Api\AttributeSetRepositoryInterface;
@@ -34,6 +35,57 @@ class CleanerTest extends TestCase
 
         self::assertSame([102, 101], $deleted);
         self::assertSame(2, $removed);
+    }
+
+    public function testRemovesOnlyTheAddedOptionsOfAnExtendedAttribute(): void
+    {
+        $tracker = $this->createStub(EntityTracker::class);
+        $tracker->method('entries')->willReturn([
+            ['entity_type' => EntityTracker::TYPE_ATTRIBUTE_OPTION, 'entity_id' => '502', 'natural_key' => 'color/Rose Gold'],
+            ['entity_type' => EntityTracker::TYPE_ATTRIBUTE_OPTION, 'entity_id' => '501', 'natural_key' => 'color/Teal'],
+        ]);
+        $deleted = [];
+        $options = $this->createStub(ProductAttributeOptionManagementInterface::class);
+        $options->method('delete')->willReturnCallback(function (string $code, int $id) use (&$deleted): bool {
+            $deleted[] = [$code, $id];
+            return true;
+        });
+        $attributes = $this->createMock(\Magento\Catalog\Api\ProductAttributeRepositoryInterface::class);
+        $attributes->expects(self::never())->method('deleteById');
+
+        $removed = $this->cleaner([
+            EntityTracker::class => $tracker,
+            ProductAttributeOptionManagementInterface::class => $options,
+            \Magento\Catalog\Api\ProductAttributeRepositoryInterface::class => $attributes,
+        ])->clean('beauty', null, new NullOutput());
+
+        self::assertSame([['color', 502], ['color', 501]], $deleted);
+        self::assertSame(2, $removed);
+    }
+
+    public function testRevertsAConvertedSwatchAttributeToADropdownWithoutDeletingIt(): void
+    {
+        $tracker = $this->createStub(EntityTracker::class);
+        $tracker->method('entries')->willReturn([
+            ['entity_type' => EntityTracker::TYPE_ATTRIBUTE_SWATCH, 'entity_id' => 'color', 'natural_key' => 'color'],
+        ]);
+        $attribute = new class () extends \Magento\Catalog\Model\ResourceModel\Eav\Attribute {
+            public function __construct()
+            {
+            }
+        };
+        $attributes = $this->createMock(\Magento\Catalog\Api\ProductAttributeRepositoryInterface::class);
+        $attributes->method('get')->with('color')->willReturn($attribute);
+        $attributes->expects(self::once())->method('save')->with($attribute);
+        $attributes->expects(self::never())->method('deleteById');
+
+        $removed = $this->cleaner([
+            EntityTracker::class => $tracker,
+            \Magento\Catalog\Api\ProductAttributeRepositoryInterface::class => $attributes,
+        ])->clean('beauty', null, new NullOutput());
+
+        self::assertSame('dropdown', $attribute->getData('swatch_input_type'));
+        self::assertSame(1, $removed);
     }
 
     public function testSkipsTheAssetLookupWhileDeletingCmsContent(): void

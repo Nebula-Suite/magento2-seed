@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Siteation\Seed\Test\Unit\Generator;
 
 use Magento\Catalog\Api\Data\ProductAttributeInterfaceFactory;
+use Magento\Catalog\Api\ProductAttributeOptionManagementInterface;
 use Magento\Catalog\Api\ProductAttributeRepositoryInterface;
 use Magento\Catalog\Model\ResourceModel\Eav\Attribute;
 use Magento\Eav\Api\AttributeManagementInterface;
@@ -249,6 +250,125 @@ class SchemaGeneratorTest extends TestCase
         self::assertSame(27, (int) $moved->getPosition());
     }
 
+    public function testExtendAddsOnlyMissingOptionsWithTheirSwatchesAndTracksThem(): void
+    {
+        $existing = $this->existingAttribute();
+        $existing->setFrontendInput('select');
+        $existing->setData('additional_data', '{"swatch_input_type":"visual"}');
+        $added = [];
+        $options = $this->optionManagement(['Black', 'Red'], $added);
+
+        $this->generateAttribute([
+            'code' => 'color',
+            'input' => 'select',
+            'extend' => true,
+            'swatch_input_type' => 'visual',
+            'options' => [
+                ['label' => 'black', 'swatch' => '#000000'],
+                ['label' => 'Teal', 'swatch' => '#008080'],
+                ['label' => 'Rose Gold', 'swatch' => '#b76e79'],
+            ],
+        ], $existing, $options, $this->trackingStub());
+
+        self::assertSame([['Teal', '#008080', 2], ['Rose Gold', '#b76e79', 3]], $added);
+        self::assertSame([
+            [EntityTracker::TYPE_ATTRIBUTE_OPTION, '501', 'color/Teal'],
+            [EntityTracker::TYPE_ATTRIBUTE_OPTION, '502', 'color/Rose Gold'],
+        ], $this->tracked);
+    }
+
+    public function testExtendConvertsAPlainDropdownToVisualSwatchesAndTracksTheConversion(): void
+    {
+        $existing = $this->existingAttribute();
+        $existing->setFrontendInput('select');
+        $added = [];
+
+        $this->generateAttribute([
+            'code' => 'color',
+            'extend' => true,
+            'swatch_input_type' => 'visual',
+            'options' => [['label' => 'Teal', 'swatch' => '#008080']],
+        ], $existing, $this->optionManagement([], $added), $this->trackingStub());
+
+        self::assertSame('visual', json_decode($existing->getData('additional_data'), true)['swatch_input_type']);
+        self::assertSame([
+            [EntityTracker::TYPE_ATTRIBUTE_SWATCH, 'color', 'color'],
+            [EntityTracker::TYPE_ATTRIBUTE_OPTION, '501', 'color/Teal'],
+        ], $this->tracked);
+    }
+
+    public function testExtendKeepsAnExistingVisualSwatchAttributeUnconverted(): void
+    {
+        $existing = $this->existingAttribute();
+        $existing->setFrontendInput('select');
+        $existing->setData('additional_data', '{"swatch_input_type":"visual"}');
+        $added = [];
+
+        $this->generateAttribute([
+            'code' => 'color',
+            'extend' => true,
+            'swatch_input_type' => 'visual',
+            'options' => [['label' => 'Teal', 'swatch' => '#008080']],
+        ], $existing, $this->optionManagement([], $added), $this->trackingStub());
+
+        self::assertSame([[EntityTracker::TYPE_ATTRIBUTE_OPTION, '501', 'color/Teal']], $this->tracked);
+    }
+
+    public function testExtendRefusesToTurnATextSwatchIntoAVisualOne(): void
+    {
+        $existing = $this->existingAttribute();
+        $existing->setFrontendInput('select');
+        $existing->setData('additional_data', '{"swatch_input_type":"text"}');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->generateAttribute([
+            'code' => 'color',
+            'extend' => true,
+            'swatch_input_type' => 'visual',
+            'options' => [['label' => 'Teal', 'swatch' => '#008080']],
+        ], $existing);
+    }
+
+    public function testExistingAttributeGainsNoOptionsWithoutExtend(): void
+    {
+        $existing = $this->existingAttribute();
+        $existing->setFrontendInput('select');
+        $added = [];
+
+        $this->generateAttribute(
+            ['code' => 'color', 'options' => [['label' => 'Teal', 'swatch' => '#008080']]],
+            $existing,
+            $this->optionManagement([], $added),
+            $this->trackingStub()
+        );
+
+        self::assertSame([], $added);
+        self::assertSame([], $this->tracked);
+    }
+
+    public function testExtendRefusesAnAttributeThatIsNotASelect(): void
+    {
+        $existing = $this->existingAttribute();
+        $existing->setFrontendInput('text');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->generateAttribute(['code' => 'name', 'extend' => true, 'options' => ['Teal']], $existing);
+    }
+
+    public function testExtendRefusesNonHexVisualSwatches(): void
+    {
+        $existing = $this->existingAttribute();
+        $existing->setFrontendInput('select');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->generateAttribute([
+            'code' => 'color',
+            'extend' => true,
+            'swatch_input_type' => 'visual',
+            'options' => [['label' => 'Teal', 'swatch' => 'teal']],
+        ], $existing);
+    }
+
     public function testBooleanHasNoOptions(): void
     {
         $saved = $this->generateAttribute(['code' => 'vegan', 'input' => 'boolean', 'options' => ['x']]);
@@ -284,6 +404,41 @@ class SchemaGeneratorTest extends TestCase
         ]);
     }
 
+    /**
+     * @param string[] $labels admin labels the attribute already has
+     * @param array<int, array{string, string, int}> $added label, swatch value and sort order per added option
+     * @return ProductAttributeOptionManagementInterface
+     */
+    private function optionManagement(array $labels, array &$added): ProductAttributeOptionManagementInterface
+    {
+        $management = $this->createStub(ProductAttributeOptionManagementInterface::class);
+        $management->method('getItems')->willReturn(
+            array_map(static fn (string $label): DataObject => new DataObject(['label' => $label]), $labels)
+        );
+        $nextId = 501;
+        $management->method('add')->willReturnCallback(
+            function (string $code, DataObject $option) use (&$added, &$nextId): string {
+                $added[] = [$option->getLabel(), $option->getValue(), $option->getSortOrder()];
+                return (string) $nextId++;
+            }
+        );
+
+        return $management;
+    }
+
+    /** @return EntityTracker */
+    private function trackingStub(): EntityTracker
+    {
+        $tracker = $this->createStub(EntityTracker::class);
+        $tracker->method('record')->willReturnCallback(
+            function (string $run, string $profile, string $type, string $id, string $key): void {
+                $this->tracked[] = [$type, $id, $key];
+            }
+        );
+
+        return $tracker;
+    }
+
     private function existingAttribute(): Attribute
     {
         return new class () extends Attribute {
@@ -296,8 +451,12 @@ class SchemaGeneratorTest extends TestCase
     /**
      * @param array<string, mixed> $definition
      */
-    private function generateAttribute(array $definition, ?Attribute $existing = null): Attribute
-    {
+    private function generateAttribute(
+        array $definition,
+        ?Attribute $existing = null,
+        ?ProductAttributeOptionManagementInterface $optionManagement = null,
+        ?EntityTracker $tracker = null
+    ): Attribute {
         $double = new class () extends Attribute {
             public function __construct()
             {
@@ -343,7 +502,8 @@ class SchemaGeneratorTest extends TestCase
             $this->createStub(AttributeSetRepositoryInterface::class),
             $this->createStub(AttributeManagementInterface::class),
             $eavConfig,
-            $this->createStub(EntityTracker::class)
+            $tracker ?? $this->createStub(EntityTracker::class),
+            $optionManagement ?? $this->createStub(ProductAttributeOptionManagementInterface::class)
         );
         $generator->generate($this->context(['definitions' => [$definition]]), new NullOutput());
 
@@ -412,7 +572,8 @@ class SchemaGeneratorTest extends TestCase
             $setRepository,
             $management,
             $eavConfig,
-            $tracker
+            $tracker,
+            $this->createStub(ProductAttributeOptionManagementInterface::class)
         );
     }
 
