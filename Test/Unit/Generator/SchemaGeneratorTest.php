@@ -254,6 +254,7 @@ class SchemaGeneratorTest extends TestCase
     {
         $existing = $this->existingAttribute();
         $existing->setFrontendInput('select');
+        $existing->setData('additional_data', '{"swatch_input_type":"visual"}');
         $added = [];
         $options = $this->optionManagement(['Black', 'Red'], $added);
 
@@ -274,6 +275,58 @@ class SchemaGeneratorTest extends TestCase
             [EntityTracker::TYPE_ATTRIBUTE_OPTION, '501', 'color/Teal'],
             [EntityTracker::TYPE_ATTRIBUTE_OPTION, '502', 'color/Rose Gold'],
         ], $this->tracked);
+    }
+
+    public function testExtendConvertsAPlainDropdownToVisualSwatchesAndTracksTheConversion(): void
+    {
+        $existing = $this->existingAttribute();
+        $existing->setFrontendInput('select');
+        $added = [];
+
+        $this->generateAttribute([
+            'code' => 'color',
+            'extend' => true,
+            'swatch_input_type' => 'visual',
+            'options' => [['label' => 'Teal', 'swatch' => '#008080']],
+        ], $existing, $this->optionManagement([], $added), $this->trackingStub());
+
+        self::assertSame('visual', json_decode($existing->getData('additional_data'), true)['swatch_input_type']);
+        self::assertSame([
+            [EntityTracker::TYPE_ATTRIBUTE_SWATCH, 'color', 'color'],
+            [EntityTracker::TYPE_ATTRIBUTE_OPTION, '501', 'color/Teal'],
+        ], $this->tracked);
+    }
+
+    public function testExtendKeepsAnExistingVisualSwatchAttributeUnconverted(): void
+    {
+        $existing = $this->existingAttribute();
+        $existing->setFrontendInput('select');
+        $existing->setData('additional_data', '{"swatch_input_type":"visual"}');
+        $added = [];
+
+        $this->generateAttribute([
+            'code' => 'color',
+            'extend' => true,
+            'swatch_input_type' => 'visual',
+            'options' => [['label' => 'Teal', 'swatch' => '#008080']],
+        ], $existing, $this->optionManagement([], $added), $this->trackingStub());
+
+        self::assertSame([[EntityTracker::TYPE_ATTRIBUTE_OPTION, '501', 'color/Teal']], $this->tracked);
+    }
+
+    public function testExtendRefusesToTurnATextSwatchIntoAVisualOne(): void
+    {
+        $existing = $this->existingAttribute();
+        $existing->setFrontendInput('select');
+        $existing->setData('additional_data', '{"swatch_input_type":"text"}');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->generateAttribute([
+            'code' => 'color',
+            'extend' => true,
+            'swatch_input_type' => 'visual',
+            'options' => [['label' => 'Teal', 'swatch' => '#008080']],
+        ], $existing);
     }
 
     public function testExistingAttributeGainsNoOptionsWithoutExtend(): void

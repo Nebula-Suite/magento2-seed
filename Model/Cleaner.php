@@ -140,6 +140,12 @@ class Cleaner
                 case EntityTracker::TYPE_ATTRIBUTE:
                     $this->attributeRepository->deleteById($naturalKey); // attribute code
                     return true;
+                case EntityTracker::TYPE_ATTRIBUTE_SWATCH:
+                    // runs after the added options are gone (newest first), then the dropdown is restored
+                    $attribute = $this->attributeRepository->get($naturalKey);
+                    $attribute->setData('swatch_input_type', 'dropdown');
+                    $this->attributeRepository->save($attribute);
+                    return true;
                 case EntityTracker::TYPE_ATTRIBUTE_OPTION:
                     // natural key is "<attribute code>/<label>"; the attribute itself is not ours
                     $this->optionManagement->delete(strstr($naturalKey, '/', true) ?: $naturalKey, (int) $entityId);

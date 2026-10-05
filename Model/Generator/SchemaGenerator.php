@@ -78,7 +78,7 @@ class SchemaGenerator implements GeneratorInterface
 
         $created = 0;
         foreach (($config['definitions'] ?? []) as $definition) {
-            if ($this->ensureAttribute($context, $definition)) {
+            if ($this->ensureAttribute($context, $definition, $output)) {
                 $created++;
             }
         }
@@ -93,7 +93,7 @@ class SchemaGenerator implements GeneratorInterface
      * @param array<string, mixed> $definition
      * @return bool true if a new attribute was created
      */
-    private function ensureAttribute(RunContext $context, array $definition): bool
+    private function ensureAttribute(RunContext $context, array $definition, OutputInterface $output): bool
     {
         $code = (string) ($definition['code'] ?? '');
         if ($code === '') {
@@ -108,7 +108,7 @@ class SchemaGenerator implements GeneratorInterface
                 $this->attributeRepository->save($existing);
             }
             if (!empty($definition['extend'])) {
-                $this->extendOptions($context, $existing, $definition);
+                $this->extendOptions($context, $existing, $definition, $output);
             }
             return false; // already exists (ours or Magento's) — reuse, do not track
         } catch (NoSuchEntityException) {
@@ -171,13 +171,20 @@ class SchemaGenerator implements GeneratorInterface
 
     /**
      * Adds the declared options an existing select lacks, matched on admin label, and tracks each one so
-     * teardown removes exactly those. Matched options are left as they are, swatch included.
+     * teardown removes exactly those. Matched options are left as they are, swatch included. A plain dropdown
+     * whose profile declares visual swatches is converted first, and the conversion is tracked so teardown
+     * reverts it.
      *
      * @param Attribute $existing
      * @param array<string, mixed> $definition
      * @return void
      */
-    private function extendOptions(RunContext $context, Attribute $existing, array $definition): void
+    private function extendOptions(
+        RunContext $context,
+        Attribute $existing,
+        array $definition,
+        OutputInterface $output
+    ): void
     {
         $code = (string) $definition['code'];
         $frontendInput = (string) $existing->getFrontendInput();
@@ -195,6 +202,10 @@ class SchemaGenerator implements GeneratorInterface
         $rawOptions = array_values((array) ($definition['options'] ?? []));
         if (($definition['swatch_input_type'] ?? '') === 'visual') {
             $this->assertHexSwatches($code, $rawOptions);
+        }
+
+        if (($definition['swatch_input_type'] ?? '') === 'visual') {
+            $this->ensureVisualSwatch($context, $existing, $code, $output);
         }
 
         $known = [];
@@ -227,6 +238,46 @@ class SchemaGenerator implements GeneratorInterface
                 $code . '/' . $label
             );
         }
+    }
+
+    /**
+     * Makes a plain dropdown a visual swatch attribute so the options added next keep their hex values.
+     * A text swatch is not ours to turn into a visual one.
+     *
+     * @param Attribute $existing
+     * @return void
+     */
+    private function ensureVisualSwatch(
+        RunContext $context,
+        Attribute $existing,
+        string $code,
+        OutputInterface $output
+    ): void {
+        $additional = json_decode((string) $existing->getData('additional_data'), true);
+        $additional = is_array($additional) ? $additional : [];
+        $current = (string) ($additional['swatch_input_type'] ?? '');
+        if ($current === 'visual') {
+            return;
+        }
+        if ($current !== '') {
+            throw new \InvalidArgumentException(sprintf(
+                'Attribute "%s" is a %s swatch and cannot be extended with visual swatches.',
+                $code,
+                $current
+            ));
+        }
+
+        $additional['swatch_input_type'] = 'visual';
+        $existing->setData('additional_data', json_encode($additional));
+        $this->attributeRepository->save($existing);
+        $this->tracker->record(
+            $context->runId,
+            $context->profile->getCode(),
+            EntityTracker::TYPE_ATTRIBUTE_SWATCH,
+            $code,
+            $code
+        );
+        $output->writeln(sprintf('  <comment>Attribute "%s" converted from a dropdown to visual swatches.</comment>', $code));
     }
 
     /**
