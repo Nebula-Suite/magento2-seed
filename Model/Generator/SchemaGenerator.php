@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Siteation\Seed\Model\Generator;
 
 use Magento\Catalog\Api\Data\ProductAttributeInterfaceFactory;
+use Magento\Catalog\Api\ProductAttributeOptionManagementInterface;
 use Magento\Catalog\Api\ProductAttributeRepositoryInterface;
 use Magento\Catalog\Model\Product;
 use Magento\Catalog\Model\ResourceModel\Eav\Attribute;
@@ -24,6 +25,7 @@ use Symfony\Component\Console\Output\OutputInterface;
  * Builds the EAV layer for a profile: select attributes (with options) and custom attribute sets
  * based on Default. Idempotent — an attribute/set that already exists is reused (and, if we did not
  * create it, not tracked, so teardown never removes pre-existing Magento attributes such as `color`).
+ * An existing select marked `extend` gains the profile's missing options; only those options are tracked.
  */
 class SchemaGenerator implements GeneratorInterface
 {
@@ -56,7 +58,8 @@ class SchemaGenerator implements GeneratorInterface
         private readonly AttributeSetRepositoryInterface $attributeSetRepository,
         private readonly AttributeManagementInterface $attributeManagement,
         private readonly EavConfig $eavConfig,
-        private readonly EntityTracker $tracker
+        private readonly EntityTracker $tracker,
+        private readonly ProductAttributeOptionManagementInterface $optionManagement
     ) {
     }
 
@@ -103,6 +106,9 @@ class SchemaGenerator implements GeneratorInterface
             if (!empty($definition['reposition']) && isset($definition['position'])) {
                 $existing->setPosition((int) $definition['position']);
                 $this->attributeRepository->save($existing);
+            }
+            if (!empty($definition['extend'])) {
+                $this->extendOptions($context, $existing, $definition);
             }
             return false; // already exists (ours or Magento's) — reuse, do not track
         } catch (NoSuchEntityException) {
@@ -164,6 +170,85 @@ class SchemaGenerator implements GeneratorInterface
     }
 
     /**
+     * Adds the declared options an existing select lacks, matched on admin label, and tracks each one so
+     * teardown removes exactly those. Matched options are left as they are, swatch included.
+     *
+     * @param Attribute $existing
+     * @param array<string, mixed> $definition
+     * @return void
+     */
+    private function extendOptions(RunContext $context, Attribute $existing, array $definition): void
+    {
+        $code = (string) $definition['code'];
+        $frontendInput = (string) $existing->getFrontendInput();
+        if (!in_array($frontendInput, ['select', 'multiselect'], true)
+            || (isset($definition['input']) && $definition['input'] !== $frontendInput)
+        ) {
+            throw new \InvalidArgumentException(sprintf(
+                'Attribute "%s" is a %s and cannot be extended as a %s.',
+                $code,
+                $frontendInput,
+                (string) ($definition['input'] ?? 'select')
+            ));
+        }
+
+        $rawOptions = array_values((array) ($definition['options'] ?? []));
+        if (($definition['swatch_input_type'] ?? '') === 'visual') {
+            $this->assertHexSwatches($code, $rawOptions);
+        }
+
+        $known = [];
+        $items = $this->optionManagement->getItems($code);
+        foreach ($items as $item) {
+            $known[mb_strtolower(trim((string) $item->getLabel()))] = true;
+        }
+
+        $sortOrder = count($items);
+        foreach ($rawOptions as $rawOption) {
+            $label = trim($this->optionLabel($rawOption));
+            if ($label === '' || isset($known[mb_strtolower($label)])) {
+                continue;
+            }
+            $option = $this->buildOptions([$label])[0];
+            $option->setSortOrder($sortOrder++);
+            $swatch = is_array($rawOption) ? trim((string) ($rawOption['swatch'] ?? '')) : '';
+            if ($swatch !== '') {
+                // The Swatches plugin on add() reads the swatch from the option value
+                $option->setValue($swatch);
+            }
+
+            $optionId = $this->optionManagement->add($code, $option);
+            $known[mb_strtolower($label)] = true;
+            $this->tracker->record(
+                $context->runId,
+                $context->profile->getCode(),
+                EntityTracker::TYPE_ATTRIBUTE_OPTION,
+                $optionId,
+                $code . '/' . $label
+            );
+        }
+    }
+
+    /**
+     * @param string $code
+     * @param array<int, string|array{label: string, swatch?: string}> $options
+     * @return void
+     */
+    private function assertHexSwatches(string $code, array $options): void
+    {
+        foreach ($options as $rawOption) {
+            $swatch = is_array($rawOption) ? trim((string) ($rawOption['swatch'] ?? '')) : '';
+            if ($swatch !== '' && preg_match(self::HEX_COLOR, $swatch) !== 1) {
+                throw new \InvalidArgumentException(sprintf(
+                    'Attribute "%s" declares visual swatches but "%s" is not a hex colour.',
+                    $code,
+                    $swatch
+                ));
+            }
+        }
+    }
+
+    /**
      * @param array<int, string|array{label: string, swatch?: string}> $options
      * @return \Magento\Eav\Api\Data\AttributeOptionInterface[]
      */
@@ -210,15 +295,7 @@ class SchemaGenerator implements GeneratorInterface
 
         $type = in_array($declaredType, ['visual', 'text'], true) ? $declaredType : $this->inferSwatchType($swatches);
         if ($type === 'visual') {
-            foreach ($swatches as $swatch) {
-                if (preg_match(self::HEX_COLOR, $swatch) !== 1) {
-                    throw new \InvalidArgumentException(sprintf(
-                        'Attribute "%s" declares visual swatches but "%s" is not a hex colour.',
-                        $code,
-                        $swatch
-                    ));
-                }
-            }
+            $this->assertHexSwatches($code, $options);
         }
         $labels = [];
         $order = [];
