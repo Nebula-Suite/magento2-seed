@@ -25,13 +25,15 @@ bin/magento seed:profiles:list
 bin/magento seed:profile:validate --profile=<code>
 bin/magento seed:generate --profile=<code> [--seed=N] [--fresh]
 bin/magento seed:clean    --profile=<code>   |   --run=<id>
-bin/magento seed:verify   [--all]
+bin/magento seed:verify   [--all] [--profile=<code>]
 ```
 
 - `--seed` overrides the profile's default seed. Same profile + seed → byte-stable store.
 - `seed:verify` is the acceptance gate: it walks `etc/seed-verify.json` (one line per admin grid,
-  with a minimum row count) and exits non-zero while any grid is below its minimum. Failing lines
-  are the build backlog. `--all` lists passing grids too.
+  with a minimum row count) and exits non-zero while any grid is below its minimum. It also fails when a profile attribute declares options but the shop attribute
+  of that code is not a select or multiselect (the seed skips it with a notice and exits 0).
+  `--profile` limits that check to one profile. Failing lines are the build backlog.
+  `--all` lists passing grids too.
 - `seed:generate` refuses to run on a production-mode install unless `--force` is given.
 - `--fresh` cleans the profile first, then generates.
 - The command rebuilds the catalog, price, stock, catalog rule and search indexers at the end; `--no-reindex` skips that (run `indexer:reindex` yourself). It also cleans the config, layout, block_html and full_page caches plus the CMS tags, so no `cache:flush` is needed. Never `s:s:d -f`.
