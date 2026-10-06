@@ -16,6 +16,8 @@ use Siteation\Seed\Model\Run\ProfileLockedException;
 use Siteation\Seed\Model\Run\CacheCleaner;
 use Siteation\Seed\Model\Run\Reindexer;
 use Siteation\Seed\Model\Run\RunContextFactory;
+use Siteation\Seed\Model\Store\BaseUrlCarrier;
+use Siteation\Seed\Model\Store\ValetEnvWriter;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -37,6 +39,8 @@ class Generate extends Command
         private readonly ProfileLock $profileLock,
         private readonly Reindexer $reindexer,
         private readonly CacheCleaner $cacheCleaner,
+        private readonly BaseUrlCarrier $baseUrlCarrier,
+        private readonly ValetEnvWriter $hostMap,
         ?string $name = null
     ) {
         parent::__construct($name);
@@ -105,14 +109,20 @@ class Generate extends Command
             $context->runId
         ));
 
+        $baseUrls = [];
         if ($input->getOption('fresh')) {
             $output->writeln('Cleaning existing data for this profile first...');
+            $baseUrls = $this->baseUrlCarrier->capture($code);
             $this->cleaner->clean($code, null, $output);
         }
 
         foreach ($this->generatorPool->getGenerators() as $generator) {
             $output->writeln('Phase: <comment>' . $generator->label() . '</comment>');
             $generator->generate($context, $output);
+            if ($generator->label() === 'store' && $this->baseUrlCarrier->restore($baseUrls) > 0) {
+                $output->writeln('  <info>Kept the store view base URL from before the clean.</info>');
+                $this->hostMap->rebuild();
+            }
         }
 
         if ($input->getOption('no-reindex')) {
