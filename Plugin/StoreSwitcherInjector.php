@@ -7,6 +7,7 @@ namespace Siteation\Seed\Plugin;
 use Magento\Framework\App\Response\Http as HttpResponse;
 use Magento\Framework\Escaper;
 use Magento\Store\Model\StoreManagerInterface;
+use Siteation\Seed\Model\Switcher\RenderedStore;
 
 /**
  * Injects a dev "super sample site" switcher bar before </body> on every rendered storefront page.
@@ -23,7 +24,8 @@ class StoreSwitcherInjector
 
     public function __construct(
         private readonly StoreManagerInterface $storeManager,
-        private readonly Escaper $escaper
+        private readonly Escaper $escaper,
+        private readonly RenderedStore $renderedStore
     ) {
     }
 
@@ -52,7 +54,7 @@ class StoreSwitcherInjector
 
     private function buildHtml(): string
     {
-        $currentId = (int) $this->storeManager->getStore()->getId();
+        $currentId = $this->renderedStore->get() ?? (int) $this->storeManager->getStore()->getId();
         $links = [];
         foreach ($this->storeManager->getStores() as $store) {
             if (!$store->getIsActive()) {
