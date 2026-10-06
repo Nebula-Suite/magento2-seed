@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Siteation\Seed\Test\Unit\Plugin;
+
+use Magento\Framework\App\Response\Http as HttpResponse;
+use Magento\Framework\Escaper;
+use Magento\Store\Model\Store;
+use Magento\Store\Model\StoreManagerInterface;
+use PHPUnit\Framework\TestCase;
+use Siteation\Seed\Model\Switcher\RenderedStore;
+use Siteation\Seed\Plugin\StoreSwitcherInjector;
+
+class StoreSwitcherInjectorTest extends TestCase
+{
+    public function testMarksTheRequestStoreWithoutEmulation(): void
+    {
+        $body = $this->inject(new RenderedStore());
+
+        self::assertMatchesRegularExpression('/<span[^>]*>Default<\/span>/', $body);
+        self::assertMatchesRegularExpression('/<a [^>]*>Track<\/a>/', $body);
+    }
+
+    public function testMarksTheEmulatedStoreAfterEmulationEnded(): void
+    {
+        $rendered = new RenderedStore();
+        $rendered->set(50);
+
+        $body = $this->inject($rendered);
+
+        self::assertMatchesRegularExpression('/<span[^>]*>Track<\/span>/', $body);
+        self::assertMatchesRegularExpression('/<a [^>]*>Default<\/a>/', $body);
+    }
+
+    private function inject(RenderedStore $rendered): string
+    {
+        $stores = [1 => $this->store(1, 'Default'), 50 => $this->store(50, 'Track')];
+        $storeManager = $this->createStub(StoreManagerInterface::class);
+        $storeManager->method('getStore')->willReturn($stores[1]);
+        $storeManager->method('getStores')->willReturn($stores);
+
+        $sent = '';
+        $response = $this->createStub(HttpResponse::class);
+        $response->method('getBody')->willReturn('<html><body>page</body></html>');
+        $response->method('setBody')->willReturnCallback(
+            function (string $body) use (&$sent, $response): HttpResponse {
+                $sent = $body;
+
+                return $response;
+            }
+        );
+
+        $escaper = $this->createStub(Escaper::class);
+        $escaper->method('escapeHtml')->willReturnArgument(0);
+        $escaper->method('escapeUrl')->willReturnArgument(0);
+
+        (new StoreSwitcherInjector($storeManager, $escaper, $rendered))->beforeSendResponse($response);
+
+        return $sent;
+    }
+
+    private function store(int $id, string $name): Store
+    {
+        $store = $this->createStub(Store::class);
+        $store->method('getId')->willReturn($id);
+        $store->method('getName')->willReturn($name);
+        $store->method('getIsActive')->willReturn(true);
+        $store->method('getBaseUrl')->willReturn('https://example.test/' . $id . '/');
+
+        return $store;
+    }
+}

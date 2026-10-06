@@ -5,4 +5,8 @@
         <plugin name="siteation_seed_store_switcher"
                 type="Siteation\Seed\Plugin\StoreSwitcherInjector"/>
     </type>
+    <type name="Magento\Framework\View\Result\Page">
+        <plugin name="siteation_seed_record_rendered_store"
+                type="Siteation\Seed\Plugin\RecordRenderedStore"/>
+    </type>
 </config>
