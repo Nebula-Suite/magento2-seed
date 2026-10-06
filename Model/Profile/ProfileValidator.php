@@ -12,6 +12,11 @@ namespace Siteation\Seed\Model\Profile;
  */
 class ProfileValidator
 {
+    private const CATEGORY_BUILT_INS = [
+        'name', 'url_key', 'children', 'include_in_menu', 'is_anchor', 'image', 'available_sort_by',
+        'default_sort_by', 'description', 'short_description', 'meta_title', 'meta_description', 'display_mode',
+    ];
+
     /** @return string[] */
     public function validate(Profile $profile): array
     {
@@ -33,6 +38,8 @@ class ProfileValidator
                 $errors[] = sprintf('Category at "%s" is missing a "url_key".', $path);
             }
         }
+
+        $this->validateCategoryAttributes($profile, $errors);
 
         $attributes = $profile->getAttributes();
         if (isset($attributes['set'], $attributes['sets'])) {
@@ -231,6 +238,42 @@ class ProfileValidator
             foreach (array_unique($referenced) as $tag) {
                 if (!in_array($tag, $manifestTags, true)) {
                     $errors[] = sprintf('Image tag "%s" is referenced but not declared in images.json.', $tag);
+                }
+            }
+        }
+    }
+
+    /**
+     * @param Profile $profile
+     * @param string[] $errors
+     */
+    private function validateCategoryAttributes(Profile $profile, array &$errors): void
+    {
+        $declared = $profile->get('category_attributes');
+        if ($declared === null) {
+            return;
+        }
+        if (!is_array($declared)) {
+            $errors[] = '"category_attributes" must be a list of attribute codes.';
+
+            return;
+        }
+
+        $codes = [];
+        foreach ($declared as $code) {
+            if (!is_string($code) || preg_match('/^[a-z][a-z0-9_]*$/', $code) !== 1) {
+                $errors[] = '"category_attributes" holds an entry that is not an attribute code.';
+            } elseif (in_array($code, self::CATEGORY_BUILT_INS, true)) {
+                $errors[] = sprintf('"category_attributes" lists "%s", which categories.json already sets itself.', $code);
+            } else {
+                $codes[] = $code;
+            }
+        }
+
+        foreach ($this->flattenCategories($profile->getCategories()) as $path => $category) {
+            foreach ($codes as $code) {
+                if (isset($category[$code]) && !is_scalar($category[$code])) {
+                    $errors[] = sprintf('Category at "%s" gives "%s" a value that is not a string, number or boolean.', $path, $code);
                 }
             }
         }
