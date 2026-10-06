@@ -7,6 +7,8 @@ namespace Siteation\Seed\Console\Command;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Module\Dir;
 use Magento\Framework\Module\Dir\Reader as ModuleDirReader;
+use Siteation\Seed\Model\Profile\ProfileLoader;
+use Siteation\Seed\Model\Verify\DeclaredOptionsCheck;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -25,6 +27,8 @@ class Verify extends Command
     public function __construct(
         private readonly ResourceConnection $resource,
         private readonly ModuleDirReader $moduleDirReader,
+        private readonly ProfileLoader $profileLoader,
+        private readonly DeclaredOptionsCheck $declaredOptionsCheck,
         ?string $name = null
     ) {
         parent::__construct($name);
@@ -33,7 +37,8 @@ class Verify extends Command
     protected function configure(): void
     {
         $this->setName('seed:verify');
-        $this->setDescription('Check every grid in the verify manifest for its minimum row count.');
+        $this->setDescription('Check every grid in the verify manifest for its minimum row count, and profile attributes for their declared options.');
+        $this->addOption('profile', 'p', InputOption::VALUE_REQUIRED, 'Check this profile\'s attributes only (default: every profile).');
         $this->addOption('all', 'a', InputOption::VALUE_NONE, 'List passing grids too, not only failures.');
     }
 
@@ -68,14 +73,36 @@ class Verify extends Command
             }
         }
 
+        foreach ($this->declaredOptionProblems($input) as $problem) {
+            $output->writeln(sprintf('<error>FAIL</error>  %s', $problem));
+            $failures++;
+        }
+
         $total = count($checks);
         if ($failures > 0) {
-            $output->writeln(sprintf('<error>%d of %d grids below minimum.</error>', $failures, $total));
+            $output->writeln(sprintf('<error>%d failed check(s) across %d grids.</error>', $failures, $total));
             return Command::FAILURE;
         }
 
         $output->writeln(sprintf('<info>All %d grids at or above minimum.</info>', $total));
         return Command::SUCCESS;
+    }
+
+    /**
+     * @return string[]
+     */
+    private function declaredOptionProblems(InputInterface $input): array
+    {
+        $codes = $input->getOption('profile') !== null
+            ? [(string) $input->getOption('profile')]
+            : $this->profileLoader->listCodes();
+
+        $problems = [];
+        foreach ($codes as $code) {
+            $problems = array_merge($problems, $this->declaredOptionsCheck->problems($this->profileLoader->load($code)));
+        }
+
+        return $problems;
     }
 
     /**

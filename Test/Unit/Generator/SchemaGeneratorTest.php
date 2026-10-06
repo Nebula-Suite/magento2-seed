@@ -346,13 +346,39 @@ class SchemaGeneratorTest extends TestCase
         self::assertSame([], $this->tracked);
     }
 
-    public function testExtendRefusesAnAttributeThatIsNotASelect(): void
+    public function testExtendSkipsAnAttributeThatHasNoOptions(): void
     {
         $existing = $this->existingAttribute();
         $existing->setFrontendInput('text');
+        $added = [];
 
-        $this->expectException(\InvalidArgumentException::class);
-        $this->generateAttribute(['code' => 'name', 'extend' => true, 'options' => ['Teal']], $existing);
+        $this->generateAttribute(
+            ['code' => 'name', 'extend' => true, 'options' => ['Teal']],
+            $existing,
+            $this->optionManagement([], $added)
+        );
+
+        self::assertSame([], $added);
+        self::assertSame([], $this->tracked);
+    }
+
+    public function testExtendReusesAnExistingMultiselectDeclaredAsSelect(): void
+    {
+        $existing = $this->existingAttribute();
+        $existing->setFrontendInput('multiselect');
+        $added = [];
+
+        $this->generateAttribute([
+            'code' => 'material',
+            'input' => 'select',
+            'extend' => true,
+            'swatch_input_type' => 'visual',
+            'options' => [['label' => 'Leather', 'swatch' => '#8b4513']],
+        ], $existing, $this->optionManagement(['Cotton'], $added), $this->trackingStub());
+
+        self::assertSame([['Leather', '#8b4513', 1]], $added);
+        self::assertSame([[EntityTracker::TYPE_ATTRIBUTE_OPTION, '501', 'material/Leather']], $this->tracked);
+        self::assertNull($existing->getData('additional_data'));
     }
 
     public function testExtendRefusesNonHexVisualSwatches(): void
