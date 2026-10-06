@@ -10,6 +10,7 @@ use Magento\Framework\App\Config\Storage\WriterInterface;
 use Magento\Framework\View\Design\Theme\ThemeProviderInterface;
 use Magento\Store\Api\Data\GroupInterface;
 use Magento\Store\Api\Data\StoreInterface;
+use Magento\Store\Model\Group;
 use Magento\Store\Model\GroupFactory;
 use Magento\Store\Model\ResourceModel\Group as GroupResource;
 use Magento\Store\Model\ResourceModel\Store as StoreResource;
@@ -44,6 +45,53 @@ class StoreGeneratorTest extends TestCase
         $generator->generate($this->context(), new NullOutput());
     }
 
+    public function testTopologyLeavesAnExistingWebsiteDefaultGroupAlone(): void
+    {
+        $website = $this->createMock(Website::class);
+        $website->method('getId')->willReturn(1);
+        $website->method('getDefaultGroupId')->willReturn(1);
+        $website->expects(self::never())->method('setDefaultGroupId');
+        $websiteFactory = $this->createStub(WebsiteFactory::class);
+        $websiteFactory->method('create')->willReturn($website);
+        $websiteResource = $this->createMock(WebsiteResource::class);
+        $websiteResource->expects(self::never())->method('save');
+
+        $group = $this->createStub(Group::class);
+        $group->method('getId')->willReturn(9);
+        $group->method('getDefaultStoreId')->willReturn(7);
+        $groupFactory = $this->createStub(GroupFactory::class);
+        $groupFactory->method('create')->willReturn($group);
+
+        $generator = $this->generator(
+            $websiteFactory,
+            $websiteResource,
+            $groupFactory,
+            [EntityTracker::TYPE_WEBSITE]
+        );
+        $generator->generate($this->topologyContext(), new NullOutput());
+    }
+
+    private function topologyContext(): RunContext
+    {
+        $profile = new Profile([
+            'code' => 'beauty',
+            'store' => [
+                'root_category_name' => 'Beauty',
+                'websites' => [[
+                    'code' => 'base',
+                    'name' => 'Main Website',
+                    'groups' => [[
+                        'code' => 'beauty_group',
+                        'name' => 'Beauty',
+                        'views' => [['code' => 'beauty', 'name' => 'Beauty']],
+                    ]],
+                ]],
+            ],
+        ]);
+
+        return new RunContext('run', 1, $profile, '2026-10-01', new SeededRandom(1));
+    }
+
     private function context(): RunContext
     {
         $profile = new Profile([
@@ -54,8 +102,12 @@ class StoreGeneratorTest extends TestCase
         return new RunContext('run', 1, $profile, '2026-10-01', new SeededRandom(1));
     }
 
-    private function generator(WebsiteFactory $websiteFactory, WebsiteResource $websiteResource): StoreGenerator
-    {
+    private function generator(
+        WebsiteFactory $websiteFactory,
+        WebsiteResource $websiteResource,
+        ?GroupFactory $groupFactory = null,
+        array $untrackedTypes = []
+    ): StoreGenerator {
         $defaultView = $this->createStub(StoreInterface::class);
         $defaultView->method('getWebsiteId')->willReturn(1);
         $view = $this->createStub(StoreInterface::class);
@@ -69,14 +121,16 @@ class StoreGeneratorTest extends TestCase
         $storeManager->method('getGroup')->willReturn($group);
 
         $tracker = $this->createStub(EntityTracker::class);
-        $tracker->method('findEntityId')->willReturn('7');
+        $tracker->method('findEntityId')->willReturnCallback(
+            static fn (string $profile, string $type): ?string => in_array($type, $untrackedTypes, true) ? null : '7'
+        );
 
         return new StoreGenerator(
             $this->createStub(CategoryInterfaceFactory::class),
             $this->createStub(CategoryRepositoryInterface::class),
             $websiteFactory,
             $websiteResource,
-            $this->createStub(GroupFactory::class),
+            $groupFactory ?? $this->createStub(GroupFactory::class),
             $this->createStub(GroupResource::class),
             $this->createStub(StoreFactory::class),
             $this->createStub(StoreResource::class),

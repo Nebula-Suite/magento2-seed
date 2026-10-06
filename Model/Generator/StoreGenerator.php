@@ -43,6 +43,9 @@ use Symfony\Component\Console\Output\OutputInterface;
  */
 class StoreGenerator implements GeneratorInterface
 {
+    /** @var array<int, true> Website ids created by this run, keyed by id. */
+    private array $createdWebsiteIds = [];
+
     public function __construct(
         private readonly CategoryInterfaceFactory $categoryFactory,
         private readonly CategoryRepositoryInterface $categoryRepository,
@@ -93,6 +96,7 @@ class StoreGenerator implements GeneratorInterface
             $profileCode . '_root'
         );
 
+        $this->createdWebsiteIds = [];
         $websiteIds = [];
         $views = []; // view code => [viewId, websiteId, groupId, rootCategoryId, locale]
         $sortOrder = 10;
@@ -137,7 +141,7 @@ class StoreGenerator implements GeneratorInterface
                 }
             }
 
-            if ($firstGroupId !== null) {
+            if ($firstGroupId !== null && isset($this->createdWebsiteIds[$websiteId])) {
                 $this->setWebsiteDefaultGroup($websiteId, $firstGroupId);
             }
 
@@ -191,6 +195,7 @@ class StoreGenerator implements GeneratorInterface
         if (!$website->getId()) {
             $website->setCode($code)->setName($name)->setSortOrder($sortOrder);
             $this->websiteResource->save($website);
+            $this->createdWebsiteIds[(int) $website->getId()] = true;
         }
         $websiteId = (int) $website->getId();
         $this->tracker->record($context->runId, $profileCode, EntityTracker::TYPE_WEBSITE, (string) $websiteId, $code);
