@@ -170,7 +170,7 @@ class SchemaGenerator implements GeneratorInterface
     }
 
     /**
-     * Adds the declared options an existing select lacks, matched on admin label, and tracks each one so
+     * Adds the declared options an existing select or multiselect lacks, matched on admin label, and tracks each one so
      * teardown removes exactly those. Matched options are left as they are, swatch included. A plain dropdown
      * whose profile declares visual swatches is converted first, and the conversion is tracked so teardown
      * reverts it.
@@ -188,15 +188,13 @@ class SchemaGenerator implements GeneratorInterface
     {
         $code = (string) $definition['code'];
         $frontendInput = (string) $existing->getFrontendInput();
-        if (!in_array($frontendInput, ['select', 'multiselect'], true)
-            || (isset($definition['input']) && $definition['input'] !== $frontendInput)
-        ) {
-            throw new \InvalidArgumentException(sprintf(
-                'Attribute "%s" is a %s and cannot be extended as a %s.',
+        if (!in_array($frontendInput, ['select', 'multiselect'], true)) {
+            $output->writeln(sprintf(
+                '  <comment>Attribute "%s" is a %s and has no options to extend; left as it is.</comment>',
                 $code,
-                $frontendInput,
-                (string) ($definition['input'] ?? 'select')
+                $frontendInput
             ));
+            return;
         }
 
         $rawOptions = array_values((array) ($definition['options'] ?? []));
@@ -204,7 +202,8 @@ class SchemaGenerator implements GeneratorInterface
             $this->assertHexSwatches($code, $rawOptions);
         }
 
-        if (($definition['swatch_input_type'] ?? '') === 'visual') {
+        // Swatches only exist on a select, so a multiselect keeps its plain options
+        if (($definition['swatch_input_type'] ?? '') === 'visual' && $frontendInput === 'select') {
             $this->ensureVisualSwatch($context, $existing, $code, $output);
         }
 
