@@ -180,7 +180,9 @@ class MediaArchive
 
     /**
      * Extracts through the system tar, which picks gzip, zstd or zip from the file itself. Both GNU
-     * tar and bsdtar refuse absolute and parent-climbing member paths by default.
+     * tar and bsdtar refuse absolute and parent-climbing member paths by default. `-m` stamps files
+     * with the extraction time: archives are packed with mtime 0, which would otherwise be served as
+     * a 1970 Last-Modified and cached forever.
      *
      * @param string $archive
      * @param string $target
@@ -193,7 +195,7 @@ class MediaArchive
         }
         $this->makeDir($partial);
 
-        $process = new Process(['tar', '-xf', $archive, '-C', $partial]);
+        $process = new Process(['tar', '-xmf', $archive, '-C', $partial]);
         $process->setTimeout(null);
         $process->run();
 

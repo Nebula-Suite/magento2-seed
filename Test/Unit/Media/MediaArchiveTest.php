@@ -45,6 +45,19 @@ class MediaArchiveTest extends TestCase
         self::assertFileDoesNotExist($this->cache . '/beauty/' . $this->sha256 . '/beauty-media.tar.gz');
     }
 
+    public function testExtractedFilesGetCurrentMtime(): void
+    {
+        $source = $this->tempDir();
+        $this->writeFile($source . '/b/old.webp', 'old');
+        touch($source . '/b/old.webp', 0);
+        $archive = $this->tempDir() . '/epoch-media.tar.gz';
+        exec(sprintf('tar -czf %s -C %s b', escapeshellarg($archive), escapeshellarg($source)));
+
+        $files = (new MediaArchive($this->cache))->ensure('beauty', $archive, hash_file('sha256', $archive));
+
+        self::assertGreaterThan(time() - 60, filemtime($files . '/b/old.webp'));
+    }
+
     public function testSecondInstallReusesCacheWithoutSource(): void
     {
         $archive = new MediaArchive($this->cache);
