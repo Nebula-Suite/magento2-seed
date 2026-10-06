@@ -306,7 +306,6 @@ class StoreGenerator implements GeneratorInterface
                 [$websiteId],
                 [(int) $view->getId() => (string) ($store['locale'] ?? '')]
             ));
-            $this->setWebsiteDefaultGroup($websiteId, $groupId);
             $this->storeManager->reinitStores();
             $this->hostMap->rebuild();
             $output->writeln(sprintf('  <comment>Store view "%s" already present.</comment>', $viewCode));
@@ -339,8 +338,6 @@ class StoreGenerator implements GeneratorInterface
         $this->tracker->record($context->runId, $profileCode, EntityTracker::TYPE_STORE_VIEW, (string) $viewId, $viewCode);
 
         $this->setGroupDefaultStore($groupId, $viewId);
-        // A single-store shop is the shop: the bare host must serve it, not the empty Default Store View.
-        $this->setWebsiteDefaultGroup($websiteId, $groupId);
 
         // Refresh in-memory store list so config writes + later phases see the new view.
         $this->storeManager->reinitStores();
