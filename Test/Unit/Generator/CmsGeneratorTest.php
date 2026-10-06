@@ -119,11 +119,52 @@ class CmsGeneratorTest extends TestCase
         ]), new NullOutput());
     }
 
+    public function testPageMetaFieldsAreWrittenWhenTheEntryCarriesThem(): void
+    {
+        $page = $this->page();
+        $page->expects(self::once())->method('setMetaTitle')->with('Guide | Beauty');
+        $page->expects(self::once())->method('setMetaDescription')->with('All about skincare.');
+        $page->expects(self::once())->method('setMetaKeywords')->with('skin, care');
+
+        $pageFactory = $this->createMock(PageInterfaceFactory::class);
+        $pageFactory->method('create')->willReturn($page);
+        $pageRepository = $this->createMock(PageRepositoryInterface::class);
+        $pageRepository->method('save')->willReturn($page);
+
+        $this->generator($pageFactory, $pageRepository, null, null, $this->tracker([]))->generate($this->context([
+            'pages' => [[
+                'identifier' => 'guide',
+                'title' => 'Guide',
+                'content' => 'x',
+                'meta_title' => 'Guide | Beauty',
+                'meta_description' => 'All about skincare.',
+                'meta_keywords' => 'skin, care',
+            ]],
+        ]), new NullOutput());
+    }
+
+    public function testPageMetaFieldsAreLeftAloneWhenTheEntryOmitsThem(): void
+    {
+        $page = $this->page();
+        $page->expects(self::never())->method('setMetaTitle');
+        $page->expects(self::never())->method('setMetaDescription');
+        $page->expects(self::never())->method('setMetaKeywords');
+
+        $pageFactory = $this->createMock(PageInterfaceFactory::class);
+        $pageFactory->method('create')->willReturn($page);
+        $pageRepository = $this->createMock(PageRepositoryInterface::class);
+        $pageRepository->method('save')->willReturn($page);
+
+        $this->generator($pageFactory, $pageRepository, null, null, $this->tracker([]))->generate($this->context([
+            'pages' => [['identifier' => 'guide', 'title' => 'Guide', 'content' => 'x']],
+        ]), new NullOutput());
+    }
+
     /** @return Page&MockObject */
     private function page(): Page
     {
         $page = $this->createMock(Page::class);
-        foreach (['setIdentifier', 'setTitle', 'setContent', 'setContentHeading', 'setPageLayout', 'setIsActive'] as $setter) {
+        foreach (['setIdentifier', 'setTitle', 'setContent', 'setContentHeading', 'setPageLayout', 'setIsActive', 'setMetaTitle', 'setMetaDescription', 'setMetaKeywords'] as $setter) {
             $page->method($setter)->willReturnSelf();
         }
         $page->method('setData')->willReturnSelf();

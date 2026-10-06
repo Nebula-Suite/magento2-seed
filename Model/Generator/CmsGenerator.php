@@ -27,6 +27,13 @@ use Symfony\Component\Console\Output\OutputInterface;
  */
 class CmsGenerator implements GeneratorInterface
 {
+    /** Optional page fields, written only when the entry carries them. */
+    private const PAGE_META_SETTERS = [
+        'meta_title' => 'setMetaTitle',
+        'meta_description' => 'setMetaDescription',
+        'meta_keywords' => 'setMetaKeywords',
+    ];
+
     public function __construct(
         private readonly PageInterfaceFactory $pageFactory,
         private readonly PageRepositoryInterface $pageRepository,
@@ -157,6 +164,12 @@ class CmsGenerator implements GeneratorInterface
             ->setPageLayout((string) ($data['layout'] ?? '1column'))
             ->setIsActive(true)
             ->setData('stores', $storeIds);
+
+        foreach (self::PAGE_META_SETTERS as $field => $setter) {
+            if (isset($data[$field])) {
+                $page->{$setter}((string) $data[$field]);
+            }
+        }
 
         try {
             $saved = $this->guard->run(fn () => $this->pageRepository->save($page));
