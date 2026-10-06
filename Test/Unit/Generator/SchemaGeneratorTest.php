@@ -250,6 +250,38 @@ class SchemaGeneratorTest extends TestCase
         self::assertSame(27, (int) $moved->getPosition());
     }
 
+    public function testExistingAttributeGainsRequestedFlagsAndKeepsOthers(): void
+    {
+        $existing = $this->existingAttribute();
+        $existing->setFrontendInput('select');
+        $existing->setUsedForSortBy(0);
+        $existing->setIsFilterable(0);
+        $existing->setIsComparable(true);
+        $this->generateAttribute(
+            ['code' => 'weight_kg', 'input' => 'select', 'used_for_sort_by' => true, 'filterable' => 1],
+            $existing
+        );
+
+        self::assertTrue((bool) $existing->getUsedForSortBy());
+        self::assertSame(1, (int) $existing->getIsFilterable());
+        self::assertTrue((bool) $existing->getIsComparable());
+    }
+
+    public function testExistingAttributeNeverLosesAFlagTheProfileTurnsOff(): void
+    {
+        $existing = $this->existingAttribute();
+        $existing->setFrontendInput('select');
+        $existing->setUsedForSortBy(1);
+        $existing->setIsFilterable(2);
+        $this->generateAttribute(
+            ['code' => 'weight_kg', 'input' => 'select', 'used_for_sort_by' => false, 'filterable' => 0],
+            $existing
+        );
+
+        self::assertTrue((bool) $existing->getUsedForSortBy());
+        self::assertSame(2, (int) $existing->getIsFilterable());
+    }
+
     public function testExtendAddsOnlyMissingOptionsWithTheirSwatchesAndTracksThem(): void
     {
         $existing = $this->existingAttribute();

@@ -103,8 +103,12 @@ class SchemaGenerator implements GeneratorInterface
         try {
             $existing = $this->attributeRepository->get($code);
             // Opt-in, so reusing an attribute stays untouched unless the profile asks for a layered nav slot
+            $changed = $this->applyFlagsAdditively($existing, $definition);
             if (!empty($definition['reposition']) && isset($definition['position'])) {
                 $existing->setPosition((int) $definition['position']);
+                $changed = true;
+            }
+            if ($changed) {
                 $this->attributeRepository->save($existing);
             }
             if (!empty($definition['extend'])) {
@@ -167,6 +171,36 @@ class SchemaGenerator implements GeneratorInterface
         );
 
         return true;
+    }
+
+    /**
+     * Turns on the storefront flags the profile explicitly asks for. A flag is never turned off, since
+     * another profile may rely on it.
+     *
+     * @param Attribute $existing
+     * @param array<string, mixed> $definition
+     * @return bool true if a flag was changed
+     */
+    private function applyFlagsAdditively(Attribute $existing, array $definition): bool
+    {
+        $changed = false;
+        if (!empty($definition['used_for_sort_by']) && !$existing->getUsedForSortBy()) {
+            $existing->setUsedForSortBy(true);
+            $changed = true;
+        }
+
+        $filterable = !in_array((string) $existing->getFrontendInput(), self::UNFILTERABLE_INPUTS, true)
+            && (int) ($definition['filterable'] ?? 0) > 0;
+        if ($filterable && !$existing->getIsFilterable()) {
+            $existing->setIsFilterable((int) $definition['filterable']);
+            $changed = true;
+        }
+        if ($filterable && !empty($definition['filterable_in_search']) && !$existing->getIsFilterableInSearch()) {
+            $existing->setIsFilterableInSearch(true);
+            $changed = true;
+        }
+
+        return $changed;
     }
 
     /**
