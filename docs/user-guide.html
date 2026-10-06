@@ -160,6 +160,7 @@ bin/magento seed:clean --run=&lt;run id&gt;        # one specific generate run</
 <details><summary>Product save fails with "Not enough permissions to edit the product field".</summary>
 <p>A field-level ACL module (Nebula Roles among them) guards product writes in the adminhtml area, and a CLI process has no admin session. The commands run in the crontab area for exactly this reason. If you see this from your own scripts, declare <code>crontab</code> as the area, not <code>adminhtml</code>.</p></details>
 <details><summary>The new store views are not reachable in the browser.</summary>
+<p>Not for demos: a demo runs alone on its own clean shop, on the default store view, so it needs no switcher and no per store host (owner rule, 2026-10-06). The rest of this entry is for multi store QA profiles such as <code>nebula-qa</code>.</p>
 <p>Views without their own <code>host</code> share the default base URL and are reached through the store switcher or <code>?___store=</code>. To give a view its own subdomain, set <code>host</code> on the view, and on Laravel Valet opt in to the host map by creating an empty <code>.valet-env.php</code> in the project root (or export <code>SEED_VALET=1</code>) before generating.</p></details>
 <details><summary>Downloadable products were skipped.</summary>
 <p>Magento only accepts downloadable link URLs on domains whitelisted in env.php. Add one with <code>bin/magento downloadable:domains:add yourshop.test</code> and re-run the generate; the phase picks the first whitelisted domain automatically.</p></details>

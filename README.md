@@ -40,6 +40,8 @@ bin/magento seed:verify   [--all] [--profile=<code>]
 - A run without `--fresh` overwrites the CMS pages and blocks it owns (matched by identifier), even when a merchant edited them. Pages and blocks it did not create are left alone.
 - `db_schema.xml` / `module.xml` sequence changes require `setup:upgrade`.
 
+Demos (Beauty, Track and later ones) are not multi store: each runs alone on its own clean shop, on the default store view. Do not seed two demos into one install as store views, and do not use the store switcher or per store hosts for a demo. Multi store profiles such as `nebula-qa` are for QA only.
+
 Bundled profiles: `demo` (simple smoke test), `shoes` + `furniture` (configurable), `wine` (simple,
 real bundled bottle imagery), `groceries` (Dutch/EU dataset: NL VAT with a reduced 9% class, all ten
 order recipes, bundled photography), `nebula-qa` (multi-store flagship: an EU website with nl_NL,
