@@ -51,8 +51,7 @@ class ValetEnvWriter
 
         $env = [];
 
-        // The default website's default store view owns the bare base host. That is view 1 until a
-        // single-store profile makes its own group the website default.
+        // The default website's default store view owns the bare base host.
         $defaultBase = (string) $connection->fetchOne(
             $connection->select()->from($configTable, 'value')
                 ->where('path = ?', self::BASE_URL_PATH)->where('scope = ?', 'default')->where('scope_id = ?', 0)

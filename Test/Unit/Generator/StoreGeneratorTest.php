@@ -29,16 +29,16 @@ use Symfony\Component\Console\Output\NullOutput;
 
 class StoreGeneratorTest extends TestCase
 {
-    public function testSingleStoreGroupBecomesTheWebsiteDefaultGroup(): void
+    public function testSingleStoreLeavesTheWebsiteDefaultGroupAlone(): void
     {
         $website = $this->createMock(Website::class);
         $website->method('getId')->willReturn(1);
         $website->method('getDefaultGroupId')->willReturn(1);
-        $website->expects(self::once())->method('setDefaultGroupId')->with(9)->willReturnSelf();
+        $website->expects(self::never())->method('setDefaultGroupId');
         $websiteFactory = $this->createStub(WebsiteFactory::class);
         $websiteFactory->method('create')->willReturn($website);
         $websiteResource = $this->createMock(WebsiteResource::class);
-        $websiteResource->expects(self::once())->method('save')->with($website);
+        $websiteResource->expects(self::never())->method('save');
 
         $generator = $this->generator($websiteFactory, $websiteResource);
         $generator->generate($this->context(), new NullOutput());
