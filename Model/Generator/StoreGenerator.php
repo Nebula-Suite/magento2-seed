@@ -405,7 +405,6 @@ class StoreGenerator implements GeneratorInterface
             ->setParentId(1)
             ->setPath($parentPath)
             ->setData('is_anchor', 1)
-            ->setAvailableSortBy(['position'])
             ->setDefaultSortBy('position');
 
         $saved = $this->categoryRepository->save($category);
