@@ -50,6 +50,34 @@ class ProfileValidatorTest extends TestCase
         ], $this->validate(['sets' => [self::SETS[0], self::SETS[0], ['attributes' => []]]], 'Skincare'));
     }
 
+    public function testAcceptsCategoryAttributeWhitelist(): void
+    {
+        self::assertSame([], $this->validateCategories(['nebula_menu_label'], [['name' => 'Face', 'url_key' => 'face', 'nebula_menu_label' => 'Face']]));
+    }
+
+    public function testRefusesBadCategoryAttributeWhitelist(): void
+    {
+        self::assertSame(
+            [
+                '"category_attributes" holds an entry that is not an attribute code.',
+                '"category_attributes" lists "url_key", which categories.json already sets itself.',
+            ],
+            $this->validateCategories(['Bad Code', 'url_key'], [['name' => 'Face', 'url_key' => 'face']])
+        );
+        self::assertSame(
+            ['"category_attributes" must be a list of attribute codes.'],
+            $this->validateCategories('nebula_menu_label', [['name' => 'Face', 'url_key' => 'face']])
+        );
+    }
+
+    public function testRefusesNonScalarWhitelistedValue(): void
+    {
+        self::assertSame(
+            ['Category at "/face" gives "nebula_menu_label" a value that is not a string, number or boolean.'],
+            $this->validateCategories(['nebula_menu_label'], [['name' => 'Face', 'url_key' => 'face', 'nebula_menu_label' => ['x']]])
+        );
+    }
+
     /**
      * @param array<string, mixed> $attributes
      * @return string[]
@@ -61,6 +89,20 @@ class ProfileValidatorTest extends TestCase
             'categories' => [['name' => 'Face', 'url_key' => 'face']],
             'attributes' => $attributes,
             'products' => ['per_category' => 1, 'attribute_set' => $productSet],
+        ]));
+    }
+
+    /**
+     * @param mixed $whitelist
+     * @param array<int, array<string, mixed>> $categories
+     * @return string[]
+     */
+    private function validateCategories(mixed $whitelist, array $categories): array
+    {
+        return (new ProfileValidator())->validate(new Profile([
+            'code' => 'beauty',
+            'categories' => $categories,
+            'category_attributes' => $whitelist,
         ]));
     }
 }

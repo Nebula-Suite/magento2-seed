@@ -6,6 +6,7 @@ namespace Siteation\Seed\Model\Generator;
 
 use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Magento\Catalog\Api\Data\CategoryInterfaceFactory;
+use Magento\Catalog\Model\Category;
 use Magento\Catalog\Model\ResourceModel\Category as CategoryResource;
 use Magento\Framework\App\Filesystem\DirectoryList;
 use Magento\Framework\Filesystem;
@@ -20,6 +21,9 @@ use Symfony\Component\Console\Output\OutputInterface;
  *
  * A node's `image` is a path inside the profile's media archive, read through the media phase's
  * import link (which therefore runs first) and copied into pub/media/catalog/category.
+ *
+ * Custom category attributes are set only for the codes the profile whitelists in "category_attributes";
+ * a whitelisted code that is not a category attribute on this shop fails the run.
  */
 class CategoryGenerator implements GeneratorInterface
 {
@@ -124,6 +128,8 @@ class CategoryGenerator implements GeneratorInterface
             $category->setData('image', $this->copyImage($context, (string) $node['image']));
         }
 
+        $this->applyCustomAttributes($context, $category, $node);
+
         $category->setStoreId((int) $this->storeManager->getStore()->getId());
         $this->categoryResource->save($category);
 
@@ -138,6 +144,25 @@ class CategoryGenerator implements GeneratorInterface
         }
 
         return (int) $category->getId();
+    }
+
+    /**
+     * @param RunContext $context
+     * @param Category $category
+     * @param array<string, mixed> $node
+     */
+    private function applyCustomAttributes(RunContext $context, Category $category, array $node): void
+    {
+        foreach ($context->profile->getCategoryAttributes() as $code) {
+            if (!array_key_exists($code, $node)) {
+                continue;
+            }
+            if (!$this->categoryResource->getAttribute($code)) {
+                throw new \RuntimeException(sprintf('Profile whitelists category attribute "%s", which does not exist on this shop.', $code));
+            }
+            $value = $node[$code];
+            $category->setData($code, is_bool($value) ? (int) $value : $value);
+        }
     }
 
     /**

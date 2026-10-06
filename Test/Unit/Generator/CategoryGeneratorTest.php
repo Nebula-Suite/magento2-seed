@@ -35,6 +35,8 @@ class CategoryGeneratorTest extends TestCase
 
     private bool $appendOwnId = true;
 
+    private bool $attributeExists = true;
+
     /** @var array<int, array{string, string}> tracked [type, natural key] pairs */
     private array $recorded = [];
 
@@ -152,8 +154,37 @@ class CategoryGeneratorTest extends TestCase
         $this->generate([['name' => 'Up', 'url_key' => 'up', 'image' => '../../../app/etc/env.php']]);
     }
 
-    /** @param array<int, array<string, mixed>> $categories */
-    private function generate(array $categories): void
+    public function testSetsOnlyWhitelistedCustomAttributes(): void
+    {
+        $this->generate(
+            [['name' => 'Skincare', 'url_key' => 'skincare', 'nebula_menu_label' => 'Skin', 'other_code' => 'x']],
+            ['nebula_menu_label']
+        );
+
+        self::assertSame('Skin', $this->saved[0]['nebula_menu_label']);
+        self::assertArrayNotHasKey('other_code', $this->saved[0]);
+    }
+
+    public function testRefusesWhitelistedAttributeMissingOnShop(): void
+    {
+        $this->attributeExists = false;
+
+        $this->expectExceptionMessage('"nebula_menu_label", which does not exist');
+        $this->generate([['name' => 'Skincare', 'url_key' => 'skincare', 'nebula_menu_label' => 'Skin']], ['nebula_menu_label']);
+    }
+
+    public function testIgnoresCustomKeysWithoutWhitelist(): void
+    {
+        $this->generate([['name' => 'Skincare', 'url_key' => 'skincare', 'nebula_menu_label' => 'Skin']]);
+
+        self::assertArrayNotHasKey('nebula_menu_label', $this->saved[0]);
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $categories
+     * @param string[] $whitelist
+     */
+    private function generate(array $categories, array $whitelist = []): void
     {
         $nextId = 10;
         $factory = $this->createStub(CategoryInterfaceFactory::class);
@@ -171,6 +202,7 @@ class CategoryGeneratorTest extends TestCase
         });
 
         $resource = $this->createStub(CategoryResource::class);
+        $resource->method('getAttribute')->willReturnCallback(fn () => $this->attributeExists ? new \stdClass() : false);
         $resource->method('save')->willReturnCallback(function (Category $category) use (&$nextId): CategoryResource {
             $category->setId($nextId++);
             if ($this->appendOwnId) {
@@ -208,7 +240,7 @@ class CategoryGeneratorTest extends TestCase
             $filesystem
         );
 
-        $profile = new Profile(['code' => 'beauty', 'categories' => $categories]);
+        $profile = new Profile(['code' => 'beauty', 'categories' => $categories, 'category_attributes' => $whitelist]);
         $generator->generate(new RunContext('run-1', 1, $profile, '2026-01-01', new SeededRandom(1)), new NullOutput());
     }
 

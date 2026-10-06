@@ -102,6 +102,18 @@ class Profile
         return is_array($attributes['set'] ?? null) ? [$attributes['set']] : [];
     }
 
+    /**
+     * Custom category attribute codes the profile lets category nodes set.
+     *
+     * @return string[]
+     */
+    public function getCategoryAttributes(): array
+    {
+        $codes = $this->data['category_attributes'] ?? [];
+
+        return is_array($codes) ? array_values(array_filter($codes, 'is_string')) : [];
+    }
+
     public function get(string $key, mixed $default = null): mixed
     {
         return $this->data[$key] ?? $default;
