@@ -51,22 +51,8 @@ class ValetEnvWriter
 
         $env = [];
 
-        // The default website's default store view owns the bare base host.
-        $defaultBase = (string) $connection->fetchOne(
-            $connection->select()->from($configTable, 'value')
-                ->where('path = ?', self::BASE_URL_PATH)->where('scope = ?', 'default')->where('scope_id = ?', 0)
-        );
-        $defaultCode = (string) $connection->fetchOne(
-            $connection->select()->from(['w' => $this->resource->getTableName('store_website')], [])
-                ->join(['g' => $this->resource->getTableName('store_group')], 'g.group_id = w.default_group_id', [])
-                ->join(['s' => $storeTable], 's.store_id = g.default_store_id', ['code'])
-                ->where('w.is_default = ?', 1)
-        );
-        if (($key = $this->siteKey($defaultBase)) !== null && $defaultCode !== '') {
-            $env[$key] = $defaultCode;
-        }
-
-        // Every store view with an explicit store-scope base URL owns that subdomain.
+        // Only store views with an explicit store-scope base URL own a subdomain. The bare host is
+        // never pinned: seeding must not take over the main URL, which follows the website default.
         $select = $connection->select()
             ->from(['s' => $storeTable], ['code'])
             ->join(
