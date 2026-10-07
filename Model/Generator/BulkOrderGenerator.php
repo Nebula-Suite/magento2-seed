@@ -161,11 +161,13 @@ class BulkOrderGenerator implements GeneratorInterface
                     'address_type' => $addrType,
                     'firstname' => $customer['firstname'],
                     'lastname' => $customer['lastname'],
-                    'street' => 'Sample Street 1',
-                    'city' => 'Amsterdam',
-                    'postcode' => '1011 AA',
-                    'country_id' => 'NL',
-                    'telephone' => '0600000000',
+                    'street' => $customer['street'] ?? 'Sample Street 1',
+                    'city' => $customer['city'] ?? 'Amsterdam',
+                    'postcode' => $customer['postcode'] ?? '1011 AA',
+                    'country_id' => $customer['country_id'] ?? 'NL',
+                    'region' => $customer['region'],
+                    'region_id' => $customer['region_id'],
+                    'telephone' => $customer['telephone'] ?? '0600000000',
                     'email' => $customer['email'],
                 ];
             }
@@ -245,13 +247,26 @@ class BulkOrderGenerator implements GeneratorInterface
         return false;
     }
 
-    /** @return array<int, array{id:int, sku:string, name:string, price:float}> */
+    /**
+     * The profile's tracked simple products, so a declared catalog with its own SKUs counts too.
+     *
+     * @return array<int, array{id:int, sku:string, name:string, price:float}>
+     */
     private function orderableProducts(string $profileCode): array
     {
+        $tracked = array_filter(array_map(
+            'intval',
+            array_column($this->tracker->entriesOfType($profileCode, EntityTracker::TYPE_PRODUCT), 'entity_id')
+        ));
+        if ($tracked === []) {
+            return [];
+        }
+
         $collection = $this->productCollectionFactory->create();
         $collection->addAttributeToSelect(['name', 'price'])
-            ->addFieldToFilter('sku', ['like' => 'sd-' . $profileCode . '-%'])
-            ->addFieldToFilter('type_id', 'simple');
+            ->addFieldToFilter('entity_id', ['in' => array_values($tracked)])
+            ->addFieldToFilter('type_id', 'simple')
+            ->setOrder('entity_id', 'ASC');
 
         $out = [];
         foreach ($collection as $product) {
@@ -266,7 +281,11 @@ class BulkOrderGenerator implements GeneratorInterface
         return $out;
     }
 
-    /** @return array<int, array{entity_id:string, email:string, firstname:string, lastname:string, group_id:string}> */
+    /**
+     * Tracked customers with their default billing address, which the order addresses copy.
+     *
+     * @return array<int, array<string, ?string>>
+     */
     private function trackedCustomers(string $profileCode): array
     {
         $ids = [];
@@ -281,8 +300,14 @@ class BulkOrderGenerator implements GeneratorInterface
 
         $connection = $this->resource->getConnection();
         $select = $connection->select()
-            ->from($this->t('customer_entity'), ['entity_id', 'email', 'firstname', 'lastname', 'group_id'])
-            ->where('entity_id IN (?)', $ids);
+            ->from(['c' => $this->t('customer_entity')], ['entity_id', 'email', 'firstname', 'lastname', 'group_id'])
+            ->joinLeft(
+                ['a' => $this->t('customer_address_entity')],
+                'a.entity_id = c.default_billing',
+                ['street', 'city', 'postcode', 'country_id', 'region', 'region_id', 'telephone']
+            )
+            ->where('c.entity_id IN (?)', $ids)
+            ->order('c.entity_id ASC');
 
         return $connection->fetchAll($select);
     }

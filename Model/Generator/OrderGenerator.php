@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Siteation\Seed\Model\Generator;
 
 use Magento\Catalog\Api\ProductRepositoryInterface;
+use Magento\Catalog\Model\Product\Attribute\Source\Status;
 use Magento\Catalog\Model\Product\Visibility;
 use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory as ProductCollectionFactory;
 use Magento\Customer\Api\CustomerRepositoryInterface;
@@ -64,16 +65,28 @@ class OrderGenerator implements GeneratorInterface
     }
 
     /**
-     * Parcel carriers used for shipment tracking numbers. carrier_code "custom" keeps Magento from
-     * trying to reach a real carrier API for a status lookup.
+     * Parcel carriers used for shipment tracking numbers, by shipping country. carrier_code "custom"
+     * keeps Magento from trying to reach a real carrier API for a status lookup.
      *
-     * @var array<int, array{title:string, prefix:string}>
+     * @var array<string, array<int, array{title:string, prefix:string}>>
      */
     private const CARRIERS = [
-        ['title' => 'PostNL', 'prefix' => '3STBJG'],
-        ['title' => 'DHL Parcel', 'prefix' => 'JVGL0'],
-        ['title' => 'DPD', 'prefix' => '05490'],
-        ['title' => 'GLS', 'prefix' => 'ZX'],
+        'NL' => [
+            ['title' => 'PostNL', 'prefix' => '3STBJG'],
+            ['title' => 'DHL Parcel', 'prefix' => 'JVGL0'],
+            ['title' => 'DPD', 'prefix' => '05490'],
+            ['title' => 'GLS', 'prefix' => 'ZX'],
+        ],
+        'US' => [
+            ['title' => 'UPS', 'prefix' => '1Z9R5W'],
+            ['title' => 'FedEx', 'prefix' => '7749'],
+            ['title' => 'USPS', 'prefix' => '9400111'],
+        ],
+        'IE' => [
+            ['title' => 'An Post', 'prefix' => 'CE'],
+            ['title' => 'DPD Ireland', 'prefix' => '15501'],
+            ['title' => 'Fastway', 'prefix' => 'FW'],
+        ],
     ];
 
     public function label(): string
@@ -217,6 +230,9 @@ class OrderGenerator implements GeneratorInterface
                 $request = $product->getTypeId() === 'configurable'
                     ? $this->buildBuyRequest($product, $qty, $random)
                     : $qty;
+                if ($request === null) {
+                    continue;
+                }
                 $result = $quote->addProduct($product, $request);
                 if (is_string($result)) {
                     continue; // addProduct returns an error string rather than throwing
@@ -311,16 +327,16 @@ class OrderGenerator implements GeneratorInterface
                     false,
                     false,
                     null,
-                    $this->buildTracks($random)
+                    $this->buildTracks($orderId, $random)
                 );
                 return;
 
             case 'complete':
-                $this->shipOrder->execute($orderId, [], false, false, null, $this->buildTracks($random));
+                $this->shipOrder->execute($orderId, [], false, false, null, $this->buildTracks($orderId, $random));
                 return;
 
             case 'partially_refunded':
-                $this->shipOrder->execute($orderId, [], false, false, null, $this->buildTracks($random));
+                $this->shipOrder->execute($orderId, [], false, false, null, $this->buildTracks($orderId, $random));
                 $this->refundOrder->execute($orderId, $this->halfCreditmemoItems($orderId));
                 return;
 
@@ -426,9 +442,11 @@ class OrderGenerator implements GeneratorInterface
     /**
      * @return \Magento\Sales\Api\Data\ShipmentTrackCreationInterface[]
      */
-    private function buildTracks(SeededRandom $random): array
+    private function buildTracks(int $orderId, SeededRandom $random): array
     {
-        $carrier = self::CARRIERS[$random->range(0, count(self::CARRIERS) - 1)];
+        $country = (string) $this->orderRepository->get($orderId)->getShippingAddress()?->getCountryId();
+        $carriers = self::CARRIERS[$country] ?? self::CARRIERS['NL'];
+        $carrier = $carriers[$random->range(0, count($carriers) - 1)];
 
         $track = $this->trackFactory->create();
         $track->setCarrierCode('custom');
@@ -463,32 +481,69 @@ class OrderGenerator implements GeneratorInterface
         );
     }
 
-    /** @return int[] purchasable top-level products of this profile (configurables + standalone simples; not children) */
+    /**
+     * The profile's purchasable top level products: tracked (so a declared catalog with its own SKUs
+     * counts too), enabled, visible, and in stock. A configurable reads as out of stock when none of
+     * its children can be bought, so it drops out here instead of failing every add to cart.
+     *
+     * @return int[]
+     */
     private function orderableProductIds(string $profileCode): array
     {
+        $tracked = array_filter(array_map(
+            'intval',
+            array_column($this->tracker->entriesOfType($profileCode, EntityTracker::TYPE_PRODUCT), 'entity_id')
+        ));
+        if ($tracked === []) {
+            return [];
+        }
+
         $collection = $this->productCollectionFactory->create();
         $collection->addAttributeToSelect('visibility')
-            ->addFieldToFilter('sku', ['like' => 'sd-' . $profileCode . '-%'])
+            ->addFieldToFilter('entity_id', ['in' => array_values($tracked)])
             ->addFieldToFilter('type_id', ['in' => ['simple', 'configurable']])
+            ->addAttributeToFilter('status', Status::STATUS_ENABLED)
             ->addAttributeToFilter('visibility', ['neq' => Visibility::VISIBILITY_NOT_VISIBLE]);
+        $ids = array_map('intval', $collection->getAllIds());
+        if ($ids === []) {
+            return [];
+        }
 
-        return array_map('intval', $collection->getAllIds());
+        $connection = $this->resource->getConnection();
+        $inStock = array_map('intval', $connection->fetchCol(
+            $connection->select()
+                ->from($this->resource->getTableName('cataloginventory_stock_status'), ['product_id'])
+                ->where('product_id IN (?)', $ids)
+                ->where('stock_status = ?', 1)
+        ));
+        sort($inStock);
+
+        // An install without the legacy stock index has no rows here; addProduct still refuses
+        // unsalable products one by one.
+        return $inStock !== [] ? $inStock : $ids;
     }
 
     /**
-     * Build a configurable buy request choosing one seeded option per super attribute (every
-     * combination has a child because the catalog generates the full cartesian).
+     * Build a configurable buy request from one seeded salable child, so the chosen option values
+     * always exist as a product (an imported catalog need not carry the full cartesian).
      */
-    private function buildBuyRequest($product, int $qty, SeededRandom $random): \Magento\Framework\DataObject
+    private function buildBuyRequest($product, int $qty, SeededRandom $random): ?\Magento\Framework\DataObject
     {
+        /** @var \Magento\ConfigurableProduct\Model\Product\Type\Configurable $type */
+        $type = $product->getTypeInstance();
+        $children = array_values($type->getSalableUsedProducts($product));
+        if ($children === []) {
+            return null;
+        }
+        usort($children, static fn ($a, $b): int => (int) $a->getId() <=> (int) $b->getId());
+        $child = $children[$random->range(0, count($children) - 1)];
+
         $superAttribute = [];
-        foreach ($product->getExtensionAttributes()->getConfigurableProductOptions() as $option) {
-            $values = $option->getValues();
-            if ($values === []) {
-                continue;
-            }
-            $pick = $values[$random->range(0, count($values) - 1)];
-            $superAttribute[(int) $option->getAttributeId()] = (int) $pick->getValueIndex();
+        foreach ($type->getConfigurableAttributes($product) as $attribute) {
+            $code = (string) $attribute->getProductAttribute()->getAttributeCode();
+            $value = $child->getData($code)
+                ?? $child->getResource()->getAttributeRawValue((int) $child->getId(), $code, (int) $product->getStoreId());
+            $superAttribute[(int) $attribute->getAttributeId()] = (int) $value;
         }
 
         return $this->dataObjectFactory->create(['data' => [
