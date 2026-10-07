@@ -71,6 +71,30 @@ class StoreGeneratorTest extends TestCase
         $generator->generate($this->topologyContext(), new NullOutput());
     }
 
+    public function testDefaultShapeCreatesNothingAndTargetsTheDefaultView(): void
+    {
+        $websiteResource = $this->createMock(WebsiteResource::class);
+        $websiteResource->expects(self::never())->method('save');
+        $context = $this->defaultContext();
+
+        $generator = $this->generator($this->createStub(WebsiteFactory::class), $websiteResource);
+        $generator->generate($context, new NullOutput());
+
+        $store = $context->getStore();
+        self::assertSame(1, $store->websiteId);
+        self::assertSame(9, $store->storeGroupId);
+        self::assertSame(7, $store->storeViewId);
+        self::assertSame(50, $store->rootCategoryId);
+        self::assertSame([7 => 'en_IE'], $store->viewLocales);
+    }
+
+    private function defaultContext(): RunContext
+    {
+        $profile = new Profile(['code' => 'beauty', 'store' => ['default' => true, 'locale' => 'en_IE']]);
+
+        return new RunContext('run', 1, $profile, '2026-10-01', new SeededRandom(1));
+    }
+
     private function topologyContext(): RunContext
     {
         $profile = new Profile([
@@ -110,6 +134,8 @@ class StoreGeneratorTest extends TestCase
     ): StoreGenerator {
         $defaultView = $this->createStub(StoreInterface::class);
         $defaultView->method('getWebsiteId')->willReturn(1);
+        $defaultView->method('getId')->willReturn(7);
+        $defaultView->method('getStoreGroupId')->willReturn(9);
         $view = $this->createStub(StoreInterface::class);
         $view->method('getId')->willReturn(7);
         $view->method('getStoreGroupId')->willReturn(9);

@@ -40,7 +40,8 @@ bin/magento seed:verify   [--all] [--profile=<code>]
 - A run without `--fresh` overwrites the CMS pages and blocks it owns (matched by identifier), even when a merchant edited them. Pages and blocks it did not create are left alone.
 - `db_schema.xml` / `module.xml` sequence changes require `setup:upgrade`.
 
-Demos (Beauty, Track and later ones) are not multi store: each runs alone on its own clean shop, on the default store view. Do not seed two demos into one install as store views, and do not use the store switcher or per store hosts for a demo. Multi store profiles such as `nebula-qa` are for QA only.
+Demos (Beauty, Track and later ones) are not multi store: each runs alone on its own clean shop, on the default store view. Do not seed two demos into one install as store views, and do not use the store switcher or per store hosts for a demo. A demo's `store.json` is `{ "default": true, "locale": "en_IE" }`: the run targets the default website, group, view and root category, creates none of them, and `seed:clean` never removes them.
+Multi store profiles such as `nebula-qa` are for QA only.
 
 Bundled profiles: `demo` (simple smoke test), `shoes` + `furniture` (configurable), `wine` (simple,
 real bundled bottle imagery), `groceries` (Dutch/EU dataset: NL VAT with a reduced 9% class, all ten
@@ -79,7 +80,7 @@ sibling section files merged by `ProfileLoader`:
 | `images.json` | `{ tags: { <tag>: {provider, query, count} } }` |
 | `customers.json` | `{ count, group_id }` |
 | `orders.json` | `{ count, items_per_order:[min,max], date_spread_days, payment_methods:[...], status_mix:{...}, bulk?:{count, items_per_order, status_mix} }` |
-| `store.json` | single store `{ group_name, root_category_name, view_code, view_name, theme, locale, host }` or a topology `{ websites: [{code, name, currency?, groups: [{code, name, root_category_name?, views: [{code, name, locale, currency?, theme?, host?}]}]}], root_category_name, primary_view?, language_packs? }`. A group without its own `root_category_name` shares the profile root category (same catalog); one with it gets its own tree. `primary_view` is where customers, orders and CMS attach. See `profiles/nebula-qa/store.json`. |
+| `store.json` | default view `{ default: true, locale? }` (creates nothing, theme goes in `activation.json`), single store `{ group_name, root_category_name, view_code, view_name, theme, locale, host }` or a topology `{ websites: [{code, name, currency?, groups: [{code, name, root_category_name?, views: [{code, name, locale, currency?, theme?, host?}]}]}], root_category_name, primary_view?, language_packs? }`. A group without its own `root_category_name` shares the profile root category (same catalog); one with it gets its own tree. `primary_view` is where customers, orders and CMS attach. See `profiles/nebula-qa/store.json`. |
 | `config.json` | `{ values: {<config/path>: value}, currency: {base?, default?, allow:[...], rates:{FROM:{TO:rate}}} }` |
 | `tax.json` | `{ rates:[{code,country,rate,class}], reduced_product_class?, reduced_product_share?, standard_rule?, reduced_rule? }` |
 | `cms.json` | `{ pages:[{identifier,title,content,content_heading?,layout?,meta_title?,meta_description?,meta_keywords?,translations?}], blocks:[{identifier,title,content,translations?}] }`. `translations` maps a locale to overriding fields; views are grouped by locale and each translated locale gets its own row. |
