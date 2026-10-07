@@ -88,6 +88,21 @@ class StoreGeneratorTest extends TestCase
         self::assertSame([7 => 'en_IE'], $store->viewLocales);
     }
 
+    public function testDefaultShapeRebuildsTheHostMapSoStaleRunCodesGo(): void
+    {
+        $hostMap = $this->createMock(ValetEnvWriter::class);
+        $hostMap->expects(self::once())->method('rebuild');
+
+        $generator = $this->generator(
+            $this->createStub(WebsiteFactory::class),
+            $this->createStub(WebsiteResource::class),
+            null,
+            [],
+            $hostMap
+        );
+        $generator->generate($this->defaultContext(), new NullOutput());
+    }
+
     private function defaultContext(): RunContext
     {
         $profile = new Profile(['code' => 'beauty', 'store' => ['default' => true, 'locale' => 'en_IE']]);
@@ -130,7 +145,8 @@ class StoreGeneratorTest extends TestCase
         WebsiteFactory $websiteFactory,
         WebsiteResource $websiteResource,
         ?GroupFactory $groupFactory = null,
-        array $untrackedTypes = []
+        array $untrackedTypes = [],
+        ?ValetEnvWriter $hostMap = null
     ): StoreGenerator {
         $defaultView = $this->createStub(StoreInterface::class);
         $defaultView->method('getWebsiteId')->willReturn(1);
@@ -163,7 +179,7 @@ class StoreGeneratorTest extends TestCase
             $storeManager,
             $this->createStub(WriterInterface::class),
             $this->createStub(ThemeProviderInterface::class),
-            $this->createStub(ValetEnvWriter::class),
+            $hostMap ?? $this->createStub(ValetEnvWriter::class),
             $tracker
         );
     }
