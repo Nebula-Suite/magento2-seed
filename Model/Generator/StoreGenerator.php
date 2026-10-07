@@ -37,6 +37,12 @@ use Symfony\Component\Console\Output\OutputInterface;
  *    global; give the rate in config.json). The primary view (named, else the first) is where
  *    customers, orders and CMS attach.
  *
+ *  - Default view: `{default: true, locale?}` creates nothing. It resolves the run to the shop's
+ *    default website, group, view and that group's root category, so a demo installs into a clean
+ *    shop's default store view and the bare host serves it. The locale is written at that view's
+ *    scope and tracked, so teardown restores it. Theme and the rest of the view's presentation
+ *    belong to the activation section. Teardown never removes the default scope.
+ *
  * Runs first; populates the run's StoreContext so later phases target this scope. Idempotent by
  * entity code; everything is tracked for teardown. Profiles without a `store` section fall back to
  * the default store.
@@ -81,7 +87,47 @@ class StoreGenerator implements GeneratorInterface
             return;
         }
 
+        if (($store['default'] ?? false) === true) {
+            $this->generateDefault($context, $store, $output);
+            return;
+        }
+
         $this->generateSingle($context, $store, $output);
+    }
+
+    // ---------------------------------------------------------------- default view shape
+
+    /** @param array<string, mixed> $store */
+    private function generateDefault(RunContext $context, array $store, OutputInterface $output): void
+    {
+        $view = $this->storeManager->getDefaultStoreView();
+        $viewId = (int) $view->getId();
+        $websiteId = (int) $view->getWebsiteId();
+        $groupId = (int) $view->getStoreGroupId();
+        $locale = (string) ($store['locale'] ?? '');
+
+        if ($locale !== '') {
+            $path = 'general/locale/code';
+            $this->configWriter->save($path, $locale, ScopeInterface::SCOPE_STORES, $viewId);
+            $key = ScopeInterface::SCOPE_STORES . '/' . $viewId . '/' . $path;
+            $this->tracker->record(
+                $context->runId,
+                $context->profile->getCode(),
+                EntityTracker::TYPE_CONFIG,
+                $key,
+                $key
+            );
+        }
+
+        $context->setStore(new StoreContext(
+            $websiteId,
+            $groupId,
+            $viewId,
+            (int) $this->storeManager->getGroup($groupId)->getRootCategoryId(),
+            [$websiteId],
+            [$viewId => $locale]
+        ));
+        $output->writeln(sprintf('  <info>Default store view %d targeted; nothing created.</info>', $viewId));
     }
 
     // ---------------------------------------------------------------- topology shape
