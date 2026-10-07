@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Siteation\Seed\Model\Generator;
 
+use Magento\Catalog\Model\Product\Attribute\Source\Status;
+use Magento\Catalog\Model\Product\Visibility;
+use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory as ProductCollectionFactory;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Review\Model\RatingFactory;
 use Magento\Review\Model\Review;
@@ -41,7 +44,8 @@ class ReviewGenerator implements GeneratorInterface
         private readonly ReviewFactory $reviewFactory,
         private readonly RatingFactory $ratingFactory,
         private readonly ResourceConnection $resource,
-        private readonly EntityTracker $tracker
+        private readonly EntityTracker $tracker,
+        private readonly ProductCollectionFactory $productCollectionFactory
     ) {
     }
 
@@ -60,8 +64,11 @@ class ReviewGenerator implements GeneratorInterface
         }
 
         $profileCode = $context->profile->getCode();
-        $products = $this->tracker->entriesOfType($profileCode, EntityTracker::TYPE_PRODUCT);
+        $products = $this->reviewableProductIds($profileCode);
         $customers = $this->tracker->entriesOfType($profileCode, EntityTracker::TYPE_CUSTOMER);
+        $firstNames = $this->customerFirstNames($customers);
+        $titles = (array) ($config['titles'] ?? self::TITLES);
+        $bodies = (array) ($config['bodies'] ?? self::BODIES);
         if ($products === []) {
             $output->writeln('  <comment>No products to review.</comment>');
             return;
@@ -82,7 +89,7 @@ class ReviewGenerator implements GeneratorInterface
             }
 
             $random = $context->sub('review:' . $i);
-            $productId = (int) $products[$i % count($products)]['entity_id'];
+            $productId = $random->pick($products);
             $customerId = $customers !== [] && $i % 3 !== 2
                 ? (int) $customers[$i % count($customers)]['entity_id']
                 : null;
@@ -91,9 +98,9 @@ class ReviewGenerator implements GeneratorInterface
             $review->setEntityId($review->getEntityIdByCode(Review::ENTITY_PRODUCT_CODE))
                 ->setEntityPkValue($productId)
                 ->setStatusId($i % $pendingEvery === $pendingEvery - 1 ? Review::STATUS_PENDING : Review::STATUS_APPROVED)
-                ->setTitle($random->pick(self::TITLES))
-                ->setDetail($random->pick(self::BODIES))
-                ->setNickname($customerId !== null ? 'Customer ' . $customerId : 'Guest ' . ($i + 1))
+                ->setTitle($random->pick($titles))
+                ->setDetail($random->pick($bodies))
+                ->setNickname($firstNames[$customerId] ?? 'Guest ' . ($i + 1))
                 ->setCustomerId($customerId)
                 ->setStoreId($primaryView)
                 ->setStores($storeIds);
@@ -117,6 +124,51 @@ class ReviewGenerator implements GeneratorInterface
         }
 
         $output->writeln(sprintf('  <info>%d review(s), %d rating vote(s).</info>', $created, $votes));
+    }
+
+    /**
+     * The profile's tracked products a shopper can see, so no review lands on a configurable's
+     * hidden child or on a SKU the import never created.
+     *
+     * @return int[]
+     */
+    private function reviewableProductIds(string $profileCode): array
+    {
+        $tracked = array_filter(array_map(
+            'intval',
+            array_column($this->tracker->entriesOfType($profileCode, EntityTracker::TYPE_PRODUCT), 'entity_id')
+        ));
+        if ($tracked === []) {
+            return [];
+        }
+
+        $collection = $this->productCollectionFactory->create();
+        $collection->addFieldToFilter('entity_id', ['in' => array_values($tracked)])
+            ->addAttributeToFilter('status', Status::STATUS_ENABLED)
+            ->addAttributeToFilter('visibility', ['neq' => Visibility::VISIBILITY_NOT_VISIBLE]);
+        $ids = array_map('intval', $collection->getAllIds());
+        sort($ids);
+
+        return $ids;
+    }
+
+    /**
+     * @param array<int, array{entity_id:string, natural_key:string}> $customers
+     * @return array<int, string> customer id => first name
+     */
+    private function customerFirstNames(array $customers): array
+    {
+        if ($customers === []) {
+            return [];
+        }
+
+        $connection = $this->resource->getConnection();
+
+        return array_map('strval', $connection->fetchPairs(
+            $connection->select()
+                ->from($this->resource->getTableName('customer_entity'), ['entity_id', 'firstname'])
+                ->where('entity_id IN (?)', array_map('intval', array_column($customers, 'entity_id')))
+        ));
     }
 
     /**

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Siteation\Seed\Model\Generator;
 
 use Magento\Catalog\Api\ProductRepositoryInterface;
+use Magento\Catalog\Model\Product\Attribute\Source\Status;
 use Magento\Catalog\Model\Product\Visibility;
 use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory as ProductCollectionFactory;
+use Magento\CatalogInventory\Model\StockRegistryStorage;
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DataObjectFactory;
@@ -59,21 +61,34 @@ class OrderGenerator implements GeneratorInterface
         private readonly InvoiceItemCreationInterfaceFactory $invoiceItemFactory,
         private readonly ShipmentItemCreationInterfaceFactory $shipmentItemFactory,
         private readonly ShipmentTrackCreationInterfaceFactory $trackFactory,
-        private readonly CreditmemoItemCreationInterfaceFactory $creditmemoItemFactory
+        private readonly CreditmemoItemCreationInterfaceFactory $creditmemoItemFactory,
+        private readonly StockRegistryStorage $stockRegistryStorage
     ) {
     }
 
     /**
-     * Parcel carriers used for shipment tracking numbers. carrier_code "custom" keeps Magento from
-     * trying to reach a real carrier API for a status lookup.
+     * Parcel carriers used for shipment tracking numbers, by shipping country. carrier_code "custom"
+     * keeps Magento from trying to reach a real carrier API for a status lookup.
      *
-     * @var array<int, array{title:string, prefix:string}>
+     * @var array<string, array<int, array{title:string, prefix:string}>>
      */
     private const CARRIERS = [
-        ['title' => 'PostNL', 'prefix' => '3STBJG'],
-        ['title' => 'DHL Parcel', 'prefix' => 'JVGL0'],
-        ['title' => 'DPD', 'prefix' => '05490'],
-        ['title' => 'GLS', 'prefix' => 'ZX'],
+        'NL' => [
+            ['title' => 'PostNL', 'prefix' => '3STBJG'],
+            ['title' => 'DHL Parcel', 'prefix' => 'JVGL0'],
+            ['title' => 'DPD', 'prefix' => '05490'],
+            ['title' => 'GLS', 'prefix' => 'ZX'],
+        ],
+        'US' => [
+            ['title' => 'UPS', 'prefix' => '1Z9R5W'],
+            ['title' => 'FedEx', 'prefix' => '7749'],
+            ['title' => 'USPS', 'prefix' => '9400111'],
+        ],
+        'IE' => [
+            ['title' => 'An Post', 'prefix' => 'CE'],
+            ['title' => 'DPD Ireland', 'prefix' => '15501'],
+            ['title' => 'Fastway', 'prefix' => 'FW'],
+        ],
     ];
 
     public function label(): string
@@ -118,6 +133,8 @@ class OrderGenerator implements GeneratorInterface
 
         $random = $context->sub('orders');
         $created = 0;
+        $failures = [];
+        $lineSkips = [];
         $documents = [];
         $paymentMethods = (array) ($config['payment_methods'] ?? ['checkmo']);
 
@@ -131,13 +148,20 @@ class OrderGenerator implements GeneratorInterface
                     $customerIds,
                     $itemsRange,
                     $paymentMethods[$random->range(0, count($paymentMethods) - 1)],
-                    $random
+                    $random,
+                    $orderLineSkips
                 );
             } catch (\Throwable $e) {
+                $failures[] = $e->getMessage();
                 $output->writeln(sprintf('  <comment>Order %d not placed: %s</comment>', $i, $e->getMessage()));
                 continue;
+            } finally {
+                array_push($lineSkips, ...($orderLineSkips ?? []));
             }
             if ($order === null) {
+                $reason = $orderLineSkips === [] ? 'no line could be added' : implode('; ', array_unique($orderLineSkips));
+                $failures[] = $reason;
+                $output->writeln(sprintf('  <comment>Order %d not placed: %s</comment>', $i, $reason));
                 continue;
             }
 
@@ -174,16 +198,34 @@ class OrderGenerator implements GeneratorInterface
         }
 
         $output->writeln(sprintf(
-            '  <info>%d orders created (%s).</info>',
+            '  <info>%d/%d orders created (%s).</info>',
             $created,
+            $count,
             $summary === [] ? 'none' : implode(', ', $summary)
         ));
+
+        if ($failures !== []) {
+            $output->writeln(sprintf(
+                '  <comment>%d failed: %s</comment>',
+                count($failures),
+                $this->tally($failures)
+            ));
+        }
+
+        if ($lineSkips !== []) {
+            $output->writeln(sprintf(
+                '  <comment>%d lines skipped: %s</comment>',
+                count($lineSkips),
+                $this->tally($lineSkips)
+            ));
+        }
     }
 
     /**
      * @param int[] $productIds
      * @param int[] $customerIds
      * @param array<int,int> $itemsRange
+     * @param string[] $lineSkips filled with one reason per cart line that could not be added
      */
     private function placeOrder(
         RunContext $context,
@@ -191,8 +233,10 @@ class OrderGenerator implements GeneratorInterface
         array $customerIds,
         array $itemsRange,
         string $paymentMethod,
-        SeededRandom $random
+        SeededRandom $random,
+        ?array &$lineSkips = null
     ): ?Order {
+        $lineSkips = [];
         $storeCtx = $context->getStore();
         $store = $storeCtx !== null
             ? $this->storeManager->getStore($storeCtx->storeViewId)
@@ -209,6 +253,7 @@ class OrderGenerator implements GeneratorInterface
         $added = 0;
         for ($l = 0; $l < $lineCount; $l++) {
             $productId = $productIds[$random->range(0, count($productIds) - 1)];
+            $itemsBefore = $quote->getItemsCollection()->getItems();
             try {
                 // Force-reload: the catalog phase cached these instances pre-index (is_salable=false);
                 // the repository's per-request cache would otherwise hand back the stale, unsalable one.
@@ -217,13 +262,20 @@ class OrderGenerator implements GeneratorInterface
                 $request = $product->getTypeId() === 'configurable'
                     ? $this->buildBuyRequest($product, $qty, $random)
                     : $qty;
+                if ($request === null) {
+                    $lineSkips[] = 'configurable has no salable child';
+                    continue;
+                }
                 $result = $quote->addProduct($product, $request);
                 if (is_string($result)) {
+                    $lineSkips[] = (string) $result;
+                    $this->discardNewItems($quote, $itemsBefore);
                     continue; // addProduct returns an error string rather than throwing
                 }
                 $added++;
-            } catch (\Throwable) {
-                // skip unaddable product
+            } catch (\Throwable $e) {
+                $lineSkips[] = $e->getMessage();
+                $this->discardNewItems($quote, $itemsBefore);
             }
         }
         if ($added === 0) {
@@ -311,16 +363,16 @@ class OrderGenerator implements GeneratorInterface
                     false,
                     false,
                     null,
-                    $this->buildTracks($random)
+                    $this->buildTracks($orderId, $random)
                 );
                 return;
 
             case 'complete':
-                $this->shipOrder->execute($orderId, [], false, false, null, $this->buildTracks($random));
+                $this->shipOrder->execute($orderId, [], false, false, null, $this->buildTracks($orderId, $random));
                 return;
 
             case 'partially_refunded':
-                $this->shipOrder->execute($orderId, [], false, false, null, $this->buildTracks($random));
+                $this->shipOrder->execute($orderId, [], false, false, null, $this->buildTracks($orderId, $random));
                 $this->refundOrder->execute($orderId, $this->halfCreditmemoItems($orderId));
                 return;
 
@@ -426,9 +478,11 @@ class OrderGenerator implements GeneratorInterface
     /**
      * @return \Magento\Sales\Api\Data\ShipmentTrackCreationInterface[]
      */
-    private function buildTracks(SeededRandom $random): array
+    private function buildTracks(int $orderId, SeededRandom $random): array
     {
-        $carrier = self::CARRIERS[$random->range(0, count(self::CARRIERS) - 1)];
+        $country = (string) $this->orderRepository->get($orderId)->getShippingAddress()?->getCountryId();
+        $carriers = self::CARRIERS[$country] ?? self::CARRIERS['NL'];
+        $carrier = $carriers[$random->range(0, count($carriers) - 1)];
 
         $track = $this->trackFactory->create();
         $track->setCarrierCode('custom');
@@ -463,38 +517,108 @@ class OrderGenerator implements GeneratorInterface
         );
     }
 
-    /** @return int[] purchasable top-level products of this profile (configurables + standalone simples; not children) */
+    /**
+     * The profile's purchasable top level products: tracked (so a declared catalog with its own SKUs
+     * counts too), enabled, visible, and in stock. A configurable reads as out of stock when none of
+     * its children can be bought, so it drops out here instead of failing every add to cart.
+     *
+     * @return int[]
+     */
     private function orderableProductIds(string $profileCode): array
     {
+        $tracked = array_filter(array_map(
+            'intval',
+            array_column($this->tracker->entriesOfType($profileCode, EntityTracker::TYPE_PRODUCT), 'entity_id')
+        ));
+        if ($tracked === []) {
+            return [];
+        }
+
         $collection = $this->productCollectionFactory->create();
         $collection->addAttributeToSelect('visibility')
-            ->addFieldToFilter('sku', ['like' => 'sd-' . $profileCode . '-%'])
+            ->addFieldToFilter('entity_id', ['in' => array_values($tracked)])
             ->addFieldToFilter('type_id', ['in' => ['simple', 'configurable']])
+            ->addAttributeToFilter('status', Status::STATUS_ENABLED)
             ->addAttributeToFilter('visibility', ['neq' => Visibility::VISIBILITY_NOT_VISIBLE]);
+        $ids = array_map('intval', $collection->getAllIds());
+        if ($ids === []) {
+            return [];
+        }
 
-        return array_map('intval', $collection->getAllIds());
+        $connection = $this->resource->getConnection();
+        $inStock = array_map('intval', $connection->fetchCol(
+            $connection->select()
+                ->from($this->resource->getTableName('cataloginventory_stock_status'), ['product_id'])
+                ->where('product_id IN (?)', $ids)
+                ->where('stock_status = ?', 1)
+        ));
+        sort($inStock);
+
+        // An install without the legacy stock index has no rows here; addProduct still refuses
+        // unsalable products one by one.
+        return $inStock !== [] ? $inStock : $ids;
     }
 
     /**
-     * Build a configurable buy request choosing one seeded option per super attribute (every
-     * combination has a child because the catalog generates the full cartesian).
+     * Build a configurable buy request from one seeded salable child, so the chosen option values
+     * always exist as a product (an imported catalog need not carry the full cartesian).
      */
-    private function buildBuyRequest($product, int $qty, SeededRandom $random): \Magento\Framework\DataObject
+    private function buildBuyRequest($product, int $qty, SeededRandom $random): ?\Magento\Framework\DataObject
     {
+        /** @var \Magento\ConfigurableProduct\Model\Product\Type\Configurable $type */
+        $type = $product->getTypeInstance();
+        $children = array_values($type->getSalableUsedProducts($product));
+        if ($children === []) {
+            return null;
+        }
+        usort($children, static fn ($a, $b): int => (int) $a->getId() <=> (int) $b->getId());
+        $child = $children[$random->range(0, count($children) - 1)];
+
         $superAttribute = [];
-        foreach ($product->getExtensionAttributes()->getConfigurableProductOptions() as $option) {
-            $values = $option->getValues();
-            if ($values === []) {
-                continue;
-            }
-            $pick = $values[$random->range(0, count($values) - 1)];
-            $superAttribute[(int) $option->getAttributeId()] = (int) $pick->getValueIndex();
+        foreach ($type->getConfigurableAttributes($product) as $attribute) {
+            $code = (string) $attribute->getProductAttribute()->getAttributeCode();
+            $value = $child->getData($code)
+                ?? $child->getResource()->getAttributeRawValue((int) $child->getId(), $code, (int) $product->getStoreId());
+            $superAttribute[(int) $attribute->getAttributeId()] = (int) $value;
         }
 
         return $this->dataObjectFactory->create(['data' => [
             'qty' => $qty,
             'super_attribute' => $superAttribute,
         ]]);
+    }
+
+    /**
+     * Drop the lines a failed addProduct left behind. A configurable adds its parent line first and
+     * the stock check on the child can throw afterwards, which would otherwise leave a parent without
+     * its child row in the order.
+     *
+     * @param \Magento\Quote\Model\Quote $quote
+     * @param \Magento\Quote\Model\Quote\Item[] $itemsBefore the quote lines present before the add
+     */
+    private function discardNewItems($quote, array $itemsBefore): void
+    {
+        foreach ($quote->getItemsCollection()->getItems() as $item) {
+            if (!in_array($item, $itemsBefore, true)) {
+                $quote->deleteItem($item);
+            }
+        }
+    }
+
+    /**
+     * @param string[] $reasons
+     */
+    private function tally(array $reasons): string
+    {
+        $counts = array_count_values($reasons);
+        arsort($counts);
+        $parts = [];
+
+        foreach ($counts as $reason => $number) {
+            $parts[] = sprintf('%s (%d)', $reason, $number);
+        }
+
+        return implode('; ', $parts);
     }
 
     private function reindexSalability(): void
@@ -506,6 +630,10 @@ class OrderGenerator implements GeneratorInterface
                 // indexer not present (e.g. MSI disabled) — ignore
             }
         }
+
+        // The catalog phase read these products' stock items before they were saved, so the registry
+        // still holds empty ones and the child stock check of every configurable line would throw.
+        $this->stockRegistryStorage->clean();
     }
 
     private function profileHasOrders(string $profileCode): bool

@@ -78,14 +78,14 @@ sibling section files merged by `ProfileLoader`:
 | `categories.json` | nested tree of `{name, url_key, children?}`, each node optionally with `description`, `short_description`, `meta_title`, `meta_description`, `display_mode`, `include_in_menu` and `is_anchor` (both default true), `image`, `available_sort_by` (attribute codes, default `["position"]`) and `default_sort_by` (default `position`). `image` is a path inside the media archive; the file is copied to `pub/media/catalog/category` and removed again by `clean` unless it was already there. |
 | `products.json` | see below |
 | `images.json` | `{ tags: { <tag>: {provider, query, count} } }` |
-| `customers.json` | `{ count, group_id }` |
+| `customers.json` | `{ count, group_id, country? }`, see below |
 | `orders.json` | `{ count, items_per_order:[min,max], date_spread_days, payment_methods:[...], status_mix:{...}, bulk?:{count, items_per_order, status_mix} }` |
 | `store.json` | default view `{ default: true, locale? }` (creates nothing, theme goes in `activation.json`), single store `{ group_name, root_category_name, view_code, view_name, theme, locale, host }` or a topology `{ websites: [{code, name, currency?, groups: [{code, name, root_category_name?, views: [{code, name, locale, currency?, theme?, host?}]}]}], root_category_name, primary_view?, language_packs? }`. A group without its own `root_category_name` shares the profile root category (same catalog); one with it gets its own tree. `primary_view` is where customers, orders and CMS attach. See `profiles/nebula-qa/store.json`. |
 | `config.json` | `{ values: {<config/path>: value}, currency: {base?, default?, allow:[...], rates:{FROM:{TO:rate}}} }` |
 | `tax.json` | `{ rates:[{code,country,rate,class}], reduced_product_class?, reduced_product_share?, standard_rule?, reduced_rule? }` |
 | `cms.json` | `{ pages:[{identifier,title,content,content_heading?,layout?,meta_title?,meta_description?,meta_keywords?,translations?}], blocks:[{identifier,title,content,translations?}] }`. `translations` maps a locale to overriding fields; views are grouped by locale and each translated locale gets its own row. |
 | `translations.json` | per-locale word maps for product names (`catalog_words`), category names (`categories`) and description templates (`descriptions`, `%name%` placeholder). Written as store-view attribute values by the translations phase. |
-| `extras.json` | the grid fillers: `customer_groups`, `sales_extras` (transactions, gift messages), `engagement` (wishlists, compare, price alerts), `reviews`, `abandoned_carts`, `newsletter`, `marketing` (cart rules, deterministic coupons, catalog rules), `msi` (extra sources, never stock-linked), `search` (terms, zero-result terms, synonyms), `sitemap`, `variables`, `integrations`, `media_assets`, `admin` (roles always get the TFA resource; users get their password rewritten every run), `email_templates` (overrides assigned per view), `product_types` (virtual, downloadable, grouped, bundle, composed from the profile's simples), `widgets`. Every phase skips when its key is absent. See `profiles/nebula-qa/extras.json`. |
+| `extras.json` | the grid fillers: `customer_groups`, `sales_extras` (transactions, gift messages), `engagement` (wishlists, compare, price alerts), `reviews` (`{count, pending_share, titles?, bodies?}`, on the profile's visible products), `abandoned_carts`, `newsletter`, `marketing` (cart rules, deterministic coupons, catalog rules), `msi` (extra sources, never stock-linked), `search` (terms, zero-result terms, synonyms), `sitemap`, `variables`, `integrations`, `media_assets`, `admin` (roles always get the TFA resource; users get their password rewritten every run), `email_templates` (overrides assigned per view), `product_types` (virtual, downloadable, grouped, bundle, composed from the profile's simples), `widgets`. Every phase skips when its key is absent. See `profiles/nebula-qa/extras.json`. |
 
 ### config.json
 
@@ -131,6 +131,19 @@ Reduced rates without that class are skipped rather than silently stacked.
 Only products this profile created are re-classed; the tracker is the source of truth, so other
 catalogs on a shared install keep their own tax classes.
 
+### customers.json
+
+```json
+{ "count": 50, "group_id": 1, "country": "US" }
+```
+
+`country` sets the country of every customer's default address, and with it the name pool, street,
+city, postcode and phone format. Without it the store view's `general/country/default` is used.
+Pools exist for `NL`, `US` (with a state, so the region id Magento requires is filled) and `IE` (Eircode
+and county); any other country logs a notice and gets `NL` addresses, since Magento validates the
+region of some countries. The address must be in the store's allowed countries, or the customer is
+skipped. Orders copy the customer's address, so orders follow the same country.
+
 ### orders.json
 
 `status_mix` is a weighted vocabulary — weights are relative, so the same proportions hold at any
@@ -158,10 +171,17 @@ under `processing`.
 
 `payment_methods` picks per order from the offline methods you list (`checkmo`, `banktransfer`,
 `cashondelivery`, `purchaseorder`). Purchase order gets a generated `po_number`, which it refuses to
-validate without.
+validate without. Each method must be active for the store view (`payment/<method>/active`; only
+`checkmo` is on in a stock install), or the orders that draw it are not placed.
 
-Shipments carry a tracking number from a seeded parcel carrier (PostNL, DHL Parcel, DPD, GLS) under
-`carrier_code: custom`, so Magento never tries to reach a real carrier API for a status lookup.
+Shipments carry a tracking number from a seeded parcel carrier for the shipping country (NL and
+the fallback: PostNL, DHL Parcel, DPD, GLS; US: UPS, FedEx, USPS; IE: An Post, DPD Ireland, Fastway)
+under `carrier_code: custom`, so Magento never tries to reach a real carrier API for a status lookup.
+
+Orders pick from the products this profile tracks (generated or declared, whatever their SKUs), top
+level only, enabled, visible and in stock. A configurable is ordered through one of its salable
+children, so a parent whose children are all out of stock is never picked, and an imported catalog
+without the full option cartesian still orders cleanly.
 
 Two honesty notes:
 

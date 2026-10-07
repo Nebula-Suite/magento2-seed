@@ -38,7 +38,8 @@
     },
     "customers": {
         "count": 12,
-        "group_id": 1
+        "group_id": 1,
+        "country": "NL"
     },
     "orders": {
         "count": 30,
