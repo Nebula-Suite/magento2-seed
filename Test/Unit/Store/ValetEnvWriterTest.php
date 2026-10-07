@@ -77,6 +77,25 @@ PHP);
         $this->assertSame(['other.shop'], array_keys(include $root . '/.valet-env.php'));
     }
 
+    public function testWebsiteAndCommentedEntriesSurvive(): void
+    {
+        $root = $this->tempDir();
+        $this->writeFile($root . '/.valet-env.php', <<<'PHP'
+<?php
+return [
+    'a.shop' => ['MAGE_RUN_CODE' => 'base', 'MAGE_RUN_TYPE' => 'website'],
+    'b.shop' => ['MAGE_RUN_CODE' => 'gone', 'MAGE_RUN_TYPE' => 'website'],
+    // 'c.shop' => ['MAGE_RUN_CODE' => 'gone', 'MAGE_RUN_TYPE' => 'store'],
+];
+PHP);
+
+        $this->writer($root, [], [], ['base'])->rebuild();
+
+        $written = (string) file_get_contents($root . '/.valet-env.php');
+        $this->assertSame(['a.shop'], array_keys(include $root . '/.valet-env.php'));
+        $this->assertStringContainsString("// 'c.shop'", $written);
+    }
+
     public function testWithoutOptInNothingIsWritten(): void
     {
         $root = $this->tempDir();
@@ -89,8 +108,9 @@ PHP);
     /**
      * @param array<int, array{code: string, value: string}> $storeRows store views with their own base URL
      * @param string[] $liveCodes codes of all existing store views, besides those in $storeRows
+     * @param string[] $websiteCodes codes of all existing websites
      */
-    private function writer(string $root, array $storeRows, array $liveCodes = []): ValetEnvWriter
+    private function writer(string $root, array $storeRows, array $liveCodes = [], array $websiteCodes = []): ValetEnvWriter
     {
         $select = $this->createStub(Select::class);
         $select->method('from')->willReturnSelf();
@@ -101,7 +121,10 @@ PHP);
         $connection->method('select')->willReturn($select);
         $connection->method('quote')->willReturnArgument(0);
         $connection->method('fetchAll')->willReturn($storeRows);
-        $connection->method('fetchCol')->willReturn(array_merge($liveCodes, array_column($storeRows, 'code')));
+        $connection->method('fetchCol')->willReturnOnConsecutiveCalls(
+            array_merge($liveCodes, array_column($storeRows, 'code')),
+            $websiteCodes
+        );
 
         $resource = $this->createStub(ResourceConnection::class);
         $resource->method('getConnection')->willReturn($connection);

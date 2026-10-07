@@ -68,7 +68,13 @@ class ValetEnvWriter
             }
         }
 
-        $liveCodes = array_map('strval', $connection->fetchCol($connection->select()->from($storeTable, ['code'])));
+        $liveCodes = [
+            'store' => array_map('strval', $connection->fetchCol($connection->select()->from($storeTable, ['code']))),
+            'website' => array_map(
+                'strval',
+                $connection->fetchCol($connection->select()->from($this->resource->getTableName('store_website'), ['code']))
+            ),
+        ];
 
         $this->write($env, $liveCodes);
     }
@@ -87,10 +93,10 @@ class ValetEnvWriter
     /**
      * Merges the store entries into the existing file so hand-made entries and comments survive.
      * An entry for a site key is replaced in place, new keys go before the closing bracket.
-     * One line entries that run a store view which no longer exists are dropped, as they 500 the host.
+     * One line entries that run a store view or website which no longer exists are dropped, as they 500 the host.
      *
      * @param array<string, string> $env  site key => store view code
-     * @param string[] $liveCodes  codes of every existing store view
+     * @param array{store: string[], website: string[]} $liveCodes  codes of every existing run code, by run type
      */
     private function write(array $env, array $liveCodes): void
     {
@@ -125,15 +131,17 @@ class ValetEnvWriter
     }
 
     /**
-     * @param string[] $liveCodes
+     * @param array{store: string[], website: string[]} $liveCodes
      */
     private function pruneRemovedViews(string $contents, array $liveCodes): string
     {
-        $pattern = '/^[ \t]*[^\n=]+=>\s*\[\s*\'MAGE_RUN_CODE\'\s*=>\s*\'([^\']*)\'.*,[ \t]*\R/m';
+        $pattern = '/^[ \t]*\'[^\']*\'\s*=>\s*\[\s*\'MAGE_RUN_CODE\'\s*=>\s*\'([^\']*)\'(?:,\s*\'MAGE_RUN_TYPE\'\s*=>\s*\'(\w+)\')?.*,[ \t]*\R/m';
 
         return (string) preg_replace_callback(
             $pattern,
-            static fn(array $m): string => in_array($m[1], $liveCodes, true) ? $m[0] : '',
+            static fn(array $m): string => in_array($m[1], $liveCodes[($m[2] ?? '') === 'website' ? 'website' : 'store'], true)
+                ? $m[0]
+                : '',
             $contents
         );
     }
