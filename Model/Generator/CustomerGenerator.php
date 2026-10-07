@@ -8,8 +8,12 @@ use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Customer\Api\Data\AddressInterfaceFactory;
 use Magento\Customer\Api\Data\CustomerInterfaceFactory;
 use Magento\Customer\Api\Data\RegionInterfaceFactory;
+use Magento\Directory\Model\RegionFactory as DirectoryRegionFactory;
+use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Encryption\EncryptorInterface;
+use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreManagerInterface;
+use Siteation\Seed\Model\Customer\AddressPool;
 use Siteation\Seed\Model\Random\SeededRandom;
 use Siteation\Seed\Model\Run\RunContext;
 use Siteation\Seed\Model\Tracking\EntityTracker;
@@ -25,15 +29,6 @@ class CustomerGenerator implements GeneratorInterface
     private const PASSWORD = 'Sample123!';
     private const DOMAIN = '@sample.test';
 
-    private const FIRST_NAMES = ['Emma', 'Liam', 'Olivia', 'Noah', 'Ava', 'Lucas', 'Sophie', 'Daan',
-        'Mila', 'Finn', 'Julia', 'Sem', 'Nora', 'Luca', 'Saar', 'Bram', 'Lina', 'Tess', 'Adam', 'Eva'];
-    private const LAST_NAMES = ['Jansen', 'DeVries', 'Bakker', 'Visser', 'Smit', 'Meijer', 'Mulder',
-        'Bos', 'Vos', 'Peters', 'Hendriks', 'Dijkstra', 'Brouwer', 'King', 'Carter', 'Reed'];
-    private const CITIES = ['Amsterdam', 'Rotterdam', 'Utrecht', 'Eindhoven', 'Haarlem', 'Delft',
-        'Leiden', 'Groningen'];
-    private const STREETS = ['Kerkstraat', 'Dorpsstraat', 'Hoofdweg', 'Molenpad', 'Stationsweg',
-        'Lindenlaan', 'Parkweg'];
-
     public function __construct(
         private readonly CustomerInterfaceFactory $customerFactory,
         private readonly AddressInterfaceFactory $addressFactory,
@@ -41,7 +36,10 @@ class CustomerGenerator implements GeneratorInterface
         private readonly CustomerRepositoryInterface $customerRepository,
         private readonly EncryptorInterface $encryptor,
         private readonly StoreManagerInterface $storeManager,
-        private readonly EntityTracker $tracker
+        private readonly EntityTracker $tracker,
+        private readonly ScopeConfigInterface $scopeConfig,
+        private readonly DirectoryRegionFactory $directoryRegionFactory,
+        private readonly AddressPool $addressPool
     ) {
     }
 
@@ -65,14 +63,14 @@ class CustomerGenerator implements GeneratorInterface
         $storeId = $store !== null ? $store->storeViewId : (int) $this->storeManager->getStore()->getId();
         $profileCode = $context->profile->getCode();
         $passwordHash = $this->encryptor->getHash(self::PASSWORD, true);
+        $country = $this->country($config, $storeId, $output);
 
         $created = 0;
         for ($i = 1; $i <= $count; $i++) {
             // Per-customer sub-stream: each customer's draws are independent, so skipping an existing
             // one (idempotency) never desyncs the names/emails of the others.
             $random = $context->sub('customer:' . $i);
-            $first = $random->pick(self::FIRST_NAMES);
-            $last = $random->pick(self::LAST_NAMES);
+            ['firstname' => $first, 'lastname' => $last] = $this->addressPool->name($country, $random);
             $email = strtolower(sprintf('%s.%s.%d', $first, $last, $i)) . self::DOMAIN;
 
             if ($this->tracker->findEntityId($profileCode, EntityTracker::TYPE_CUSTOMER, $email) !== null) {
@@ -86,7 +84,7 @@ class CustomerGenerator implements GeneratorInterface
                 ->setEmail($email)
                 ->setFirstname($first)
                 ->setLastname($last);
-            $customer->setAddresses([$this->buildAddress($first, $last, $random)]);
+            $customer->setAddresses([$this->buildAddress($first, $last, $country, $random)]);
 
             try {
                 $saved = $this->customerRepository->save($customer, $passwordHash);
@@ -109,25 +107,64 @@ class CustomerGenerator implements GeneratorInterface
         $output->writeln(sprintf('  <info>%d customers created (password %s).</info>', $created, self::PASSWORD));
     }
 
-    private function buildAddress(string $first, string $last, SeededRandom $random)
+    /**
+     * The profile's `country`, else the store's default country. Without a pool of its own a country
+     * falls back to the default pools, so the addresses stay valid for Magento.
+     *
+     * @param array<string, mixed> $config
+     */
+    private function country(array $config, int $storeId, OutputInterface $output): string
     {
-        // Netherlands: region not required, so no region-id fragility.
+        $country = strtoupper((string) ($config['country'] ?? $this->scopeConfig->getValue(
+            'general/country/default',
+            ScopeInterface::SCOPE_STORE,
+            $storeId
+        )));
+        if (!$this->addressPool->supports($country)) {
+            $output->writeln(sprintf(
+                '  <comment>No address pool for country "%s"; using %s addresses.</comment>',
+                $country,
+                AddressPool::DEFAULT_COUNTRY
+            ));
+
+            return AddressPool::DEFAULT_COUNTRY;
+        }
+
+        return $country;
+    }
+
+    private function buildAddress(string $first, string $last, string $country, SeededRandom $random)
+    {
+        $data = $this->addressPool->address($country, $random);
         $address = $this->addressFactory->create();
         $address->setFirstname($first)
             ->setLastname($last)
-            ->setStreet([$random->pick(self::STREETS) . ' ' . $random->range(1, 240)])
-            ->setCity($random->pick(self::CITIES))
-            ->setPostcode(sprintf('%04d %s%s', $random->range(1000, 9999), $this->letter($random), $this->letter($random)))
-            ->setCountryId('NL')
-            ->setTelephone(sprintf('06%08d', $random->range(10000000, 99999999)))
+            ->setStreet([$data['street']])
+            ->setCity($data['city'])
+            ->setPostcode($data['postcode'])
+            ->setCountryId($country)
+            ->setTelephone($data['telephone'])
             ->setIsDefaultBilling(true)
             ->setIsDefaultShipping(true);
 
-        return $address;
-    }
+        $region = $this->directoryRegionFactory->create();
+        if ($data['region_code'] !== null) {
+            $region->loadByCode($data['region_code'], $country);
+        } elseif ($data['region'] !== null) {
+            $region->loadByName($data['region'], $country);
+        }
+        if ($region->getId()) {
+            $address->setRegionId((int) $region->getId())
+                ->setRegion(
+                    $this->regionFactory->create()
+                        ->setRegionId((int) $region->getId())
+                        ->setRegionCode((string) $region->getData('code'))
+                        ->setRegion((string) $region->getName())
+                );
+        } elseif ($data['region'] !== null) {
+            $address->setRegion($this->regionFactory->create()->setRegion($data['region']));
+        }
 
-    private function letter(SeededRandom $random): string
-    {
-        return chr($random->range(65, 90)); // A-Z
+        return $address;
     }
 }
