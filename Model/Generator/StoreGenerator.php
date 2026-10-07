@@ -127,6 +127,8 @@ class StoreGenerator implements GeneratorInterface
             [$websiteId],
             [$viewId => $locale]
         ));
+        // A default profile owns no subdomain; drop run codes an earlier profile left for views that are gone.
+        $this->hostMap->rebuild();
         $output->writeln(sprintf('  <info>Default store view %d targeted; nothing created.</info>', $viewId));
     }
 
