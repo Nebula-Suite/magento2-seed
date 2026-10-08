@@ -7,29 +7,48 @@ on:
 
 jobs:
   lint:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, nebula]
     strategy:
       matrix:
         php: ['8.3', '8.4']
     steps:
       - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ matrix.php }}
+      - name: Setup PHP ${{ matrix.php }}
+        # Not shivammathur/setup-php: on a macOS runner it shells out to Homebrew and hung for
+        # 19 minutes in nebula-frontend. PHP comes from the box's Cellar, so adding a matrix
+        # leg needs `brew install php@X` on the runner first.
+        run: |
+          BREW_PHP="/opt/homebrew/opt/php@${{ matrix.php }}/bin"
+          if [ ! -x "$BREW_PHP/php" ]; then
+            echo "::error::php@${{ matrix.php }} is not installed on this runner. Run 'brew install php@${{ matrix.php }}'."
+            exit 1
+          fi
+          echo "$BREW_PHP" >> "$GITHUB_PATH"
+      - name: Show the runner and interpreter in use
+        run: echo "runner=$RUNNER_NAME" && php -v && composer --version
       - run: composer validate
       - run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 -P4 php -l
 
   unit:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, nebula]
     strategy:
       matrix:
         php: ['8.3', '8.4']
     steps:
       - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ matrix.php }}
-          coverage: none
+      - name: Setup PHP ${{ matrix.php }}
+        # Not shivammathur/setup-php: on a macOS runner it shells out to Homebrew and hung for
+        # 19 minutes in nebula-frontend. PHP comes from the box's Cellar, so adding a matrix
+        # leg needs `brew install php@X` on the runner first.
+        run: |
+          BREW_PHP="/opt/homebrew/opt/php@${{ matrix.php }}/bin"
+          if [ ! -x "$BREW_PHP/php" ]; then
+            echo "::error::php@${{ matrix.php }} is not installed on this runner. Run 'brew install php@${{ matrix.php }}'."
+            exit 1
+          fi
+          echo "$BREW_PHP" >> "$GITHUB_PATH"
+      - name: Show the runner and interpreter in use
+        run: echo "runner=$RUNNER_NAME" && php -v && composer --version
       # The Mage-OS mirror serves magento/* without repo.magento.com credentials.
       - run: composer config repositories.mage-os composer https://mirror.mage-os.org/
       - run: composer update --no-plugins --no-interaction --no-progress
