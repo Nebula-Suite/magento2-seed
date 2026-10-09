@@ -225,12 +225,20 @@ distinct values, default 3), `second_category_share` (fraction of products also 
 leaf category) and `large_category` (`{url_key, share}`: one leaf category receives that share of all
 products, the rest spread evenly). Output is deterministic for a profile, seed and count. When the
 catalogue is in, the event `siteation_seed_bulk_products_imported` (`context`, `count`) fires, the
-hook for phases that need the grown catalogue, such as smart categories. Measured on a dev
+hook for phases that need the grown catalogue. Measured on a dev
 install with the query log off: about 400 products per second to import, so 100k takes roughly five
 minutes. With `db_logger` on in `app/etc/env.php` (`include_stacktrace`, `log_everything`) the same
 import runs at about 10 per second and floods `var/debug/db.log`; turn it off first. Reindexing 100k
 products is slow: pass `--no-reindex` and run the indexers yourself. `seed:clean` removes products one
 by one through the product repository, about 60 per second, so 100k takes roughly half an hour.
+
+Category scale: a category in `categories.json` may carry `"match": {"<attribute code>": "<option label>"}`
+(select or multiselect attributes of the bulk products, options as declared in `attributes.json`). Such a
+category takes no share of the spread. A product joins it when it carries every listed value, so membership
+is a pure function of the product's attributes, the same set a rule on that category would select. The
+`bench` profile declares 200 of them under "Scale" (30 brands, 12 materials, 40 features and 118 brand and
+material pairs). Once the catalogue is in, the event `siteation_seed_category_scale_imported` (`context`,
+`categories`: url_key to match) fires, the hook for writing rules onto them.
 
 Magento's import accepts jpg, jpeg, gif and png only. When the CSV references `.webp` images, the seed
 converts each one to JPEG (PNG when the file declares alpha) in `var/seed-import-<run>/`, rewrites the

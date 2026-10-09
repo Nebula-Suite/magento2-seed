@@ -26,12 +26,20 @@ use Symfony\Component\Console\Output\OutputInterface;
  * Each chunk is written as its own CSV under var/ and imported by {@see DeclaredProductImporter}, so
  * tracking, guards and teardown are the declared mode's. Products have no images.
  *
+ * A category node in categories.json may carry `"match": {"<attribute code>": "<option label>"}`. Such a
+ * category-scale category takes no share of the spread above: a product joins it when it carries every
+ * listed value (a multiselect matches when the value is one of its picks). Membership is therefore a
+ * pure function of the product's attributes, which is what a rule on that category would select.
+ *
  * Fires `siteation_seed_bulk_products_imported` (context, count) once the catalog is in, the hook for
- * phases that hang on the grown catalog.
+ * phases that hang on the grown catalog. When category-scale categories exist it then fires
+ * `siteation_seed_category_scale_imported` (context, categories: url_key => match), the hook for writing
+ * rules onto them.
  */
 class BulkProductImporter
 {
     public const EVENT_IMPORTED = 'siteation_seed_bulk_products_imported';
+    public const EVENT_SCALE_IMPORTED = 'siteation_seed_category_scale_imported';
 
     private const DEFAULT_CHUNK = 5000;
     private const WORK_DIR_PREFIX = 'seed-bulk-';
@@ -96,6 +104,11 @@ class BulkProductImporter
         }
 
         $this->eventManager->dispatch(self::EVENT_IMPORTED, ['context' => $context, 'count' => $imported]);
+
+        $scale = array_column($this->scaleCategories($context->profile->getCategories(), $rootName), 'match', 'url_key');
+        if ($scale !== []) {
+            $this->eventManager->dispatch(self::EVENT_SCALE_IMPORTED, ['context' => $context, 'categories' => $scale]);
+        }
     }
 
     /**
@@ -126,6 +139,7 @@ class BulkProductImporter
         $set = (string) ($config['attribute_set'] ?? 'Default');
         $code = $profile->getCode();
         $paths = array_values($leaves);
+        $scale = $this->scaleCategories($profile->getCategories(), $rootName);
 
         for ($i = 1; $i <= $count; $i++) {
             $primary = $this->weightedIndex($random, $weights);
@@ -160,6 +174,8 @@ class BulkProductImporter
             foreach ($multis as $attribute) {
                 $row[$attribute] = implode(',', $this->pickMany($random, $options[$attribute], $random->range(1, $multiMax)));
             }
+
+            $row['categories'] = implode(',', array_merge($categories, $this->matchingScaleCategories($scale, $row)));
 
             yield $row;
         }
@@ -219,6 +235,9 @@ class BulkProductImporter
         $leaves = [];
         foreach ($nodes as $node) {
             $namePath = ($parentPath !== '' ? $parentPath : $rootName) . '/' . (string) ($node['name'] ?? '');
+            if (!empty($node['match'])) {
+                continue;
+            }
             if (is_array($node['children'] ?? null) && $node['children'] !== []) {
                 $leaves += $this->leafPaths($node['children'], $rootName, $namePath);
             } else {
@@ -227,6 +246,52 @@ class BulkProductImporter
         }
 
         return $leaves;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $nodes
+     * @param string $rootName
+     * @param string $parentPath
+     * @return array<int, array{url_key: string, path: string, match: array<string, string>}>
+     */
+    private function scaleCategories(array $nodes, string $rootName, string $parentPath = ''): array
+    {
+        $found = [];
+        foreach ($nodes as $node) {
+            $namePath = ($parentPath !== '' ? $parentPath : $rootName) . '/' . (string) ($node['name'] ?? '');
+            if (!empty($node['match'])) {
+                $found[] = [
+                    'url_key' => (string) ($node['url_key'] ?? $namePath),
+                    'path' => $namePath,
+                    'match' => array_map('strval', (array) $node['match']),
+                ];
+            }
+            if (is_array($node['children'] ?? null)) {
+                $found = array_merge($found, $this->scaleCategories($node['children'], $rootName, $namePath));
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * @param array<int, array{url_key: string, path: string, match: array<string, string>}> $scale
+     * @param array<string, string> $row
+     * @return string[] category paths of the scale categories the row's attribute values satisfy
+     */
+    private function matchingScaleCategories(array $scale, array $row): array
+    {
+        $paths = [];
+        foreach ($scale as $category) {
+            foreach ($category['match'] as $code => $label) {
+                if (!in_array($label, explode(',', $row[$code] ?? ''), true)) {
+                    continue 2;
+                }
+            }
+            $paths[] = $category['path'];
+        }
+
+        return $paths;
     }
 
     /**

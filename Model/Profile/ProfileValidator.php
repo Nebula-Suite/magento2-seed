@@ -215,9 +215,39 @@ class ProfileValidator
             }
         }
 
+        $this->validateCategoryScale($profile, $products, $errors);
+
         $anchor = (string) ($products['large_category']['url_key'] ?? '');
         if ($anchor !== '' && !in_array($anchor, $leafKeys, true)) {
             $errors[] = sprintf('products.large_category references "%s", which is not a leaf category url_key.', $anchor);
+        }
+    }
+
+    /**
+     * A category's "match" may only use the bulk mode's select and multiselect attributes, with declared options.
+     *
+     * @param array<string, mixed> $products
+     * @param string[] $errors
+     */
+    private function validateCategoryScale(Profile $profile, array $products, array &$errors): void
+    {
+        $options = [];
+        foreach ((array) ($profile->getAttributes()['definitions'] ?? []) as $definition) {
+            $options[(string) ($definition['code'] ?? '')] = array_map(
+                static fn (mixed $option): string => is_array($option) ? (string) ($option['label'] ?? '') : (string) $option,
+                (array) ($definition['options'] ?? [])
+            );
+        }
+        $usable = array_merge((array) ($products['select_attributes'] ?? []), (array) ($products['multiselect_attributes'] ?? []));
+
+        foreach ($this->flattenCategories($profile->getCategories()) as $path => $category) {
+            foreach ((array) ($category['match'] ?? []) as $code => $label) {
+                if (!in_array((string) $code, $usable, true)) {
+                    $errors[] = sprintf('Category %s matches on "%s", which is not a select or multiselect attribute of the bulk products.', $path, $code);
+                } elseif (!in_array((string) $label, $options[(string) $code] ?? [], true)) {
+                    $errors[] = sprintf('Category %s matches "%s" on "%s", which is not a declared option.', $path, $label, $code);
+                }
+            }
         }
     }
 
