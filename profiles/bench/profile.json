@@ -193,6 +193,1530 @@
                     "url_key": "bench-bags"
                 }
             ]
+        },
+        {
+            "name": "Scale",
+            "url_key": "bench-scale",
+            "children": [
+                {
+                    "name": "Brand 01",
+                    "url_key": "bench-scale-001",
+                    "match": {
+                        "bench_brand": "Brand 01"
+                    }
+                },
+                {
+                    "name": "Brand 02",
+                    "url_key": "bench-scale-002",
+                    "match": {
+                        "bench_brand": "Brand 02"
+                    }
+                },
+                {
+                    "name": "Brand 03",
+                    "url_key": "bench-scale-003",
+                    "match": {
+                        "bench_brand": "Brand 03"
+                    }
+                },
+                {
+                    "name": "Brand 04",
+                    "url_key": "bench-scale-004",
+                    "match": {
+                        "bench_brand": "Brand 04"
+                    }
+                },
+                {
+                    "name": "Brand 05",
+                    "url_key": "bench-scale-005",
+                    "match": {
+                        "bench_brand": "Brand 05"
+                    }
+                },
+                {
+                    "name": "Brand 06",
+                    "url_key": "bench-scale-006",
+                    "match": {
+                        "bench_brand": "Brand 06"
+                    }
+                },
+                {
+                    "name": "Brand 07",
+                    "url_key": "bench-scale-007",
+                    "match": {
+                        "bench_brand": "Brand 07"
+                    }
+                },
+                {
+                    "name": "Brand 08",
+                    "url_key": "bench-scale-008",
+                    "match": {
+                        "bench_brand": "Brand 08"
+                    }
+                },
+                {
+                    "name": "Brand 09",
+                    "url_key": "bench-scale-009",
+                    "match": {
+                        "bench_brand": "Brand 09"
+                    }
+                },
+                {
+                    "name": "Brand 10",
+                    "url_key": "bench-scale-010",
+                    "match": {
+                        "bench_brand": "Brand 10"
+                    }
+                },
+                {
+                    "name": "Brand 11",
+                    "url_key": "bench-scale-011",
+                    "match": {
+                        "bench_brand": "Brand 11"
+                    }
+                },
+                {
+                    "name": "Brand 12",
+                    "url_key": "bench-scale-012",
+                    "match": {
+                        "bench_brand": "Brand 12"
+                    }
+                },
+                {
+                    "name": "Brand 13",
+                    "url_key": "bench-scale-013",
+                    "match": {
+                        "bench_brand": "Brand 13"
+                    }
+                },
+                {
+                    "name": "Brand 14",
+                    "url_key": "bench-scale-014",
+                    "match": {
+                        "bench_brand": "Brand 14"
+                    }
+                },
+                {
+                    "name": "Brand 15",
+                    "url_key": "bench-scale-015",
+                    "match": {
+                        "bench_brand": "Brand 15"
+                    }
+                },
+                {
+                    "name": "Brand 16",
+                    "url_key": "bench-scale-016",
+                    "match": {
+                        "bench_brand": "Brand 16"
+                    }
+                },
+                {
+                    "name": "Brand 17",
+                    "url_key": "bench-scale-017",
+                    "match": {
+                        "bench_brand": "Brand 17"
+                    }
+                },
+                {
+                    "name": "Brand 18",
+                    "url_key": "bench-scale-018",
+                    "match": {
+                        "bench_brand": "Brand 18"
+                    }
+                },
+                {
+                    "name": "Brand 19",
+                    "url_key": "bench-scale-019",
+                    "match": {
+                        "bench_brand": "Brand 19"
+                    }
+                },
+                {
+                    "name": "Brand 20",
+                    "url_key": "bench-scale-020",
+                    "match": {
+                        "bench_brand": "Brand 20"
+                    }
+                },
+                {
+                    "name": "Brand 21",
+                    "url_key": "bench-scale-021",
+                    "match": {
+                        "bench_brand": "Brand 21"
+                    }
+                },
+                {
+                    "name": "Brand 22",
+                    "url_key": "bench-scale-022",
+                    "match": {
+                        "bench_brand": "Brand 22"
+                    }
+                },
+                {
+                    "name": "Brand 23",
+                    "url_key": "bench-scale-023",
+                    "match": {
+                        "bench_brand": "Brand 23"
+                    }
+                },
+                {
+                    "name": "Brand 24",
+                    "url_key": "bench-scale-024",
+                    "match": {
+                        "bench_brand": "Brand 24"
+                    }
+                },
+                {
+                    "name": "Brand 25",
+                    "url_key": "bench-scale-025",
+                    "match": {
+                        "bench_brand": "Brand 25"
+                    }
+                },
+                {
+                    "name": "Brand 26",
+                    "url_key": "bench-scale-026",
+                    "match": {
+                        "bench_brand": "Brand 26"
+                    }
+                },
+                {
+                    "name": "Brand 27",
+                    "url_key": "bench-scale-027",
+                    "match": {
+                        "bench_brand": "Brand 27"
+                    }
+                },
+                {
+                    "name": "Brand 28",
+                    "url_key": "bench-scale-028",
+                    "match": {
+                        "bench_brand": "Brand 28"
+                    }
+                },
+                {
+                    "name": "Brand 29",
+                    "url_key": "bench-scale-029",
+                    "match": {
+                        "bench_brand": "Brand 29"
+                    }
+                },
+                {
+                    "name": "Brand 30",
+                    "url_key": "bench-scale-030",
+                    "match": {
+                        "bench_brand": "Brand 30"
+                    }
+                },
+                {
+                    "name": "Material 01",
+                    "url_key": "bench-scale-031",
+                    "match": {
+                        "bench_material": "Material 01"
+                    }
+                },
+                {
+                    "name": "Material 02",
+                    "url_key": "bench-scale-032",
+                    "match": {
+                        "bench_material": "Material 02"
+                    }
+                },
+                {
+                    "name": "Material 03",
+                    "url_key": "bench-scale-033",
+                    "match": {
+                        "bench_material": "Material 03"
+                    }
+                },
+                {
+                    "name": "Material 04",
+                    "url_key": "bench-scale-034",
+                    "match": {
+                        "bench_material": "Material 04"
+                    }
+                },
+                {
+                    "name": "Material 05",
+                    "url_key": "bench-scale-035",
+                    "match": {
+                        "bench_material": "Material 05"
+                    }
+                },
+                {
+                    "name": "Material 06",
+                    "url_key": "bench-scale-036",
+                    "match": {
+                        "bench_material": "Material 06"
+                    }
+                },
+                {
+                    "name": "Material 07",
+                    "url_key": "bench-scale-037",
+                    "match": {
+                        "bench_material": "Material 07"
+                    }
+                },
+                {
+                    "name": "Material 08",
+                    "url_key": "bench-scale-038",
+                    "match": {
+                        "bench_material": "Material 08"
+                    }
+                },
+                {
+                    "name": "Material 09",
+                    "url_key": "bench-scale-039",
+                    "match": {
+                        "bench_material": "Material 09"
+                    }
+                },
+                {
+                    "name": "Material 10",
+                    "url_key": "bench-scale-040",
+                    "match": {
+                        "bench_material": "Material 10"
+                    }
+                },
+                {
+                    "name": "Material 11",
+                    "url_key": "bench-scale-041",
+                    "match": {
+                        "bench_material": "Material 11"
+                    }
+                },
+                {
+                    "name": "Material 12",
+                    "url_key": "bench-scale-042",
+                    "match": {
+                        "bench_material": "Material 12"
+                    }
+                },
+                {
+                    "name": "Feature 01",
+                    "url_key": "bench-scale-043",
+                    "match": {
+                        "bench_feature": "Feature 01"
+                    }
+                },
+                {
+                    "name": "Feature 02",
+                    "url_key": "bench-scale-044",
+                    "match": {
+                        "bench_feature": "Feature 02"
+                    }
+                },
+                {
+                    "name": "Feature 03",
+                    "url_key": "bench-scale-045",
+                    "match": {
+                        "bench_feature": "Feature 03"
+                    }
+                },
+                {
+                    "name": "Feature 04",
+                    "url_key": "bench-scale-046",
+                    "match": {
+                        "bench_feature": "Feature 04"
+                    }
+                },
+                {
+                    "name": "Feature 05",
+                    "url_key": "bench-scale-047",
+                    "match": {
+                        "bench_feature": "Feature 05"
+                    }
+                },
+                {
+                    "name": "Feature 06",
+                    "url_key": "bench-scale-048",
+                    "match": {
+                        "bench_feature": "Feature 06"
+                    }
+                },
+                {
+                    "name": "Feature 07",
+                    "url_key": "bench-scale-049",
+                    "match": {
+                        "bench_feature": "Feature 07"
+                    }
+                },
+                {
+                    "name": "Feature 08",
+                    "url_key": "bench-scale-050",
+                    "match": {
+                        "bench_feature": "Feature 08"
+                    }
+                },
+                {
+                    "name": "Feature 09",
+                    "url_key": "bench-scale-051",
+                    "match": {
+                        "bench_feature": "Feature 09"
+                    }
+                },
+                {
+                    "name": "Feature 10",
+                    "url_key": "bench-scale-052",
+                    "match": {
+                        "bench_feature": "Feature 10"
+                    }
+                },
+                {
+                    "name": "Feature 11",
+                    "url_key": "bench-scale-053",
+                    "match": {
+                        "bench_feature": "Feature 11"
+                    }
+                },
+                {
+                    "name": "Feature 12",
+                    "url_key": "bench-scale-054",
+                    "match": {
+                        "bench_feature": "Feature 12"
+                    }
+                },
+                {
+                    "name": "Feature 13",
+                    "url_key": "bench-scale-055",
+                    "match": {
+                        "bench_feature": "Feature 13"
+                    }
+                },
+                {
+                    "name": "Feature 14",
+                    "url_key": "bench-scale-056",
+                    "match": {
+                        "bench_feature": "Feature 14"
+                    }
+                },
+                {
+                    "name": "Feature 15",
+                    "url_key": "bench-scale-057",
+                    "match": {
+                        "bench_feature": "Feature 15"
+                    }
+                },
+                {
+                    "name": "Feature 16",
+                    "url_key": "bench-scale-058",
+                    "match": {
+                        "bench_feature": "Feature 16"
+                    }
+                },
+                {
+                    "name": "Feature 17",
+                    "url_key": "bench-scale-059",
+                    "match": {
+                        "bench_feature": "Feature 17"
+                    }
+                },
+                {
+                    "name": "Feature 18",
+                    "url_key": "bench-scale-060",
+                    "match": {
+                        "bench_feature": "Feature 18"
+                    }
+                },
+                {
+                    "name": "Feature 19",
+                    "url_key": "bench-scale-061",
+                    "match": {
+                        "bench_feature": "Feature 19"
+                    }
+                },
+                {
+                    "name": "Feature 20",
+                    "url_key": "bench-scale-062",
+                    "match": {
+                        "bench_feature": "Feature 20"
+                    }
+                },
+                {
+                    "name": "Feature 21",
+                    "url_key": "bench-scale-063",
+                    "match": {
+                        "bench_feature": "Feature 21"
+                    }
+                },
+                {
+                    "name": "Feature 22",
+                    "url_key": "bench-scale-064",
+                    "match": {
+                        "bench_feature": "Feature 22"
+                    }
+                },
+                {
+                    "name": "Feature 23",
+                    "url_key": "bench-scale-065",
+                    "match": {
+                        "bench_feature": "Feature 23"
+                    }
+                },
+                {
+                    "name": "Feature 24",
+                    "url_key": "bench-scale-066",
+                    "match": {
+                        "bench_feature": "Feature 24"
+                    }
+                },
+                {
+                    "name": "Feature 25",
+                    "url_key": "bench-scale-067",
+                    "match": {
+                        "bench_feature": "Feature 25"
+                    }
+                },
+                {
+                    "name": "Feature 26",
+                    "url_key": "bench-scale-068",
+                    "match": {
+                        "bench_feature": "Feature 26"
+                    }
+                },
+                {
+                    "name": "Feature 27",
+                    "url_key": "bench-scale-069",
+                    "match": {
+                        "bench_feature": "Feature 27"
+                    }
+                },
+                {
+                    "name": "Feature 28",
+                    "url_key": "bench-scale-070",
+                    "match": {
+                        "bench_feature": "Feature 28"
+                    }
+                },
+                {
+                    "name": "Feature 29",
+                    "url_key": "bench-scale-071",
+                    "match": {
+                        "bench_feature": "Feature 29"
+                    }
+                },
+                {
+                    "name": "Feature 30",
+                    "url_key": "bench-scale-072",
+                    "match": {
+                        "bench_feature": "Feature 30"
+                    }
+                },
+                {
+                    "name": "Feature 31",
+                    "url_key": "bench-scale-073",
+                    "match": {
+                        "bench_feature": "Feature 31"
+                    }
+                },
+                {
+                    "name": "Feature 32",
+                    "url_key": "bench-scale-074",
+                    "match": {
+                        "bench_feature": "Feature 32"
+                    }
+                },
+                {
+                    "name": "Feature 33",
+                    "url_key": "bench-scale-075",
+                    "match": {
+                        "bench_feature": "Feature 33"
+                    }
+                },
+                {
+                    "name": "Feature 34",
+                    "url_key": "bench-scale-076",
+                    "match": {
+                        "bench_feature": "Feature 34"
+                    }
+                },
+                {
+                    "name": "Feature 35",
+                    "url_key": "bench-scale-077",
+                    "match": {
+                        "bench_feature": "Feature 35"
+                    }
+                },
+                {
+                    "name": "Feature 36",
+                    "url_key": "bench-scale-078",
+                    "match": {
+                        "bench_feature": "Feature 36"
+                    }
+                },
+                {
+                    "name": "Feature 37",
+                    "url_key": "bench-scale-079",
+                    "match": {
+                        "bench_feature": "Feature 37"
+                    }
+                },
+                {
+                    "name": "Feature 38",
+                    "url_key": "bench-scale-080",
+                    "match": {
+                        "bench_feature": "Feature 38"
+                    }
+                },
+                {
+                    "name": "Feature 39",
+                    "url_key": "bench-scale-081",
+                    "match": {
+                        "bench_feature": "Feature 39"
+                    }
+                },
+                {
+                    "name": "Feature 40",
+                    "url_key": "bench-scale-082",
+                    "match": {
+                        "bench_feature": "Feature 40"
+                    }
+                },
+                {
+                    "name": "Brand 01 Material 01",
+                    "url_key": "bench-scale-083",
+                    "match": {
+                        "bench_brand": "Brand 01",
+                        "bench_material": "Material 01"
+                    }
+                },
+                {
+                    "name": "Brand 01 Material 02",
+                    "url_key": "bench-scale-084",
+                    "match": {
+                        "bench_brand": "Brand 01",
+                        "bench_material": "Material 02"
+                    }
+                },
+                {
+                    "name": "Brand 01 Material 03",
+                    "url_key": "bench-scale-085",
+                    "match": {
+                        "bench_brand": "Brand 01",
+                        "bench_material": "Material 03"
+                    }
+                },
+                {
+                    "name": "Brand 01 Material 04",
+                    "url_key": "bench-scale-086",
+                    "match": {
+                        "bench_brand": "Brand 01",
+                        "bench_material": "Material 04"
+                    }
+                },
+                {
+                    "name": "Brand 01 Material 05",
+                    "url_key": "bench-scale-087",
+                    "match": {
+                        "bench_brand": "Brand 01",
+                        "bench_material": "Material 05"
+                    }
+                },
+                {
+                    "name": "Brand 01 Material 06",
+                    "url_key": "bench-scale-088",
+                    "match": {
+                        "bench_brand": "Brand 01",
+                        "bench_material": "Material 06"
+                    }
+                },
+                {
+                    "name": "Brand 01 Material 07",
+                    "url_key": "bench-scale-089",
+                    "match": {
+                        "bench_brand": "Brand 01",
+                        "bench_material": "Material 07"
+                    }
+                },
+                {
+                    "name": "Brand 01 Material 08",
+                    "url_key": "bench-scale-090",
+                    "match": {
+                        "bench_brand": "Brand 01",
+                        "bench_material": "Material 08"
+                    }
+                },
+                {
+                    "name": "Brand 01 Material 09",
+                    "url_key": "bench-scale-091",
+                    "match": {
+                        "bench_brand": "Brand 01",
+                        "bench_material": "Material 09"
+                    }
+                },
+                {
+                    "name": "Brand 01 Material 10",
+                    "url_key": "bench-scale-092",
+                    "match": {
+                        "bench_brand": "Brand 01",
+                        "bench_material": "Material 10"
+                    }
+                },
+                {
+                    "name": "Brand 01 Material 11",
+                    "url_key": "bench-scale-093",
+                    "match": {
+                        "bench_brand": "Brand 01",
+                        "bench_material": "Material 11"
+                    }
+                },
+                {
+                    "name": "Brand 01 Material 12",
+                    "url_key": "bench-scale-094",
+                    "match": {
+                        "bench_brand": "Brand 01",
+                        "bench_material": "Material 12"
+                    }
+                },
+                {
+                    "name": "Brand 02 Material 01",
+                    "url_key": "bench-scale-095",
+                    "match": {
+                        "bench_brand": "Brand 02",
+                        "bench_material": "Material 01"
+                    }
+                },
+                {
+                    "name": "Brand 02 Material 02",
+                    "url_key": "bench-scale-096",
+                    "match": {
+                        "bench_brand": "Brand 02",
+                        "bench_material": "Material 02"
+                    }
+                },
+                {
+                    "name": "Brand 02 Material 03",
+                    "url_key": "bench-scale-097",
+                    "match": {
+                        "bench_brand": "Brand 02",
+                        "bench_material": "Material 03"
+                    }
+                },
+                {
+                    "name": "Brand 02 Material 04",
+                    "url_key": "bench-scale-098",
+                    "match": {
+                        "bench_brand": "Brand 02",
+                        "bench_material": "Material 04"
+                    }
+                },
+                {
+                    "name": "Brand 02 Material 05",
+                    "url_key": "bench-scale-099",
+                    "match": {
+                        "bench_brand": "Brand 02",
+                        "bench_material": "Material 05"
+                    }
+                },
+                {
+                    "name": "Brand 02 Material 06",
+                    "url_key": "bench-scale-100",
+                    "match": {
+                        "bench_brand": "Brand 02",
+                        "bench_material": "Material 06"
+                    }
+                },
+                {
+                    "name": "Brand 02 Material 07",
+                    "url_key": "bench-scale-101",
+                    "match": {
+                        "bench_brand": "Brand 02",
+                        "bench_material": "Material 07"
+                    }
+                },
+                {
+                    "name": "Brand 02 Material 08",
+                    "url_key": "bench-scale-102",
+                    "match": {
+                        "bench_brand": "Brand 02",
+                        "bench_material": "Material 08"
+                    }
+                },
+                {
+                    "name": "Brand 02 Material 09",
+                    "url_key": "bench-scale-103",
+                    "match": {
+                        "bench_brand": "Brand 02",
+                        "bench_material": "Material 09"
+                    }
+                },
+                {
+                    "name": "Brand 02 Material 10",
+                    "url_key": "bench-scale-104",
+                    "match": {
+                        "bench_brand": "Brand 02",
+                        "bench_material": "Material 10"
+                    }
+                },
+                {
+                    "name": "Brand 02 Material 11",
+                    "url_key": "bench-scale-105",
+                    "match": {
+                        "bench_brand": "Brand 02",
+                        "bench_material": "Material 11"
+                    }
+                },
+                {
+                    "name": "Brand 02 Material 12",
+                    "url_key": "bench-scale-106",
+                    "match": {
+                        "bench_brand": "Brand 02",
+                        "bench_material": "Material 12"
+                    }
+                },
+                {
+                    "name": "Brand 03 Material 01",
+                    "url_key": "bench-scale-107",
+                    "match": {
+                        "bench_brand": "Brand 03",
+                        "bench_material": "Material 01"
+                    }
+                },
+                {
+                    "name": "Brand 03 Material 02",
+                    "url_key": "bench-scale-108",
+                    "match": {
+                        "bench_brand": "Brand 03",
+                        "bench_material": "Material 02"
+                    }
+                },
+                {
+                    "name": "Brand 03 Material 03",
+                    "url_key": "bench-scale-109",
+                    "match": {
+                        "bench_brand": "Brand 03",
+                        "bench_material": "Material 03"
+                    }
+                },
+                {
+                    "name": "Brand 03 Material 04",
+                    "url_key": "bench-scale-110",
+                    "match": {
+                        "bench_brand": "Brand 03",
+                        "bench_material": "Material 04"
+                    }
+                },
+                {
+                    "name": "Brand 03 Material 05",
+                    "url_key": "bench-scale-111",
+                    "match": {
+                        "bench_brand": "Brand 03",
+                        "bench_material": "Material 05"
+                    }
+                },
+                {
+                    "name": "Brand 03 Material 06",
+                    "url_key": "bench-scale-112",
+                    "match": {
+                        "bench_brand": "Brand 03",
+                        "bench_material": "Material 06"
+                    }
+                },
+                {
+                    "name": "Brand 03 Material 07",
+                    "url_key": "bench-scale-113",
+                    "match": {
+                        "bench_brand": "Brand 03",
+                        "bench_material": "Material 07"
+                    }
+                },
+                {
+                    "name": "Brand 03 Material 08",
+                    "url_key": "bench-scale-114",
+                    "match": {
+                        "bench_brand": "Brand 03",
+                        "bench_material": "Material 08"
+                    }
+                },
+                {
+                    "name": "Brand 03 Material 09",
+                    "url_key": "bench-scale-115",
+                    "match": {
+                        "bench_brand": "Brand 03",
+                        "bench_material": "Material 09"
+                    }
+                },
+                {
+                    "name": "Brand 03 Material 10",
+                    "url_key": "bench-scale-116",
+                    "match": {
+                        "bench_brand": "Brand 03",
+                        "bench_material": "Material 10"
+                    }
+                },
+                {
+                    "name": "Brand 03 Material 11",
+                    "url_key": "bench-scale-117",
+                    "match": {
+                        "bench_brand": "Brand 03",
+                        "bench_material": "Material 11"
+                    }
+                },
+                {
+                    "name": "Brand 03 Material 12",
+                    "url_key": "bench-scale-118",
+                    "match": {
+                        "bench_brand": "Brand 03",
+                        "bench_material": "Material 12"
+                    }
+                },
+                {
+                    "name": "Brand 04 Material 01",
+                    "url_key": "bench-scale-119",
+                    "match": {
+                        "bench_brand": "Brand 04",
+                        "bench_material": "Material 01"
+                    }
+                },
+                {
+                    "name": "Brand 04 Material 02",
+                    "url_key": "bench-scale-120",
+                    "match": {
+                        "bench_brand": "Brand 04",
+                        "bench_material": "Material 02"
+                    }
+                },
+                {
+                    "name": "Brand 04 Material 03",
+                    "url_key": "bench-scale-121",
+                    "match": {
+                        "bench_brand": "Brand 04",
+                        "bench_material": "Material 03"
+                    }
+                },
+                {
+                    "name": "Brand 04 Material 04",
+                    "url_key": "bench-scale-122",
+                    "match": {
+                        "bench_brand": "Brand 04",
+                        "bench_material": "Material 04"
+                    }
+                },
+                {
+                    "name": "Brand 04 Material 05",
+                    "url_key": "bench-scale-123",
+                    "match": {
+                        "bench_brand": "Brand 04",
+                        "bench_material": "Material 05"
+                    }
+                },
+                {
+                    "name": "Brand 04 Material 06",
+                    "url_key": "bench-scale-124",
+                    "match": {
+                        "bench_brand": "Brand 04",
+                        "bench_material": "Material 06"
+                    }
+                },
+                {
+                    "name": "Brand 04 Material 07",
+                    "url_key": "bench-scale-125",
+                    "match": {
+                        "bench_brand": "Brand 04",
+                        "bench_material": "Material 07"
+                    }
+                },
+                {
+                    "name": "Brand 04 Material 08",
+                    "url_key": "bench-scale-126",
+                    "match": {
+                        "bench_brand": "Brand 04",
+                        "bench_material": "Material 08"
+                    }
+                },
+                {
+                    "name": "Brand 04 Material 09",
+                    "url_key": "bench-scale-127",
+                    "match": {
+                        "bench_brand": "Brand 04",
+                        "bench_material": "Material 09"
+                    }
+                },
+                {
+                    "name": "Brand 04 Material 10",
+                    "url_key": "bench-scale-128",
+                    "match": {
+                        "bench_brand": "Brand 04",
+                        "bench_material": "Material 10"
+                    }
+                },
+                {
+                    "name": "Brand 04 Material 11",
+                    "url_key": "bench-scale-129",
+                    "match": {
+                        "bench_brand": "Brand 04",
+                        "bench_material": "Material 11"
+                    }
+                },
+                {
+                    "name": "Brand 04 Material 12",
+                    "url_key": "bench-scale-130",
+                    "match": {
+                        "bench_brand": "Brand 04",
+                        "bench_material": "Material 12"
+                    }
+                },
+                {
+                    "name": "Brand 05 Material 01",
+                    "url_key": "bench-scale-131",
+                    "match": {
+                        "bench_brand": "Brand 05",
+                        "bench_material": "Material 01"
+                    }
+                },
+                {
+                    "name": "Brand 05 Material 02",
+                    "url_key": "bench-scale-132",
+                    "match": {
+                        "bench_brand": "Brand 05",
+                        "bench_material": "Material 02"
+                    }
+                },
+                {
+                    "name": "Brand 05 Material 03",
+                    "url_key": "bench-scale-133",
+                    "match": {
+                        "bench_brand": "Brand 05",
+                        "bench_material": "Material 03"
+                    }
+                },
+                {
+                    "name": "Brand 05 Material 04",
+                    "url_key": "bench-scale-134",
+                    "match": {
+                        "bench_brand": "Brand 05",
+                        "bench_material": "Material 04"
+                    }
+                },
+                {
+                    "name": "Brand 05 Material 05",
+                    "url_key": "bench-scale-135",
+                    "match": {
+                        "bench_brand": "Brand 05",
+                        "bench_material": "Material 05"
+                    }
+                },
+                {
+                    "name": "Brand 05 Material 06",
+                    "url_key": "bench-scale-136",
+                    "match": {
+                        "bench_brand": "Brand 05",
+                        "bench_material": "Material 06"
+                    }
+                },
+                {
+                    "name": "Brand 05 Material 07",
+                    "url_key": "bench-scale-137",
+                    "match": {
+                        "bench_brand": "Brand 05",
+                        "bench_material": "Material 07"
+                    }
+                },
+                {
+                    "name": "Brand 05 Material 08",
+                    "url_key": "bench-scale-138",
+                    "match": {
+                        "bench_brand": "Brand 05",
+                        "bench_material": "Material 08"
+                    }
+                },
+                {
+                    "name": "Brand 05 Material 09",
+                    "url_key": "bench-scale-139",
+                    "match": {
+                        "bench_brand": "Brand 05",
+                        "bench_material": "Material 09"
+                    }
+                },
+                {
+                    "name": "Brand 05 Material 10",
+                    "url_key": "bench-scale-140",
+                    "match": {
+                        "bench_brand": "Brand 05",
+                        "bench_material": "Material 10"
+                    }
+                },
+                {
+                    "name": "Brand 05 Material 11",
+                    "url_key": "bench-scale-141",
+                    "match": {
+                        "bench_brand": "Brand 05",
+                        "bench_material": "Material 11"
+                    }
+                },
+                {
+                    "name": "Brand 05 Material 12",
+                    "url_key": "bench-scale-142",
+                    "match": {
+                        "bench_brand": "Brand 05",
+                        "bench_material": "Material 12"
+                    }
+                },
+                {
+                    "name": "Brand 06 Material 01",
+                    "url_key": "bench-scale-143",
+                    "match": {
+                        "bench_brand": "Brand 06",
+                        "bench_material": "Material 01"
+                    }
+                },
+                {
+                    "name": "Brand 06 Material 02",
+                    "url_key": "bench-scale-144",
+                    "match": {
+                        "bench_brand": "Brand 06",
+                        "bench_material": "Material 02"
+                    }
+                },
+                {
+                    "name": "Brand 06 Material 03",
+                    "url_key": "bench-scale-145",
+                    "match": {
+                        "bench_brand": "Brand 06",
+                        "bench_material": "Material 03"
+                    }
+                },
+                {
+                    "name": "Brand 06 Material 04",
+                    "url_key": "bench-scale-146",
+                    "match": {
+                        "bench_brand": "Brand 06",
+                        "bench_material": "Material 04"
+                    }
+                },
+                {
+                    "name": "Brand 06 Material 05",
+                    "url_key": "bench-scale-147",
+                    "match": {
+                        "bench_brand": "Brand 06",
+                        "bench_material": "Material 05"
+                    }
+                },
+                {
+                    "name": "Brand 06 Material 06",
+                    "url_key": "bench-scale-148",
+                    "match": {
+                        "bench_brand": "Brand 06",
+                        "bench_material": "Material 06"
+                    }
+                },
+                {
+                    "name": "Brand 06 Material 07",
+                    "url_key": "bench-scale-149",
+                    "match": {
+                        "bench_brand": "Brand 06",
+                        "bench_material": "Material 07"
+                    }
+                },
+                {
+                    "name": "Brand 06 Material 08",
+                    "url_key": "bench-scale-150",
+                    "match": {
+                        "bench_brand": "Brand 06",
+                        "bench_material": "Material 08"
+                    }
+                },
+                {
+                    "name": "Brand 06 Material 09",
+                    "url_key": "bench-scale-151",
+                    "match": {
+                        "bench_brand": "Brand 06",
+                        "bench_material": "Material 09"
+                    }
+                },
+                {
+                    "name": "Brand 06 Material 10",
+                    "url_key": "bench-scale-152",
+                    "match": {
+                        "bench_brand": "Brand 06",
+                        "bench_material": "Material 10"
+                    }
+                },
+                {
+                    "name": "Brand 06 Material 11",
+                    "url_key": "bench-scale-153",
+                    "match": {
+                        "bench_brand": "Brand 06",
+                        "bench_material": "Material 11"
+                    }
+                },
+                {
+                    "name": "Brand 06 Material 12",
+                    "url_key": "bench-scale-154",
+                    "match": {
+                        "bench_brand": "Brand 06",
+                        "bench_material": "Material 12"
+                    }
+                },
+                {
+                    "name": "Brand 07 Material 01",
+                    "url_key": "bench-scale-155",
+                    "match": {
+                        "bench_brand": "Brand 07",
+                        "bench_material": "Material 01"
+                    }
+                },
+                {
+                    "name": "Brand 07 Material 02",
+                    "url_key": "bench-scale-156",
+                    "match": {
+                        "bench_brand": "Brand 07",
+                        "bench_material": "Material 02"
+                    }
+                },
+                {
+                    "name": "Brand 07 Material 03",
+                    "url_key": "bench-scale-157",
+                    "match": {
+                        "bench_brand": "Brand 07",
+                        "bench_material": "Material 03"
+                    }
+                },
+                {
+                    "name": "Brand 07 Material 04",
+                    "url_key": "bench-scale-158",
+                    "match": {
+                        "bench_brand": "Brand 07",
+                        "bench_material": "Material 04"
+                    }
+                },
+                {
+                    "name": "Brand 07 Material 05",
+                    "url_key": "bench-scale-159",
+                    "match": {
+                        "bench_brand": "Brand 07",
+                        "bench_material": "Material 05"
+                    }
+                },
+                {
+                    "name": "Brand 07 Material 06",
+                    "url_key": "bench-scale-160",
+                    "match": {
+                        "bench_brand": "Brand 07",
+                        "bench_material": "Material 06"
+                    }
+                },
+                {
+                    "name": "Brand 07 Material 07",
+                    "url_key": "bench-scale-161",
+                    "match": {
+                        "bench_brand": "Brand 07",
+                        "bench_material": "Material 07"
+                    }
+                },
+                {
+                    "name": "Brand 07 Material 08",
+                    "url_key": "bench-scale-162",
+                    "match": {
+                        "bench_brand": "Brand 07",
+                        "bench_material": "Material 08"
+                    }
+                },
+                {
+                    "name": "Brand 07 Material 09",
+                    "url_key": "bench-scale-163",
+                    "match": {
+                        "bench_brand": "Brand 07",
+                        "bench_material": "Material 09"
+                    }
+                },
+                {
+                    "name": "Brand 07 Material 10",
+                    "url_key": "bench-scale-164",
+                    "match": {
+                        "bench_brand": "Brand 07",
+                        "bench_material": "Material 10"
+                    }
+                },
+                {
+                    "name": "Brand 07 Material 11",
+                    "url_key": "bench-scale-165",
+                    "match": {
+                        "bench_brand": "Brand 07",
+                        "bench_material": "Material 11"
+                    }
+                },
+                {
+                    "name": "Brand 07 Material 12",
+                    "url_key": "bench-scale-166",
+                    "match": {
+                        "bench_brand": "Brand 07",
+                        "bench_material": "Material 12"
+                    }
+                },
+                {
+                    "name": "Brand 08 Material 01",
+                    "url_key": "bench-scale-167",
+                    "match": {
+                        "bench_brand": "Brand 08",
+                        "bench_material": "Material 01"
+                    }
+                },
+                {
+                    "name": "Brand 08 Material 02",
+                    "url_key": "bench-scale-168",
+                    "match": {
+                        "bench_brand": "Brand 08",
+                        "bench_material": "Material 02"
+                    }
+                },
+                {
+                    "name": "Brand 08 Material 03",
+                    "url_key": "bench-scale-169",
+                    "match": {
+                        "bench_brand": "Brand 08",
+                        "bench_material": "Material 03"
+                    }
+                },
+                {
+                    "name": "Brand 08 Material 04",
+                    "url_key": "bench-scale-170",
+                    "match": {
+                        "bench_brand": "Brand 08",
+                        "bench_material": "Material 04"
+                    }
+                },
+                {
+                    "name": "Brand 08 Material 05",
+                    "url_key": "bench-scale-171",
+                    "match": {
+                        "bench_brand": "Brand 08",
+                        "bench_material": "Material 05"
+                    }
+                },
+                {
+                    "name": "Brand 08 Material 06",
+                    "url_key": "bench-scale-172",
+                    "match": {
+                        "bench_brand": "Brand 08",
+                        "bench_material": "Material 06"
+                    }
+                },
+                {
+                    "name": "Brand 08 Material 07",
+                    "url_key": "bench-scale-173",
+                    "match": {
+                        "bench_brand": "Brand 08",
+                        "bench_material": "Material 07"
+                    }
+                },
+                {
+                    "name": "Brand 08 Material 08",
+                    "url_key": "bench-scale-174",
+                    "match": {
+                        "bench_brand": "Brand 08",
+                        "bench_material": "Material 08"
+                    }
+                },
+                {
+                    "name": "Brand 08 Material 09",
+                    "url_key": "bench-scale-175",
+                    "match": {
+                        "bench_brand": "Brand 08",
+                        "bench_material": "Material 09"
+                    }
+                },
+                {
+                    "name": "Brand 08 Material 10",
+                    "url_key": "bench-scale-176",
+                    "match": {
+                        "bench_brand": "Brand 08",
+                        "bench_material": "Material 10"
+                    }
+                },
+                {
+                    "name": "Brand 08 Material 11",
+                    "url_key": "bench-scale-177",
+                    "match": {
+                        "bench_brand": "Brand 08",
+                        "bench_material": "Material 11"
+                    }
+                },
+                {
+                    "name": "Brand 08 Material 12",
+                    "url_key": "bench-scale-178",
+                    "match": {
+                        "bench_brand": "Brand 08",
+                        "bench_material": "Material 12"
+                    }
+                },
+                {
+                    "name": "Brand 09 Material 01",
+                    "url_key": "bench-scale-179",
+                    "match": {
+                        "bench_brand": "Brand 09",
+                        "bench_material": "Material 01"
+                    }
+                },
+                {
+                    "name": "Brand 09 Material 02",
+                    "url_key": "bench-scale-180",
+                    "match": {
+                        "bench_brand": "Brand 09",
+                        "bench_material": "Material 02"
+                    }
+                },
+                {
+                    "name": "Brand 09 Material 03",
+                    "url_key": "bench-scale-181",
+                    "match": {
+                        "bench_brand": "Brand 09",
+                        "bench_material": "Material 03"
+                    }
+                },
+                {
+                    "name": "Brand 09 Material 04",
+                    "url_key": "bench-scale-182",
+                    "match": {
+                        "bench_brand": "Brand 09",
+                        "bench_material": "Material 04"
+                    }
+                },
+                {
+                    "name": "Brand 09 Material 05",
+                    "url_key": "bench-scale-183",
+                    "match": {
+                        "bench_brand": "Brand 09",
+                        "bench_material": "Material 05"
+                    }
+                },
+                {
+                    "name": "Brand 09 Material 06",
+                    "url_key": "bench-scale-184",
+                    "match": {
+                        "bench_brand": "Brand 09",
+                        "bench_material": "Material 06"
+                    }
+                },
+                {
+                    "name": "Brand 09 Material 07",
+                    "url_key": "bench-scale-185",
+                    "match": {
+                        "bench_brand": "Brand 09",
+                        "bench_material": "Material 07"
+                    }
+                },
+                {
+                    "name": "Brand 09 Material 08",
+                    "url_key": "bench-scale-186",
+                    "match": {
+                        "bench_brand": "Brand 09",
+                        "bench_material": "Material 08"
+                    }
+                },
+                {
+                    "name": "Brand 09 Material 09",
+                    "url_key": "bench-scale-187",
+                    "match": {
+                        "bench_brand": "Brand 09",
+                        "bench_material": "Material 09"
+                    }
+                },
+                {
+                    "name": "Brand 09 Material 10",
+                    "url_key": "bench-scale-188",
+                    "match": {
+                        "bench_brand": "Brand 09",
+                        "bench_material": "Material 10"
+                    }
+                },
+                {
+                    "name": "Brand 09 Material 11",
+                    "url_key": "bench-scale-189",
+                    "match": {
+                        "bench_brand": "Brand 09",
+                        "bench_material": "Material 11"
+                    }
+                },
+                {
+                    "name": "Brand 09 Material 12",
+                    "url_key": "bench-scale-190",
+                    "match": {
+                        "bench_brand": "Brand 09",
+                        "bench_material": "Material 12"
+                    }
+                },
+                {
+                    "name": "Brand 10 Material 01",
+                    "url_key": "bench-scale-191",
+                    "match": {
+                        "bench_brand": "Brand 10",
+                        "bench_material": "Material 01"
+                    }
+                },
+                {
+                    "name": "Brand 10 Material 02",
+                    "url_key": "bench-scale-192",
+                    "match": {
+                        "bench_brand": "Brand 10",
+                        "bench_material": "Material 02"
+                    }
+                },
+                {
+                    "name": "Brand 10 Material 03",
+                    "url_key": "bench-scale-193",
+                    "match": {
+                        "bench_brand": "Brand 10",
+                        "bench_material": "Material 03"
+                    }
+                },
+                {
+                    "name": "Brand 10 Material 04",
+                    "url_key": "bench-scale-194",
+                    "match": {
+                        "bench_brand": "Brand 10",
+                        "bench_material": "Material 04"
+                    }
+                },
+                {
+                    "name": "Brand 10 Material 05",
+                    "url_key": "bench-scale-195",
+                    "match": {
+                        "bench_brand": "Brand 10",
+                        "bench_material": "Material 05"
+                    }
+                },
+                {
+                    "name": "Brand 10 Material 06",
+                    "url_key": "bench-scale-196",
+                    "match": {
+                        "bench_brand": "Brand 10",
+                        "bench_material": "Material 06"
+                    }
+                },
+                {
+                    "name": "Brand 10 Material 07",
+                    "url_key": "bench-scale-197",
+                    "match": {
+                        "bench_brand": "Brand 10",
+                        "bench_material": "Material 07"
+                    }
+                },
+                {
+                    "name": "Brand 10 Material 08",
+                    "url_key": "bench-scale-198",
+                    "match": {
+                        "bench_brand": "Brand 10",
+                        "bench_material": "Material 08"
+                    }
+                },
+                {
+                    "name": "Brand 10 Material 09",
+                    "url_key": "bench-scale-199",
+                    "match": {
+                        "bench_brand": "Brand 10",
+                        "bench_material": "Material 09"
+                    }
+                },
+                {
+                    "name": "Brand 10 Material 10",
+                    "url_key": "bench-scale-200",
+                    "match": {
+                        "bench_brand": "Brand 10",
+                        "bench_material": "Material 10"
+                    }
+                }
+            ]
         }
     ],
     "attributes": {

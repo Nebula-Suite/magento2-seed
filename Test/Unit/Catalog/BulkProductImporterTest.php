@@ -85,6 +85,39 @@ class BulkProductImporterTest extends TestCase
         $this->assertSame([], (new ProfileValidator())->validate(new Profile($this->profileData())));
     }
 
+    public function testCategoryScaleCategoriesTakeProductsByAttributeValuesOnly(): void
+    {
+        $profile = new Profile($this->profileData(true));
+        $context = new RunContext('run-1', 1, $profile, '2026-01-01', new SeededRandom(1));
+        $rows = iterator_to_array($this->importer()->rows($context, self::CONFIG, 300, 'Root'), false);
+
+        $acme = $acmeA = 0;
+        foreach ($rows as $row) {
+            $paths = explode(',', $row['categories']);
+            $isAcme = $row['bench_brand'] === 'Acme';
+            $hasA = in_array('a', explode(',', $row['bench_tag']), true);
+            $this->assertSame($isAcme, in_array('Root/Scale/Acme', $paths, true));
+            $this->assertSame($isAcme && $hasA, in_array('Root/Scale/Acme with a', $paths, true));
+            $this->assertNotEmpty(array_filter($paths, static fn (string $p): bool => str_starts_with($p, 'Root/Group/')));
+            $acme += $isAcme ? 1 : 0;
+            $acmeA += $isAcme && $hasA ? 1 : 0;
+        }
+        $this->assertGreaterThan(0, $acmeA);
+        $this->assertLessThan($acme, $acmeA);
+        $this->assertSame([], (new ProfileValidator())->validate($profile));
+    }
+
+    public function testValidatorRejectsAMatchOnAnUndeclaredOption(): void
+    {
+        $data = $this->profileData(true);
+        $data['categories'][1]['children'][0]['match'] = ['bench_brand' => 'Nope'];
+        $data['categories'][1]['children'][1]['match'] = ['other' => 'x'];
+
+        $errors = (new ProfileValidator())->validate(new Profile($data));
+
+        $this->assertCount(2, array_filter($errors, static fn (string $e): bool => str_contains($e, 'Category /scale')));
+    }
+
     private function importer(): BulkProductImporter
     {
         return new BulkProductImporter(
@@ -100,21 +133,36 @@ class BulkProductImporterTest extends TestCase
         return new RunContext('run-1', 1, new Profile($this->profileData()), '2026-01-01', new SeededRandom(1));
     }
 
-    /** @return array<string, mixed> */
-    private function profileData(): array
+    /**
+     * @param bool $scale add a group of category-scale categories
+     * @return array<string, mixed>
+     */
+    private function profileData(bool $scale = false): array
     {
+        $categories = [[
+            'name' => 'Group',
+            'url_key' => 'group',
+            'children' => [
+                ['name' => 'Big', 'url_key' => 'big'],
+                ['name' => 'Small', 'url_key' => 'small'],
+                ['name' => 'Tiny', 'url_key' => 'tiny'],
+            ],
+        ]];
+        if ($scale) {
+            $categories[] = [
+                'name' => 'Scale',
+                'url_key' => 'scale',
+                'children' => [
+                    ['name' => 'Acme', 'url_key' => 'scale-acme', 'match' => ['bench_brand' => 'Acme']],
+                    ['name' => 'Acme with a', 'url_key' => 'scale-acme-a', 'match' => ['bench_brand' => 'Acme', 'bench_tag' => 'a']],
+                ],
+            ];
+        }
+
         return [
             'code' => 'bench',
             'store' => ['root_category_name' => 'Root', 'view_code' => 'bench'],
-            'categories' => [[
-                'name' => 'Group',
-                'url_key' => 'group',
-                'children' => [
-                    ['name' => 'Big', 'url_key' => 'big'],
-                    ['name' => 'Small', 'url_key' => 'small'],
-                    ['name' => 'Tiny', 'url_key' => 'tiny'],
-                ],
-            ]],
+            'categories' => $categories,
             'attributes' => ['definitions' => [
                 ['code' => 'bench_brand', 'label' => 'Brand', 'input' => 'select', 'options' => ['Acme', 'Globex', 'Initech']],
                 ['code' => 'bench_tag', 'label' => 'Tag', 'input' => 'multiselect', 'options' => ['a', 'b', 'c', 'd', 'e']],
