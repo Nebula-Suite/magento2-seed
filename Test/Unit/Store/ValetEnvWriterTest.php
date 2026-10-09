@@ -96,6 +96,40 @@ PHP);
         $this->assertStringContainsString("// 'c.shop'", $written);
     }
 
+    public function testStaleBareHostPinToAnOwnedStoreCodeIsDropped(): void
+    {
+        $root = $this->tempDir();
+        $this->writeFile($root . '/.valet-env.php', <<<'PHP'
+<?php
+return [
+    'beauty' => ['MAGE_RUN_CODE' => 'track', 'MAGE_RUN_TYPE' => 'store'],
+    'other.shop' => ['MAGE_RUN_CODE' => 'other', 'MAGE_RUN_TYPE' => 'store'],
+];
+PHP);
+
+        $this->writer($root, [['code' => 'track', 'value' => 'https://track.beauty.test/']], ['other'], [], 'https://beauty.test/')->rebuild();
+
+        $this->assertSame(['other.shop', 'track.beauty'], array_keys(include $root . '/.valet-env.php'));
+    }
+
+    public function testHandMadeBareHostPinToAnotherCodeSurvives(): void
+    {
+        $root = $this->tempDir();
+        $this->writeFile($root . '/.valet-env.php', <<<'PHP'
+<?php
+return [
+    'beauty' => ['MAGE_RUN_CODE' => 'base', 'MAGE_RUN_TYPE' => 'website'],
+    'beauty.test2' => ['MAGE_RUN_CODE' => 'other', 'MAGE_RUN_TYPE' => 'store'],
+];
+PHP);
+
+        $this->writer($root, [['code' => 'track', 'value' => 'https://track.beauty.test/']], ['other'], ['base'], 'https://beauty.test/')->rebuild();
+
+        $map = include $root . '/.valet-env.php';
+        $this->assertSame('base', $map['beauty']['MAGE_RUN_CODE']);
+        $this->assertArrayHasKey('beauty.test2', $map);
+    }
+
     public function testWithoutOptInNothingIsWritten(): void
     {
         $root = $this->tempDir();
@@ -109,8 +143,15 @@ PHP);
      * @param array<int, array{code: string, value: string}> $storeRows store views with their own base URL
      * @param string[] $liveCodes codes of all existing store views, besides those in $storeRows
      * @param string[] $websiteCodes codes of all existing websites
+     * @param string|null $defaultBaseUrl base URL at default scope
      */
-    private function writer(string $root, array $storeRows, array $liveCodes = [], array $websiteCodes = []): ValetEnvWriter
+    private function writer(
+        string $root,
+        array $storeRows,
+        array $liveCodes = [],
+        array $websiteCodes = [],
+        ?string $defaultBaseUrl = null
+    ): ValetEnvWriter
     {
         $select = $this->createStub(Select::class);
         $select->method('from')->willReturnSelf();
@@ -120,6 +161,7 @@ PHP);
         $connection = $this->createStub(Mysql::class);
         $connection->method('select')->willReturn($select);
         $connection->method('quote')->willReturnArgument(0);
+        $connection->method('fetchOne')->willReturn($defaultBaseUrl ?? false);
         $connection->method('fetchAll')->willReturn($storeRows);
         $connection->method('fetchCol')->willReturnOnConsecutiveCalls(
             array_merge($liveCodes, array_column($storeRows, 'code')),
