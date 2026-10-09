@@ -10,7 +10,8 @@ use Siteation\Seed\Model\Random\SeededRandom;
 /**
  * Carries everything a generation phase needs: the deterministic run id, the seed, the loaded
  * profile, the fixed reference date (never wall-clock time), and the root PRNG. Each phase asks for
- * its own independent sub-stream via {@see sub()}.
+ * its own independent sub-stream via {@see sub()}. `productCount` is the CLI override of a bulk
+ * profile's product count, null when not given.
  */
 class RunContext
 {
@@ -22,7 +23,8 @@ class RunContext
         public readonly int $seed,
         public readonly Profile $profile,
         public readonly string $referenceDate,
-        private readonly SeededRandom $random
+        private readonly SeededRandom $random,
+        public readonly ?int $productCount = null
     ) {
     }
 

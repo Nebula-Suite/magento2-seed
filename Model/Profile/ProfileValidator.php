@@ -189,10 +189,51 @@ class ProfileValidator
      * @param array<int, string> $leafKeys
      * @param string[] $errors
      */
+    private function validateBulkProducts(Profile $profile, array $products, array $leafKeys, array &$errors): void
+    {
+        if ((array) $profile->get('store', []) === []) {
+            $errors[] = 'Bulk products need a store section: their categories must sit under the profile\'s own root.';
+        }
+        if ((int) ($products['count'] ?? 0) < 1) {
+            $errors[] = 'Bulk products need a "count" of at least 1.';
+        }
+        if ($leafKeys === []) {
+            $errors[] = 'Bulk products need at least one category.';
+        }
+
+        $declared = [];
+        foreach ((array) ($profile->getAttributes()['definitions'] ?? []) as $definition) {
+            if (!empty($definition['options'])) {
+                $declared[(string) ($definition['code'] ?? '')] = true;
+            }
+        }
+        foreach (['select_attributes', 'multiselect_attributes'] as $key) {
+            foreach ((array) ($products[$key] ?? []) as $code) {
+                if (!isset($declared[(string) $code])) {
+                    $errors[] = sprintf('products.%s lists "%s", which attributes.json does not define with options.', $key, $code);
+                }
+            }
+        }
+
+        $anchor = (string) ($products['large_category']['url_key'] ?? '');
+        if ($anchor !== '' && !in_array($anchor, $leafKeys, true)) {
+            $errors[] = sprintf('products.large_category references "%s", which is not a leaf category url_key.', $anchor);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $products
+     * @param array<int, string> $leafKeys
+     * @param string[] $errors
+     */
     private function validateProducts(Profile $profile, array $products, array $leafKeys, array &$errors): void
     {
         if (($products['mode'] ?? null) === 'declared') {
             $this->validateDeclaredProducts($profile, $products, $errors);
+            return;
+        }
+        if (($products['mode'] ?? null) === 'bulk') {
+            $this->validateBulkProducts($profile, $products, $leafKeys, $errors);
             return;
         }
 
