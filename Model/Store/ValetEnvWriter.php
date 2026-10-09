@@ -76,7 +76,16 @@ class ValetEnvWriter
             ),
         ];
 
-        $this->write($env, $liveCodes);
+        $defaultBaseUrl = $connection->fetchOne(
+            $connection->select()
+                ->from($configTable, ['value'])
+                ->where('scope = ?', 'default')
+                ->where('scope_id = ?', 0)
+                ->where('path = ?', self::BASE_URL_PATH)
+        );
+        $bareKey = $defaultBaseUrl ? $this->siteKey((string) $defaultBaseUrl) : null;
+
+        $this->write($env, $liveCodes, $bareKey);
     }
 
     /** hostname minus the .test TLD, e.g. https://shoes.mage-fashion.test/ → shoes.mage-fashion */
@@ -94,11 +103,13 @@ class ValetEnvWriter
      * Merges the store entries into the existing file so hand-made entries and comments survive.
      * An entry for a site key is replaced in place, new keys go before the closing bracket.
      * One line entries that run a store view or website which no longer exists are dropped, as they 500 the host.
+     * The bare host pin that writers before #48 generated is dropped too (see dropStaleBareHostPin).
      *
      * @param array<string, string> $env  site key => store view code
      * @param array{store: string[], website: string[]} $liveCodes  codes of every existing run code, by run type
+     * @param string|null $bareKey  site key of the default scope base URL, or null when unknown
      */
-    private function write(array $env, array $liveCodes): void
+    private function write(array $env, array $liveCodes, ?string $bareKey = null): void
     {
         $existing = file_exists($this->path()) ? (string) file_get_contents($this->path()) : '';
         if (!str_contains($existing, 'return [') || strrpos($existing, '];') === false) {
@@ -106,6 +117,9 @@ class ValetEnvWriter
         }
 
         $contents = $this->pruneRemovedViews($existing, $liveCodes);
+        if ($bareKey !== null && !isset($env[$bareKey])) {
+            $contents = $this->dropStaleBareHostPin($contents, $bareKey, array_values($env));
+        }
         $added = [];
         foreach ($env as $site => $code) {
             $line = sprintf(
@@ -142,6 +156,25 @@ class ValetEnvWriter
             static fn(array $m): string => in_array($m[1], $liveCodes[($m[2] ?? '') === 'website' ? 'website' : 'store'], true)
                 ? $m[0]
                 : '',
+            $contents
+        );
+    }
+
+    /**
+     * Removes a one line store pin on the bare host whose code is one the writer pins to a subdomain.
+     * Older writers generated that pin, and it makes the main host redirect to a store. A pin to any
+     * other code, or a website pin, is a hand-made choice and stays.
+     *
+     * @param string[] $ownedCodes  store view codes the writer pins to subdomains
+     */
+    private function dropStaleBareHostPin(string $contents, string $bareKey, array $ownedCodes): string
+    {
+        $pattern = '/^[ \t]*' . preg_quote(var_export($bareKey, true), '/')
+            . '[ \t]*=>\s*\[\s*\'MAGE_RUN_CODE\'\s*=>\s*\'([^\']*)\'(?:,\s*\'MAGE_RUN_TYPE\'\s*=>\s*\'(\w+)\')?.*,[ \t]*\R/m';
+
+        return (string) preg_replace_callback(
+            $pattern,
+            static fn(array $m): string => ($m[2] ?? 'store') === 'store' && in_array($m[1], $ownedCodes, true) ? '' : $m[0],
             $contents
         );
     }
