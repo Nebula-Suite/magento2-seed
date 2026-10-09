@@ -52,6 +52,7 @@ class Generate extends Command
         $this->setDescription('Generate a deterministic sample-data store from a profile.');
         $this->addOption('profile', 'p', InputOption::VALUE_REQUIRED, 'Profile code, e.g. demo or shoes.');
         $this->addOption('seed', 's', InputOption::VALUE_REQUIRED, 'Seed override (defaults to profile seed or 1).');
+        $this->addOption('products', null, InputOption::VALUE_REQUIRED, 'Product count for a bulk profile (overrides products.count).');
         $this->addOption('fresh', null, InputOption::VALUE_NONE, 'Clean this profile first, then generate.');
         $this->addOption('no-reindex', null, InputOption::VALUE_NONE, 'Skip the indexer rebuild at the end.');
         $this->addOption('force', 'f', InputOption::VALUE_NONE, 'Skip the production-mode guard.');
@@ -78,6 +79,16 @@ class Generate extends Command
             return Command::FAILURE;
         }
 
+        $products = $input->getOption('products');
+        if ($products !== null && (!ctype_digit((string) $products) || (int) $products < 1)) {
+            $output->writeln('<error>--products must be a positive integer.</error>');
+            return Command::FAILURE;
+        }
+        if ($products !== null && ($profile->getProducts()['mode'] ?? null) !== 'bulk') {
+            $output->writeln('<error>--products only applies to a profile whose products mode is "bulk".</error>');
+            return Command::FAILURE;
+        }
+
         $errors = $this->profileValidator->validate($profile);
         if ($errors !== []) {
             $output->writeln('<error>Profile "' . $code . '" is invalid:</error>');
@@ -100,7 +111,11 @@ class Generate extends Command
         $seedOption = $input->getOption('seed');
         $seed = $seedOption !== null ? (int) $seedOption : ($profile->getSeed() ?? 1);
 
-        $context = $this->runContextFactory->create($profile, $seed);
+        $context = $this->runContextFactory->create(
+            $profile,
+            $seed,
+            $input->getOption('products') !== null ? (int) $input->getOption('products') : null
+        );
 
         $output->writeln(sprintf(
             '<info>Generating "%s" (seed %d, run %s)</info>',

@@ -17,7 +17,7 @@ class RunContextFactory
     {
     }
 
-    public function create(Profile $profile, int $seed): RunContext
+    public function create(Profile $profile, int $seed, ?int $productCount = null): RunContext
     {
         $runId = substr(hash('sha256', $profile->getCode() . ':' . $seed), 0, 16);
 
@@ -26,7 +26,8 @@ class RunContextFactory
             $seed,
             $profile,
             $profile->getReferenceDate(),
-            $this->randomFactory->create($seed)
+            $this->randomFactory->create($seed),
+            $productCount
         );
     }
 }

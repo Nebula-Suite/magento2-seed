@@ -59,16 +59,33 @@ class DeclaredProductImporter
      */
     public function import(RunContext $context, array $config, OutputInterface $output): void
     {
+        $file = $context->profile->resolveFile((string) ($config['file'] ?? 'products.csv'));
+        if (!is_file($file)) {
+            throw new \RuntimeException(sprintf('Declared products file %s not found.', $file));
+        }
+
+        $this->importFile($context, $file, $config, $output);
+    }
+
+    /**
+     * Imports one ImportExport CSV the same way a declared file is: guarded, tracked and cleanable.
+     *
+     * @param RunContext $context
+     * @param string $file absolute path of the CSV
+     * @param array<string, mixed> $config the profile's products section
+     * @param OutputInterface $output
+     */
+    public function importFile(
+        RunContext $context,
+        string $file,
+        array $config,
+        OutputInterface $output
+    ): void {
         $profile = $context->profile;
         $code = $profile->getCode();
         $store = $context->getStore();
         if ($store === null) {
             throw new \RuntimeException('Declared products need the profile to create its own store (store.json).');
-        }
-
-        $file = $profile->resolveFile((string) ($config['file'] ?? 'products.csv'));
-        if (!is_file($file)) {
-            throw new \RuntimeException(sprintf('Declared products file %s not found.', $file));
         }
 
         ['skus' => $skus, 'categories' => $categoryPaths] = $this->readCsv($file);

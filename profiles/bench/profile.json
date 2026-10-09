@@ -1,0 +1,355 @@
+{
+    "code": "bench",
+    "label": "Bench (bulk catalog for load benchmarks)",
+    "seed": 471,
+    "reference_date": "2026-10-01",
+    "categories": [
+        {
+            "name": "Home",
+            "url_key": "bench-home",
+            "children": [
+                {
+                    "name": "Lamps",
+                    "url_key": "bench-lamps"
+                },
+                {
+                    "name": "Rugs",
+                    "url_key": "bench-rugs"
+                },
+                {
+                    "name": "Mirrors",
+                    "url_key": "bench-mirrors"
+                },
+                {
+                    "name": "Vases",
+                    "url_key": "bench-vases"
+                },
+                {
+                    "name": "Cushions",
+                    "url_key": "bench-cushions"
+                },
+                {
+                    "name": "Clocks",
+                    "url_key": "bench-clocks"
+                },
+                {
+                    "name": "Frames",
+                    "url_key": "bench-frames"
+                },
+                {
+                    "name": "Candles",
+                    "url_key": "bench-candles"
+                }
+            ]
+        },
+        {
+            "name": "Kitchen",
+            "url_key": "bench-kitchen",
+            "children": [
+                {
+                    "name": "Pans",
+                    "url_key": "bench-pans"
+                },
+                {
+                    "name": "Knives",
+                    "url_key": "bench-knives"
+                },
+                {
+                    "name": "Mugs",
+                    "url_key": "bench-mugs"
+                },
+                {
+                    "name": "Plates",
+                    "url_key": "bench-plates"
+                },
+                {
+                    "name": "Boards",
+                    "url_key": "bench-boards"
+                },
+                {
+                    "name": "Kettles",
+                    "url_key": "bench-kettles"
+                },
+                {
+                    "name": "Storage",
+                    "url_key": "bench-storage"
+                },
+                {
+                    "name": "Towels",
+                    "url_key": "bench-towels"
+                }
+            ]
+        },
+        {
+            "name": "Garden",
+            "url_key": "bench-garden",
+            "children": [
+                {
+                    "name": "Pots",
+                    "url_key": "bench-pots"
+                },
+                {
+                    "name": "Tools",
+                    "url_key": "bench-tools"
+                },
+                {
+                    "name": "Lighting",
+                    "url_key": "bench-lighting"
+                },
+                {
+                    "name": "Seats",
+                    "url_key": "bench-seats"
+                },
+                {
+                    "name": "Hoses",
+                    "url_key": "bench-hoses"
+                },
+                {
+                    "name": "Seeds",
+                    "url_key": "bench-seeds"
+                },
+                {
+                    "name": "Feeders",
+                    "url_key": "bench-feeders"
+                },
+                {
+                    "name": "Mats",
+                    "url_key": "bench-mats"
+                }
+            ]
+        },
+        {
+            "name": "Office",
+            "url_key": "bench-office",
+            "children": [
+                {
+                    "name": "Desks",
+                    "url_key": "bench-desks"
+                },
+                {
+                    "name": "Chairs",
+                    "url_key": "bench-chairs"
+                },
+                {
+                    "name": "Lamps Desk",
+                    "url_key": "bench-lamps-desk"
+                },
+                {
+                    "name": "Notebooks",
+                    "url_key": "bench-notebooks"
+                },
+                {
+                    "name": "Pens",
+                    "url_key": "bench-pens"
+                },
+                {
+                    "name": "Organisers",
+                    "url_key": "bench-organisers"
+                },
+                {
+                    "name": "Shelves",
+                    "url_key": "bench-shelves"
+                },
+                {
+                    "name": "Cables",
+                    "url_key": "bench-cables"
+                }
+            ]
+        },
+        {
+            "name": "Outdoor",
+            "url_key": "bench-outdoor",
+            "children": [
+                {
+                    "name": "Tents",
+                    "url_key": "bench-tents"
+                },
+                {
+                    "name": "Packs",
+                    "url_key": "bench-packs"
+                },
+                {
+                    "name": "Bottles",
+                    "url_key": "bench-bottles"
+                },
+                {
+                    "name": "Stoves",
+                    "url_key": "bench-stoves"
+                },
+                {
+                    "name": "Ropes",
+                    "url_key": "bench-ropes"
+                },
+                {
+                    "name": "Torches",
+                    "url_key": "bench-torches"
+                },
+                {
+                    "name": "Maps",
+                    "url_key": "bench-maps"
+                },
+                {
+                    "name": "Bags",
+                    "url_key": "bench-bags"
+                }
+            ]
+        }
+    ],
+    "attributes": {
+        "definitions": [
+            {
+                "code": "bench_brand",
+                "label": "Brand",
+                "input": "select",
+                "options": [
+                    "Brand 01",
+                    "Brand 02",
+                    "Brand 03",
+                    "Brand 04",
+                    "Brand 05",
+                    "Brand 06",
+                    "Brand 07",
+                    "Brand 08",
+                    "Brand 09",
+                    "Brand 10",
+                    "Brand 11",
+                    "Brand 12",
+                    "Brand 13",
+                    "Brand 14",
+                    "Brand 15",
+                    "Brand 16",
+                    "Brand 17",
+                    "Brand 18",
+                    "Brand 19",
+                    "Brand 20",
+                    "Brand 21",
+                    "Brand 22",
+                    "Brand 23",
+                    "Brand 24",
+                    "Brand 25",
+                    "Brand 26",
+                    "Brand 27",
+                    "Brand 28",
+                    "Brand 29",
+                    "Brand 30"
+                ]
+            },
+            {
+                "code": "bench_material",
+                "label": "Material",
+                "input": "multiselect",
+                "options": [
+                    "Material 01",
+                    "Material 02",
+                    "Material 03",
+                    "Material 04",
+                    "Material 05",
+                    "Material 06",
+                    "Material 07",
+                    "Material 08",
+                    "Material 09",
+                    "Material 10",
+                    "Material 11",
+                    "Material 12"
+                ]
+            },
+            {
+                "code": "bench_feature",
+                "label": "Feature",
+                "input": "multiselect",
+                "options": [
+                    "Feature 01",
+                    "Feature 02",
+                    "Feature 03",
+                    "Feature 04",
+                    "Feature 05",
+                    "Feature 06",
+                    "Feature 07",
+                    "Feature 08",
+                    "Feature 09",
+                    "Feature 10",
+                    "Feature 11",
+                    "Feature 12",
+                    "Feature 13",
+                    "Feature 14",
+                    "Feature 15",
+                    "Feature 16",
+                    "Feature 17",
+                    "Feature 18",
+                    "Feature 19",
+                    "Feature 20",
+                    "Feature 21",
+                    "Feature 22",
+                    "Feature 23",
+                    "Feature 24",
+                    "Feature 25",
+                    "Feature 26",
+                    "Feature 27",
+                    "Feature 28",
+                    "Feature 29",
+                    "Feature 30",
+                    "Feature 31",
+                    "Feature 32",
+                    "Feature 33",
+                    "Feature 34",
+                    "Feature 35",
+                    "Feature 36",
+                    "Feature 37",
+                    "Feature 38",
+                    "Feature 39",
+                    "Feature 40"
+                ]
+            }
+        ],
+        "set": {
+            "name": "Bench",
+            "based_on": "Default",
+            "attributes": [
+                "bench_brand",
+                "bench_material",
+                "bench_feature"
+            ]
+        }
+    },
+    "products": {
+        "mode": "bulk",
+        "count": 1000,
+        "chunk": 5000,
+        "attribute_set": "Bench",
+        "price": [
+            5,
+            500
+        ],
+        "select_attributes": [
+            "bench_brand"
+        ],
+        "multiselect_attributes": [
+            "bench_material",
+            "bench_feature"
+        ],
+        "multiselect_max": 4,
+        "second_category_share": 0.2,
+        "large_category": {
+            "url_key": "bench-lamps",
+            "share": 0.3
+        },
+        "adjectives": [
+            "Classic",
+            "Modern",
+            "Compact",
+            "Premium",
+            "Everyday",
+            "Limited",
+            "Nordic",
+            "Rustic"
+        ],
+        "nouns": [
+            "Piece",
+            "Set",
+            "Unit",
+            "Kit",
+            "Item",
+            "Pair"
+        ]
+    }
+}

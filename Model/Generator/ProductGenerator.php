@@ -16,6 +16,7 @@ use Magento\Eav\Api\AttributeSetRepositoryInterface;
 use Magento\Eav\Model\Config as EavConfig;
 use Magento\Framework\Api\SearchCriteriaBuilder;
 use Magento\Store\Model\StoreManagerInterface;
+use Siteation\Seed\Model\Catalog\BulkProductImporter;
 use Siteation\Seed\Model\Catalog\DeclaredProductImporter;
 use Siteation\Seed\Model\Image\ImageAssigner;
 use Siteation\Seed\Model\Random\SeededRandom;
@@ -29,9 +30,10 @@ use Symfony\Component\Console\Output\OutputInterface;
  *  - "configurable": a configurable parent per slot with axis children (e.g. shoe_size x color) on a
  *                    named attribute set, built via the configurable extension-attributes API.
  *  - "declared":     the profile's own ImportExport CSV, see {@see DeclaredProductImporter}.
+ *  - "bulk":         thousands of generated simples through the same import, see {@see BulkProductImporter}.
  *
  * Programmatic (not CSV import) on purpose: full control, real error messages, idempotency via the
- * tracker, and clean teardown. The CSV/bulk path stays the deferred high-volume option. Children are
+ * tracker, and clean teardown. Volume goes through the import modes instead. Children are
  * created and tracked before their parent, so newest-first teardown removes the parent first.
  */
 class ProductGenerator implements GeneratorInterface
@@ -48,7 +50,8 @@ class ProductGenerator implements GeneratorInterface
         private readonly EavConfig $eavConfig,
         private readonly ImageAssigner $imageAssigner,
         private readonly EntityTracker $tracker,
-        private readonly DeclaredProductImporter $declaredImporter
+        private readonly DeclaredProductImporter $declaredImporter,
+        private readonly BulkProductImporter $bulkImporter
     ) {
     }
 
@@ -62,6 +65,10 @@ class ProductGenerator implements GeneratorInterface
         $config = $context->profile->getProducts();
         if (($config['mode'] ?? null) === 'declared') {
             $this->declaredImporter->import($context, $config, $output);
+            return;
+        }
+        if (($config['mode'] ?? null) === 'bulk') {
+            $this->bulkImporter->import($context, $config, $output);
             return;
         }
 

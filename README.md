@@ -23,7 +23,7 @@ Opt out per profile with `"language_packs": false` in store.json.
 ```
 bin/magento seed:profiles:list
 bin/magento seed:profile:validate --profile=<code>
-bin/magento seed:generate --profile=<code> [--seed=N] [--fresh]
+bin/magento seed:generate --profile=<code> [--seed=N] [--fresh] [--products=N]
 bin/magento seed:clean    --profile=<code>   |   --run=<id>
 bin/magento seed:verify   [--all] [--profile=<code>]
 ```
@@ -36,6 +36,7 @@ bin/magento seed:verify   [--all] [--profile=<code>]
   `--all` lists passing grids too.
 - `seed:generate` refuses to run on a production-mode install unless `--force` is given.
 - `--fresh` cleans the profile first, then generates.
+- `--products=N` sets the product count of a profile whose products mode is `bulk` (see below). It is refused for any other mode.
 - The command rebuilds the catalog, price, stock, catalog rule and search indexers at the end; `--no-reindex` skips that (run `indexer:reindex` yourself). It also cleans the config, layout, block_html and full_page caches plus the CMS tags, so no `cache:flush` is needed. Never `s:s:d -f`.
 - A run without `--fresh` overwrites the CMS pages and blocks it owns (matched by identifier), even when a merchant edited them. Pages and blocks it did not create are left alone.
 - `db_schema.xml` / `module.xml` sequence changes require `setup:upgrade`.
@@ -43,7 +44,7 @@ bin/magento seed:verify   [--all] [--profile=<code>]
 Demos (Beauty, Track and later ones) are not multi store: each runs alone on its own clean shop, on the default store view. Do not seed two demos into one install as store views, and do not use the store switcher or per store hosts for a demo. A demo's `store.json` is `{ "default": true, "locale": "en_IE" }`: the run targets the default website, group, view and root category, creates none of them, and `seed:clean` never removes them.
 Multi store profiles such as `nebula-qa` are for QA only.
 
-Bundled profiles: `demo` (simple smoke test), `shoes` + `furniture` (configurable), `wine` (simple,
+Bundled profiles: `bench` (bulk catalogue for load benchmarks, see `mode: "bulk"`), `demo` (simple smoke test), `shoes` + `furniture` (configurable), `wine` (simple,
 real bundled bottle imagery), `groceries` (Dutch/EU dataset: NL VAT with a reduced 9% class, all ten
 order recipes, bundled photography), `nebula-qa` (multi-store flagship: an EU website with nl_NL,
 de_DE and pl_PL views plus an outlet store group, a UK website with en_GB, per-website display
@@ -213,6 +214,23 @@ import and created categories and image files after it, also when it fails, so `
 half finished import. Attribute options the import adds to existing attributes are not tracked and
 stay behind after `clean`. An optional `positions` object maps a category path (starting with the root
 name) to a SKU list; those products come first in that category, in that order.
+
+`mode: "bulk"` grows a catalogue to thousands of simple products for load benchmarks. The seed writes
+the CSV itself and feeds it through the same ImportExport path as `declared` (chunks of `chunk` rows,
+default 5000), so tracking and `clean` behave the same. It needs a `store` section and has no images.
+Keys: `count` (overridden by `seed:generate --products=N`), `attribute_set`, `price:[min,max]`,
+`adjectives` / `nouns` for names, `select_attributes` and `multiselect_attributes` (attribute codes
+whose options `attributes.json` declares; each product gets one value, or 1 to `multiselect_max`
+distinct values, default 3), `second_category_share` (fraction of products also placed in a second
+leaf category) and `large_category` (`{url_key, share}`: one leaf category receives that share of all
+products, the rest spread evenly). Output is deterministic for a profile, seed and count. When the
+catalogue is in, the event `siteation_seed_bulk_products_imported` (`context`, `count`) fires, the
+hook for phases that need the grown catalogue, such as smart categories. Measured on a dev
+install with the query log off: about 400 products per second to import, so 100k takes roughly five
+minutes. With `db_logger` on in `app/etc/env.php` (`include_stacktrace`, `log_everything`) the same
+import runs at about 10 per second and floods `var/debug/db.log`; turn it off first. Reindexing 100k
+products is slow: pass `--no-reindex` and run the indexers yourself. `seed:clean` removes products one
+by one through the product repository, about 60 per second, so 100k takes roughly half an hour.
 
 Magento's import accepts jpg, jpeg, gif and png only. When the CSV references `.webp` images, the seed
 converts each one to JPEG (PNG when the file declares alpha) in `var/seed-import-<run>/`, rewrites the
