@@ -23,7 +23,8 @@ use Symfony\Component\Console\Output\OutputInterface;
  * import link (which therefore runs first) and copied into pub/media/catalog/category.
  *
  * Custom category attributes are set only for the codes the profile whitelists in "category_attributes";
- * a whitelisted code that is not a category attribute on this shop fails the run.
+ * a whitelisted code that is not a category attribute on this shop fails the run. A tracked category
+ * gets a whitelisted value on re-seed only where it has none, so a value someone chose is kept.
  */
 class CategoryGenerator implements GeneratorInterface
 {
@@ -73,6 +74,7 @@ class CategoryGenerator implements GeneratorInterface
             $existingId = $this->tracker->findEntityId($profileCode, EntityTracker::TYPE_CATEGORY, $naturalKey);
             if ($existingId !== null) {
                 $categoryId = (int) $existingId;
+                $this->fillCustomAttributes($context, $categoryId, $node);
             } else {
                 $categoryId = $this->createCategory($context, $node, $parentId);
                 $this->tracker->record(
@@ -153,6 +155,44 @@ class CategoryGenerator implements GeneratorInterface
      */
     private function applyCustomAttributes(RunContext $context, Category $category, array $node): void
     {
+        foreach ($this->customAttributes($context, $node) as $code => $value) {
+            $category->setData($code, $value);
+        }
+    }
+
+    /**
+     * Stores whitelisted attribute values the tracked category does not have yet, at the default scope.
+     *
+     * @param RunContext $context
+     * @param int $categoryId
+     * @param array<string, mixed> $node
+     */
+    private function fillCustomAttributes(RunContext $context, int $categoryId, array $node): void
+    {
+        $values = $this->customAttributes($context, $node);
+        if ($values === []) {
+            return;
+        }
+
+        $category = $this->categoryRepository->get($categoryId, 0);
+        foreach ($values as $code => $value) {
+            $current = $category->getData($code);
+            if ($current !== null && $current !== '') {
+                continue;
+            }
+            $category->setData($code, $value);
+            $this->categoryResource->saveAttribute($category, $code);
+        }
+    }
+
+    /**
+     * @param RunContext $context
+     * @param array<string, mixed> $node
+     * @return array<string, mixed> the node's values for the attributes the profile whitelists
+     */
+    private function customAttributes(RunContext $context, array $node): array
+    {
+        $values = [];
         foreach ($context->profile->getCategoryAttributes() as $code) {
             if (!array_key_exists($code, $node)) {
                 continue;
@@ -160,9 +200,10 @@ class CategoryGenerator implements GeneratorInterface
             if (!$this->categoryResource->getAttribute($code)) {
                 throw new \RuntimeException(sprintf('Profile whitelists category attribute "%s", which does not exist on this shop.', $code));
             }
-            $value = $node[$code];
-            $category->setData($code, is_bool($value) ? (int) $value : $value);
+            $values[$code] = is_bool($node[$code]) ? (int) $node[$code] : $node[$code];
         }
+
+        return $values;
     }
 
     /**

@@ -40,6 +40,15 @@ class CategoryGeneratorTest extends TestCase
     /** @var array<int, array{string, string}> tracked [type, natural key] pairs */
     private array $recorded = [];
 
+    /** @var array<string, string> category ids by natural key the tracker already knows */
+    private array $tracked = [];
+
+    /** @var array<string, mixed> data the already tracked category holds */
+    private array $existingData = [];
+
+    /** @var array<int, array{string, mixed}> [code, value] pairs stored on tracked categories */
+    private array $attributeSaves = [];
+
     protected function setUp(): void
     {
         $this->media = $this->tempDir();
@@ -180,6 +189,41 @@ class CategoryGeneratorTest extends TestCase
         self::assertArrayNotHasKey('nebula_menu_label', $this->saved[0]);
     }
 
+    public function testFillsWhitelistedAttributeOnTrackedCategoryWithoutValue(): void
+    {
+        $this->tracked = ['/skincare' => '7'];
+
+        $this->generate(
+            [['name' => 'Skincare', 'url_key' => 'skincare', 'nebula_menu_label' => 'Skin']],
+            ['nebula_menu_label']
+        );
+
+        self::assertSame([['nebula_menu_label', 'Skin']], $this->attributeSaves);
+        self::assertSame([], $this->saved);
+    }
+
+    public function testKeepsValueSomeoneChoseOnTrackedCategory(): void
+    {
+        $this->tracked = ['/skincare' => '7'];
+        $this->existingData = ['nebula_menu_label' => 'Mine'];
+
+        $this->generate(
+            [['name' => 'Skincare', 'url_key' => 'skincare', 'nebula_menu_label' => 'Skin']],
+            ['nebula_menu_label']
+        );
+
+        self::assertSame([], $this->attributeSaves);
+    }
+
+    public function testLeavesTrackedCategoryAloneWithoutWhitelist(): void
+    {
+        $this->tracked = ['/skincare' => '7'];
+
+        $this->generate([['name' => 'Skincare', 'url_key' => 'skincare', 'nebula_menu_label' => 'Skin']]);
+
+        self::assertSame([], $this->attributeSaves);
+    }
+
     /**
      * @param array<int, array<string, mixed>> $categories
      * @param string[] $whitelist
@@ -194,7 +238,9 @@ class CategoryGeneratorTest extends TestCase
         $parent->method('getPath')->willReturn('1/2');
 
         $repository = $this->createStub(CategoryRepositoryInterface::class);
-        $repository->method('get')->willReturn($parent);
+        $repository->method('get')->willReturnCallback(
+            fn (int $id) => $id === 7 ? $this->category()->setData($this->existingData) : $parent
+        );
         $repository->method('save')->willReturnCallback(function (Category $category): Category {
             $this->repositorySaves++;
 
@@ -203,6 +249,13 @@ class CategoryGeneratorTest extends TestCase
 
         $resource = $this->createStub(CategoryResource::class);
         $resource->method('getAttribute')->willReturnCallback(fn () => $this->attributeExists ? new \stdClass() : false);
+        $resource->method('saveAttribute')->willReturnCallback(
+            function (Category $category, string $code) use ($resource): CategoryResource {
+                $this->attributeSaves[] = [$code, $category->getData($code)];
+
+                return $resource;
+            }
+        );
         $resource->method('save')->willReturnCallback(function (Category $category) use (&$nextId): CategoryResource {
             $category->setId($nextId++);
             if ($this->appendOwnId) {
@@ -214,7 +267,9 @@ class CategoryGeneratorTest extends TestCase
         });
 
         $tracker = $this->createStub(EntityTracker::class);
-        $tracker->method('findEntityId')->willReturn(null);
+        $tracker->method('findEntityId')->willReturnCallback(
+            fn (string $profile, string $type, string $key): ?string => $this->tracked[$key] ?? null
+        );
         $tracker->method('record')->willReturnCallback(
             function (string $run, string $profile, string $type, string $id, string $key): void {
                 $this->recorded[] = [$type, $key];
