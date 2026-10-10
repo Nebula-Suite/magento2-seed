@@ -50,6 +50,32 @@ class ProfileValidatorTest extends TestCase
         ], $this->validate(['sets' => [self::SETS[0], self::SETS[0], ['attributes' => []]]], 'Skincare'));
     }
 
+    public function testAcceptsNamedGroups(): void
+    {
+        $set = ['name' => 'Tools', 'attributes' => ['brand'], 'groups' => [
+            ['name' => 'Power', 'attributes' => ['voltage']],
+            ['name' => 'Measurements', 'attributes' => ['length_mm']],
+        ]];
+
+        self::assertSame([], $this->validate(['sets' => [$set]], 'Tools'));
+    }
+
+    public function testRefusesNamelessDuplicateGroupsAndAttributesPlacedTwice(): void
+    {
+        $set = ['name' => 'Tools', 'attributes' => ['brand'], 'groups' => [
+            ['name' => 'Power', 'attributes' => ['voltage', 'brand']],
+            ['name' => 'power', 'attributes' => ['voltage']],
+            ['attributes' => []],
+        ]];
+
+        self::assertSame([
+            'Attribute set "Tools" places "brand" in more than one group.',
+            'Attribute set "Tools" declares group "power" twice.',
+            'Attribute set "Tools" places "voltage" in more than one group.',
+            'Attribute set "Tools" has a group without a "name".',
+        ], $this->validate(['sets' => [$set]], 'Tools'));
+    }
+
     public function testAcceptsCategoryAttributeWhitelist(): void
     {
         self::assertSame([], $this->validateCategories(['nebula_menu_label'], [['name' => 'Face', 'url_key' => 'face', 'nebula_menu_label' => 'Face']]));

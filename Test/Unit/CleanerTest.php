@@ -7,6 +7,7 @@ namespace Siteation\Seed\Test\Unit;
 use Magento\Catalog\Api\ProductAttributeOptionManagementInterface;
 use Magento\Cms\Api\BlockRepositoryInterface;
 use Magento\Cms\Api\PageRepositoryInterface;
+use Magento\Eav\Api\AttributeGroupRepositoryInterface;
 use Magento\Eav\Api\AttributeSetRepositoryInterface;
 use PHPUnit\Framework\TestCase;
 use Siteation\Seed\Model\Cleaner;
@@ -34,6 +35,35 @@ class CleanerTest extends TestCase
             ->clean('beauty', null, new NullOutput());
 
         self::assertSame([102, 101], $deleted);
+        self::assertSame(2, $removed);
+    }
+
+    public function testRemovesCreatedAttributeGroupsBeforeTheirSet(): void
+    {
+        $tracker = $this->createStub(EntityTracker::class);
+        $tracker->method('entries')->willReturn([
+            ['entity_type' => EntityTracker::TYPE_ATTRIBUTE_GROUP, 'entity_id' => '31', 'natural_key' => 'Tools/Power'],
+            ['entity_type' => EntityTracker::TYPE_ATTRIBUTE_SET, 'entity_id' => '101', 'natural_key' => 'Tools'],
+        ]);
+        $deleted = [];
+        $groups = $this->createStub(AttributeGroupRepositoryInterface::class);
+        $groups->method('deleteById')->willReturnCallback(function (int $id) use (&$deleted): bool {
+            $deleted[] = ['group', $id];
+            return true;
+        });
+        $sets = $this->createStub(AttributeSetRepositoryInterface::class);
+        $sets->method('deleteById')->willReturnCallback(function (int $id) use (&$deleted): bool {
+            $deleted[] = ['set', $id];
+            return true;
+        });
+
+        $removed = $this->cleaner([
+            EntityTracker::class => $tracker,
+            AttributeGroupRepositoryInterface::class => $groups,
+            AttributeSetRepositoryInterface::class => $sets,
+        ])->clean('beauty', null, new NullOutput());
+
+        self::assertSame([['group', 31], ['set', 101]], $deleted);
         self::assertSame(2, $removed);
     }
 

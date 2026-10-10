@@ -8,8 +8,11 @@ use Magento\Catalog\Api\Data\ProductAttributeInterfaceFactory;
 use Magento\Catalog\Api\ProductAttributeOptionManagementInterface;
 use Magento\Catalog\Api\ProductAttributeRepositoryInterface;
 use Magento\Catalog\Model\ResourceModel\Eav\Attribute;
+use Magento\Eav\Api\AttributeGroupRepositoryInterface;
 use Magento\Eav\Api\AttributeManagementInterface;
 use Magento\Eav\Api\AttributeSetRepositoryInterface;
+use Magento\Eav\Api\Data\AttributeGroupInterface;
+use Magento\Eav\Api\Data\AttributeGroupInterfaceFactory;
 use Magento\Eav\Api\Data\AttributeOptionInterfaceFactory;
 use Magento\Eav\Api\Data\AttributeOptionLabelInterfaceFactory;
 use Magento\Eav\Model\Config as EavConfig;
@@ -38,6 +41,12 @@ class SchemaGeneratorTest extends TestCase
     /** @var array<int, array{string, string, string}> type, entity id and natural key per tracked row */
     private array $tracked = [];
 
+    /** @var array<int, array{string, int}> group name and id per created group */
+    private array $createdGroups = [];
+
+    /** @var array<int, array{int, string}> group id and attribute code per assignment */
+    private array $assignedGroups = [];
+
     public function testCreatesEveryListedSetAndAssignsItsAttributes(): void
     {
         $this->generator()->generate($this->context([
@@ -55,6 +64,33 @@ class SchemaGeneratorTest extends TestCase
         self::assertSame([
             [EntityTracker::TYPE_ATTRIBUTE_SET, '101', 'Skincare'],
             [EntityTracker::TYPE_ATTRIBUTE_SET, '102', 'Fragrance'],
+        ], $this->tracked);
+    }
+
+    public function testCreatesDeclaredGroupsInOrderAndAssignsTheirAttributesThere(): void
+    {
+        $this->generator()->generate($this->context([
+            'sets' => [[
+                'name' => 'Tools',
+                'attributes' => ['brand'],
+                'group' => 'Ignored',
+                'groups' => [
+                    ['name' => 'Measurements & performance', 'attributes' => ['length_mm', 'voltage']],
+                    ['name' => 'product details', 'attributes' => ['material']],
+                    ['name' => 'Power', 'attributes' => ['battery']],
+                ],
+            ]],
+        ]), new NullOutput());
+
+        self::assertSame([['Measurements & performance', 31], ['Power', 32]], $this->createdGroups);
+        self::assertSame(
+            [[7, 'brand'], [31, 'length_mm'], [31, 'voltage'], [7, 'material'], [32, 'battery']],
+            $this->assignedGroups
+        );
+        self::assertSame([
+            [EntityTracker::TYPE_ATTRIBUTE_SET, '101', 'Tools'],
+            [EntityTracker::TYPE_ATTRIBUTE_GROUP, '31', 'Tools/Measurements & performance'],
+            [EntityTracker::TYPE_ATTRIBUTE_GROUP, '32', 'Tools/Power'],
         ], $this->tracked);
     }
 
@@ -561,7 +597,9 @@ class SchemaGeneratorTest extends TestCase
             $this->createStub(AttributeManagementInterface::class),
             $eavConfig,
             $tracker ?? $this->createStub(EntityTracker::class),
-            $optionManagement ?? $this->createStub(ProductAttributeOptionManagementInterface::class)
+            $optionManagement ?? $this->createStub(ProductAttributeOptionManagementInterface::class),
+            $this->createStub(AttributeGroupInterfaceFactory::class),
+            $this->createStub(AttributeGroupRepositoryInterface::class)
         );
         $generator->generate($this->context(['definitions' => [$definition]]), new NullOutput());
 
@@ -597,6 +635,11 @@ class SchemaGeneratorTest extends TestCase
             });
             $set->method('getId')->willReturn($id);
             $set->method('getDefaultGroupId')->willReturn(7);
+            $set->method('getData')->willReturnCallback(
+                fn (string $key = ''): mixed => $key === 'groups'
+                    ? [new DataObject(['attribute_group_name' => 'Product Details', 'attribute_group_id' => 7])]
+                    : null
+            );
 
             return $set;
         });
@@ -607,6 +650,7 @@ class SchemaGeneratorTest extends TestCase
         $management->method('assign')->willReturnCallback(
             function (string $entity, int $setId, int $groupId, string $code): int {
                 $this->assigned[] = [$setId, $code];
+                $this->assignedGroups[] = [$groupId, $code];
                 return 1;
             }
         );
@@ -621,6 +665,33 @@ class SchemaGeneratorTest extends TestCase
             }
         );
 
+        $nextGroupId = 31;
+        $groupFactory = $this->createStub(AttributeGroupInterfaceFactory::class);
+        $groupFactory->method('create')->willReturnCallback(function () use (&$nextGroupId): AttributeGroupInterface {
+            $id = $nextGroupId++;
+            $name = '';
+            $group = $this->createStub(AttributeGroupInterface::class);
+            $group->method('setAttributeGroupName')->willReturnCallback(
+                function (string $value) use (&$name, $group): AttributeGroupInterface {
+                    $name = $value;
+                    return $group;
+                }
+            );
+            $group->method('getAttributeGroupName')->willReturnCallback(function () use (&$name): string {
+                return $name;
+            });
+            $group->method('getAttributeGroupId')->willReturn((string) $id);
+
+            return $group;
+        });
+        $groupRepository = $this->createStub(AttributeGroupRepositoryInterface::class);
+        $groupRepository->method('save')->willReturnCallback(
+            function (AttributeGroupInterface $group): AttributeGroupInterface {
+                $this->createdGroups[] = [$group->getAttributeGroupName(), (int) $group->getAttributeGroupId()];
+                return $group;
+            }
+        );
+
         return new SchemaGenerator(
             $this->createStub(ProductAttributeRepositoryInterface::class),
             $this->createStub(ProductAttributeInterfaceFactory::class),
@@ -631,7 +702,9 @@ class SchemaGeneratorTest extends TestCase
             $management,
             $eavConfig,
             $tracker,
-            $this->createStub(ProductAttributeOptionManagementInterface::class)
+            $this->createStub(ProductAttributeOptionManagementInterface::class),
+            $groupFactory,
+            $groupRepository
         );
     }
 

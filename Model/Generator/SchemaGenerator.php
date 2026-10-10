@@ -9,12 +9,16 @@ use Magento\Catalog\Api\ProductAttributeOptionManagementInterface;
 use Magento\Catalog\Api\ProductAttributeRepositoryInterface;
 use Magento\Catalog\Model\Product;
 use Magento\Catalog\Model\ResourceModel\Eav\Attribute;
+use Magento\Eav\Api\AttributeGroupRepositoryInterface;
 use Magento\Eav\Api\AttributeManagementInterface;
 use Magento\Eav\Api\AttributeSetRepositoryInterface;
+use Magento\Eav\Api\Data\AttributeGroupInterface;
+use Magento\Eav\Api\Data\AttributeGroupInterfaceFactory;
 use Magento\Eav\Api\Data\AttributeOptionInterfaceFactory;
 use Magento\Eav\Api\Data\AttributeOptionLabelInterfaceFactory;
 use Magento\Eav\Model\Config as EavConfig;
 use Magento\Eav\Model\Entity\Attribute\ScopedAttributeInterface;
+use Magento\Eav\Model\Entity\Attribute\Set;
 use Magento\Eav\Model\Entity\Attribute\SetFactory as AttributeSetFactory;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Siteation\Seed\Model\Run\RunContext;
@@ -59,7 +63,9 @@ class SchemaGenerator implements GeneratorInterface
         private readonly AttributeManagementInterface $attributeManagement,
         private readonly EavConfig $eavConfig,
         private readonly EntityTracker $tracker,
-        private readonly ProductAttributeOptionManagementInterface $optionManagement
+        private readonly ProductAttributeOptionManagementInterface $optionManagement,
+        private readonly AttributeGroupInterfaceFactory $groupFactory,
+        private readonly AttributeGroupRepositoryInterface $groupRepository
     ) {
     }
 
@@ -449,11 +455,7 @@ class SchemaGenerator implements GeneratorInterface
         $setId = (int) $set->getId();
         $groupId = (int) $set->getDefaultGroupId($setId);
 
-        $sortOrder = 10;
-        foreach (($setConfig['attributes'] ?? []) as $code) {
-            $this->attributeManagement->assign(Product::ENTITY, $setId, $groupId, (string) $code, $sortOrder);
-            $sortOrder += 10;
-        }
+        $this->assignAttributes($setId, $groupId, $setConfig['attributes'] ?? []);
 
         $this->tracker->record(
             $context->runId,
@@ -463,6 +465,58 @@ class SchemaGenerator implements GeneratorInterface
             $name
         );
 
+        // Recorded after the set so a clean removes them first (newest first)
+        foreach (($setConfig['groups'] ?? []) as $groupConfig) {
+            $groupName = (string) ($groupConfig['name'] ?? '');
+            if ($groupName === '') {
+                continue;
+            }
+            $groupId = $this->ensureGroup($context, $set, $name, $groupName);
+            $this->assignAttributes($setId, $groupId, $groupConfig['attributes'] ?? []);
+        }
+
         $output->writeln(sprintf('  <info>Attribute set "%s" created (id %d).</info>', $name, $setId));
+    }
+
+    /**
+     * @param array<int, string> $codes assigned in listed order
+     */
+    private function assignAttributes(int $setId, int $groupId, array $codes): void
+    {
+        $sortOrder = 10;
+        foreach ($codes as $code) {
+            $this->attributeManagement->assign(Product::ENTITY, $setId, $groupId, (string) $code, $sortOrder);
+            $sortOrder += 10;
+        }
+    }
+
+    /**
+     * Id of the named group in a freshly built set: a skeleton group of that name is reused, any other is
+     * created and tracked. Magento sorts each new group after the existing ones, so declared order holds.
+     */
+    private function ensureGroup(RunContext $context, Set $set, string $setName, string $groupName): int
+    {
+        foreach (($set->getData('groups') ?? []) as $existing) {
+            if (strcasecmp((string) $existing->getAttributeGroupName(), $groupName) === 0) {
+                return (int) $existing->getAttributeGroupId();
+            }
+        }
+
+        /** @var AttributeGroupInterface $group */
+        $group = $this->groupFactory->create();
+        $group->setAttributeSetId((int) $set->getId());
+        $group->setAttributeGroupName($groupName);
+        $group = $this->groupRepository->save($group);
+        $groupId = (int) $group->getAttributeGroupId();
+
+        $this->tracker->record(
+            $context->runId,
+            $context->profile->getCode(),
+            EntityTracker::TYPE_ATTRIBUTE_GROUP,
+            (string) $groupId,
+            $setName . '/' . $groupName
+        );
+
+        return $groupId;
     }
 }
