@@ -57,6 +57,7 @@ class ProfileValidator
                 $errors[] = sprintf('Attribute set "%s" is declared twice in attributes.json.', $name);
             }
             $setNames[] = $name;
+            $this->validateSetGroups($name, $set, $errors);
         }
 
         $leafKeys = $this->leafUrlKeys($profile->getCategories());
@@ -385,5 +386,46 @@ class ProfileValidator
         }
 
         return $flat;
+    }
+
+    /**
+     * Each named group once per set, each attribute in one place per set.
+     *
+     * @param array<string, mixed> $set
+     * @param string[] $errors
+     */
+    private function validateSetGroups(string $setName, array $set, array &$errors): void
+    {
+        if (!isset($set['groups'])) {
+            return;
+        }
+        if (!is_array($set['groups'])) {
+            $errors[] = sprintf('Attribute set "%s": "groups" must be a list of groups.', $setName);
+            return;
+        }
+
+        $placed = array_map('strval', is_array($set['attributes'] ?? null) ? $set['attributes'] : []);
+        $groupNames = [];
+        foreach ($set['groups'] as $group) {
+            $groupName = is_array($group) ? (string) ($group['name'] ?? '') : '';
+            if ($groupName === '') {
+                $errors[] = sprintf('Attribute set "%s" has a group without a "name".', $setName);
+                continue;
+            }
+            if (in_array(strtolower($groupName), $groupNames, true)) {
+                $errors[] = sprintf('Attribute set "%s" declares group "%s" twice.', $setName, $groupName);
+            }
+            $groupNames[] = strtolower($groupName);
+            foreach ((array) ($group['attributes'] ?? []) as $code) {
+                if (in_array((string) $code, $placed, true)) {
+                    $errors[] = sprintf(
+                        'Attribute set "%s" places "%s" in more than one group.',
+                        $setName,
+                        (string) $code
+                    );
+                }
+                $placed[] = (string) $code;
+            }
+        }
     }
 }

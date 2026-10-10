@@ -11,6 +11,7 @@ use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Cms\Api\BlockRepositoryInterface;
 use Magento\Cms\Api\PageRepositoryInterface;
 use Magento\Customer\Api\CustomerRepositoryInterface;
+use Magento\Eav\Api\AttributeGroupRepositoryInterface;
 use Magento\Eav\Api\AttributeSetRepositoryInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Exception\NoSuchEntityException;
@@ -66,7 +67,8 @@ class Cleaner
         private readonly ProductImageRemover $productImageRemover,
         private readonly ResidueCleaner $residueCleaner,
         private readonly ContentAssetLookupGuard $assetLookupGuard,
-        private readonly ProductAttributeOptionManagementInterface $optionManagement
+        private readonly ProductAttributeOptionManagementInterface $optionManagement,
+        private readonly AttributeGroupRepositoryInterface $attributeGroupRepository
     ) {
     }
 
@@ -136,6 +138,9 @@ class Cleaner
                     return true;
                 case EntityTracker::TYPE_ATTRIBUTE_SET:
                     $this->attributeSetRepository->deleteById((int) $entityId);
+                    return true;
+                case EntityTracker::TYPE_ATTRIBUTE_GROUP:
+                    $this->attributeGroupRepository->deleteById((int) $entityId);
                     return true;
                 case EntityTracker::TYPE_ATTRIBUTE:
                     $this->attributeRepository->deleteById($naturalKey); // attribute code
