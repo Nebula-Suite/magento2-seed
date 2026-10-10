@@ -31,6 +31,22 @@
         <plugin name="siteation_seed_skip_asset_lookup" type="Siteation\Seed\Plugin\SkipSeedAssetLookup"/>
     </type>
 
+    <!-- Other modules add their profile codes to the profiles argument of these plugins. -->
+    <type name="Siteation\Seed\Model\Generator\CmsGenerator">
+        <plugin name="siteation_seed_cms_references" type="Siteation\Seed\Plugin\ResolveCmsReferences"/>
+        <plugin name="siteation_seed_media_assets" type="Siteation\Seed\Plugin\RegisterSeedMediaAssets"/>
+    </type>
+    <type name="Siteation\Seed\Plugin\ResolveCmsReferences">
+        <arguments>
+            <argument name="profiles" xsi:type="array"/>
+        </arguments>
+    </type>
+    <type name="Siteation\Seed\Plugin\RegisterSeedMediaAssets">
+        <arguments>
+            <argument name="profiles" xsi:type="array"/>
+        </arguments>
+    </type>
+
     <type name="Siteation\Seed\Model\Run\CacheCleaner">
         <arguments>
             <argument name="types" xsi:type="array">

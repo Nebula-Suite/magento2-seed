@@ -274,3 +274,24 @@ Two stages: **acquire** (a provider fills a cached pool under `pub/media/seed/po
    `images.json` with `"provider": "bundled"`.
 3. `bin/magento seed:profile:validate --profile=<code>` then `generate`. No PHP changes needed
    for a new store type — the engine is profile-driven.
+
+### Shared CMS plugins
+
+Two plugins on `CmsGenerator` ship with the engine and only run for profiles that opt in. A module
+that ships a profile adds the profile code to the `profiles` argument in its `etc/di.xml`:
+
+- `ResolveCmsReferences` resolves `"@category:<url_key path>"`, `"@product:<sku>"` and
+  `@option:<attribute code>:<label>` in seeded CMS pages and blocks, and fails the run on an
+  unresolved reference.
+- `RegisterSeedMediaAssets` registers the images under `pub/media/import/seed/<code>` in the media
+  gallery, so `{{media url}}` saves stay quiet.
+
+```xml
+<type name="Siteation\Seed\Plugin\ResolveCmsReferences">
+    <arguments>
+        <argument name="profiles" xsi:type="array">
+            <item name="<code>" xsi:type="string"><code></item>
+        </argument>
+    </arguments>
+</type>
+```
