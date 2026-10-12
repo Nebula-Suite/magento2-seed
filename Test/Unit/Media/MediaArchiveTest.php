@@ -69,6 +69,17 @@ class MediaArchiveTest extends TestCase
         self::assertFileExists($files . '/wysiwyg/banner.webp');
     }
 
+    public function testRefetchesWhenCachedFilesAreGone(): void
+    {
+        $archive = new MediaArchive($this->cache);
+        $files = $archive->ensure('beauty', 'file://' . $this->archive, $this->sha256);
+        exec('rm -rf ' . escapeshellarg($files));
+
+        $files = $archive->ensure('beauty', 'file://' . $this->archive, $this->sha256);
+
+        self::assertFileExists($files . '/wysiwyg/banner.webp');
+    }
+
     public function testRejectsChecksumMismatchAndCachesNothing(): void
     {
         $wrong = str_repeat('0', 64);

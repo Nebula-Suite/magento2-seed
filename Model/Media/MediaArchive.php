@@ -51,7 +51,7 @@ class MediaArchive
 
         $dir = $this->cacheRoot() . '/' . $profile . '/' . $sha256;
         $files = $dir . '/files';
-        if (is_file($dir . '/' . self::COMPLETE_MARKER)) {
+        if (is_file($dir . '/' . self::COMPLETE_MARKER) && is_dir($files)) {
             return $files;
         }
 

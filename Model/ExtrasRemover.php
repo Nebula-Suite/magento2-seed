@@ -12,6 +12,7 @@ use Magento\Framework\Filesystem;
 use Magento\Integration\Api\IntegrationServiceInterface;
 use Magento\MediaGalleryApi\Api\DeleteAssetsByPathsInterface;
 use Magento\SalesRule\Api\RuleRepositoryInterface as SalesRuleRepositoryInterface;
+use Siteation\Seed\Model\Generator\MediaGenerator;
 use Siteation\Seed\Model\Tracking\EntityTracker;
 
 /**
@@ -164,7 +165,7 @@ class ExtrasRemover
     }
 
     /**
-     * Removes a pub/media symlink the media phase created; a real file or directory is never touched.
+     * Removes a pub/media symlink or marked seed copy the media phase created; anything else is never touched.
      *
      * @param string $path relative to pub/media
      * @return bool
@@ -172,11 +173,23 @@ class ExtrasRemover
     private function deleteMediaLink(string $path): bool
     {
         $absolute = rtrim($this->filesystem->getDirectoryWrite(DirectoryList::MEDIA)->getAbsolutePath(), '/') . '/' . $path;
-        if (!is_link($absolute)) {
+        if (is_link($absolute)) {
+            return unlink($absolute);
+        }
+        if (!is_file($absolute . '/' . MediaGenerator::COPY_MARKER)) {
             return false;
         }
 
-        return unlink($absolute);
+        $items = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($absolute, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($items as $item) {
+            /** @var \SplFileInfo $item */
+            $item->isDir() && !$item->isLink() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+        }
+
+        return rmdir($absolute);
     }
 
     /**

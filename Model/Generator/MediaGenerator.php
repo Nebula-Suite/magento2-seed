@@ -24,6 +24,8 @@ use Symfony\Component\Console\Output\OutputInterface;
 class MediaGenerator implements GeneratorInterface
 {
     public const IMPORT_LINK_PREFIX = 'import/seed/';
+    public const COPY_MARKER = '.seed-copy';
+    private const PENDING = 'pending';
 
     public function __construct(
         private readonly MediaArchive $archive,
@@ -63,37 +65,94 @@ class MediaGenerator implements GeneratorInterface
         foreach ($links as $source => $target) {
             $from = $source === '' ? $cached : $cached . '/' . $source;
             if (!is_dir($from)) {
-                throw new \RuntimeException(sprintf('Media archive has no "%s" directory to link.', $source));
+                throw new \RuntimeException(sprintf('Media archive has no "%s" directory to copy.', $source));
             }
 
-            $this->link($from, $mediaRoot . '/' . $target, $target);
+            $this->copy($from, $mediaRoot . '/' . $target, $target, strtolower((string) ($media['sha256'] ?? '')));
             $this->tracker->record($context->runId, $profile->getCode(), EntityTracker::TYPE_MEDIA_LINK, $target, $target);
-            $output->writeln(sprintf('  pub/media/%s -> %s', $target, $from));
+            $output->writeln(sprintf('  pub/media/%s <- %s', $target, $from));
         }
     }
 
     /**
+     * Copies the cache directory into pub/media as real files, so the web user never depends on the
+     * CLI user's cache. A marker file tells our copy from foreign content: it holds the archive sha256, or `pending` while a copy is unfinished.
+     *
      * @param string $from cache directory
-     * @param string $to absolute link path under pub/media
+     * @param string $to absolute path under pub/media
      * @param string $target the same path relative to pub/media, for messages
+     * @param string $sha256 archive checksum the copy must match
      */
-    private function link(string $from, string $to, string $target): void
+    private function copy(string $from, string $to, string $target, string $sha256): void
     {
+        $marker = $to . '/' . self::COPY_MARKER;
         if (is_link($to)) {
-            if (readlink($to) === $from) {
-                return;
-            }
-            unlink($to); // a stale link from an earlier archive version of this profile
-        } elseif (file_exists($to)) {
-            throw new \RuntimeException(sprintf('pub/media/%s already exists and is not a seed link; refusing to replace it.', $target));
+            unlink($to); // legacy link into the cache
+        } elseif (file_exists($to) && !is_file($marker)) {
+            throw new \RuntimeException(sprintf('pub/media/%s already exists and is not a seed copy; refusing to replace it.', $target));
         }
 
-        $parent = dirname($to);
-        if (!is_dir($parent) && !mkdir($parent, 0775, true) && !is_dir($parent)) {
-            throw new \RuntimeException(sprintf('Cannot create %s.', $parent));
+        // The pending marker goes down before any file, so an interrupted run leaves a copy the next run
+        // recognises and redoes instead of refusing it as foreign content.
+        $current = is_file($marker) ? trim((string) file_get_contents($marker)) : '';
+        if ($current !== $sha256) {
+            $this->makeDir($to);
+            file_put_contents($marker, self::PENDING . "\n");
+            $this->removeContents($to);
         }
-        if (!symlink($from, $to)) {
-            throw new \RuntimeException(sprintf('Cannot link pub/media/%s.', $target));
+
+        $this->copyTree($from, $to);
+        file_put_contents($marker, $sha256 . "\n");
+    }
+
+    /**
+     * Copies files that are missing or differ in size; symlinks inside the archive are skipped.
+     *
+     * @param string $from
+     * @param string $to
+     */
+    private function copyTree(string $from, string $to): void
+    {
+        $this->makeDir($to);
+        $items = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($from, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::SELF_FIRST
+        );
+        foreach ($items as $item) {
+            /** @var \SplFileInfo $item */
+            if ($item->isLink()) {
+                continue;
+            }
+            $path = $to . '/' . $items->getSubPathname();
+            if ($item->isDir()) {
+                $this->makeDir($path);
+            } elseif (!is_file($path) || filesize($path) !== $item->getSize()) {
+                if (!copy($item->getPathname(), $path)) {
+                    throw new \RuntimeException(sprintf('Cannot copy %s to %s.', $item->getPathname(), $path));
+                }
+            }
+        }
+    }
+
+    private function makeDir(string $dir): void
+    {
+        if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+            throw new \RuntimeException(sprintf('Cannot create %s.', $dir));
+        }
+    }
+
+    private function removeContents(string $dir): void
+    {
+        $items = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($items as $item) {
+            /** @var \SplFileInfo $item */
+            if ($item->getPathname() === $dir . '/' . self::COPY_MARKER) {
+                continue;
+            }
+            $item->isDir() && !$item->isLink() ? rmdir($item->getPathname()) : unlink($item->getPathname());
         }
     }
 
