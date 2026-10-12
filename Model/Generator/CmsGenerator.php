@@ -17,8 +17,9 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 /**
  * Creates CMS pages and blocks from the profile's cms.json, so the storefront has real content
- * surfaces (about pages, promo blocks). Matched by identifier: a re-run overwrites
- * the pages and blocks it owns, even when a merchant edited them. Tracked for teardown.
+ * surfaces (about pages, promo blocks). Matched by identifier: a re-run leaves the pages and
+ * blocks it already created as they are, merchant edits included; `seed:generate --fresh` cleans
+ * the profile first and so recreates them. Tracked for teardown.
  *
  * An entry may carry `"translations": {"nl_NL": {title, content, content_heading?}, ...}`. Store
  * views are then grouped by locale: each translated locale gets its own row (same identifier,
@@ -64,7 +65,7 @@ class CmsGenerator implements GeneratorInterface
         $defaultStores = [$storeCtx !== null ? $storeCtx->storeViewId : (int) Store::DEFAULT_STORE_ID];
         $viewLocales = $storeCtx?->viewLocales ?? [];
 
-        $pageCounts = ['created' => 0, 'updated' => 0];
+        $pageCounts = ['created' => 0, 'kept' => 0];
         foreach ($pages as $page) {
             foreach ($this->variants((array) $page, $viewLocales, $defaultStores) as [$data, $stores, $key]) {
                 $result = $this->ensurePage($context, $data, $stores, $key, $output);
@@ -74,7 +75,7 @@ class CmsGenerator implements GeneratorInterface
             }
         }
 
-        $blockCounts = ['created' => 0, 'updated' => 0];
+        $blockCounts = ['created' => 0, 'kept' => 0];
         foreach ($blocks as $block) {
             foreach ($this->variants((array) $block, $viewLocales, $defaultStores) as [$data, $stores, $key]) {
                 $result = $this->ensureBlock($context, $data, $stores, $key, $output);
@@ -85,11 +86,11 @@ class CmsGenerator implements GeneratorInterface
         }
 
         $output->writeln(sprintf(
-            '  <info>CMS pages: %d created, %d updated. CMS blocks: %d created, %d updated.</info>',
+            '  <info>CMS pages: %d created, %d kept. CMS blocks: %d created, %d kept.</info>',
             $pageCounts['created'],
-            $pageCounts['updated'],
+            $pageCounts['kept'],
             $blockCounts['created'],
-            $blockCounts['updated']
+            $blockCounts['kept']
         ));
     }
 
@@ -137,7 +138,7 @@ class CmsGenerator implements GeneratorInterface
     /**
      * @param array<string, mixed> $data
      * @param int[] $storeIds
-     * @return string|null 'created', 'updated', or null when skipped.
+     * @return string|null 'created', 'kept' (already seeded), or null when skipped.
      */
     private function ensurePage(RunContext $context, array $data, array $storeIds, string $naturalKey, OutputInterface $output): ?string
     {
@@ -147,16 +148,16 @@ class CmsGenerator implements GeneratorInterface
         }
 
         $profileCode = $context->profile->getCode();
-        $page = null;
         $trackedId = $this->tracker->findEntityId($profileCode, EntityTracker::TYPE_CMS_PAGE, $naturalKey);
         if ($trackedId !== null) {
             try {
-                $page = $this->pageRepository->getById($trackedId);
+                $this->pageRepository->getById($trackedId);
+                return 'kept';
             } catch (NoSuchEntityException) {
                 $trackedId = null;
             }
         }
-        $page ??= $this->pageFactory->create();
+        $page = $this->pageFactory->create();
         $page->setIdentifier($identifier)
             ->setTitle((string) ($data['title'] ?? $identifier))
             ->setContent((string) ($data['content'] ?? ''))
@@ -178,10 +179,6 @@ class CmsGenerator implements GeneratorInterface
             return null;
         }
 
-        if ($trackedId !== null) {
-            return 'updated';
-        }
-
         $this->tracker->record(
             $context->runId,
             $profileCode,
@@ -196,7 +193,7 @@ class CmsGenerator implements GeneratorInterface
     /**
      * @param array<string, mixed> $data
      * @param int[] $storeIds
-     * @return string|null 'created', 'updated', or null when skipped.
+     * @return string|null 'created', 'kept' (already seeded), or null when skipped.
      */
     private function ensureBlock(RunContext $context, array $data, array $storeIds, string $naturalKey, OutputInterface $output): ?string
     {
@@ -206,16 +203,16 @@ class CmsGenerator implements GeneratorInterface
         }
 
         $profileCode = $context->profile->getCode();
-        $block = null;
         $trackedId = $this->tracker->findEntityId($profileCode, EntityTracker::TYPE_CMS_BLOCK, $naturalKey);
         if ($trackedId !== null) {
             try {
-                $block = $this->blockRepository->getById($trackedId);
+                $this->blockRepository->getById($trackedId);
+                return 'kept';
             } catch (NoSuchEntityException) {
                 $trackedId = null;
             }
         }
-        $block ??= $this->blockFactory->create();
+        $block = $this->blockFactory->create();
         $block->setIdentifier($identifier)
             ->setTitle((string) ($data['title'] ?? $identifier))
             ->setContent((string) ($data['content'] ?? ''))
@@ -227,10 +224,6 @@ class CmsGenerator implements GeneratorInterface
         } catch (\Throwable $e) {
             $output->writeln(sprintf('  <comment>CMS block %s skipped: %s</comment>', $identifier, $e->getMessage()));
             return null;
-        }
-
-        if ($trackedId !== null) {
-            return 'updated';
         }
 
         $this->tracker->record(

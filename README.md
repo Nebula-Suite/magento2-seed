@@ -38,7 +38,7 @@ bin/magento seed:verify   [--all] [--profile=<code>]
 - `--fresh` cleans the profile first, then generates.
 - `--products=N` sets the product count of a profile whose products mode is `bulk` (see below). It is refused for any other mode.
 - The command rebuilds the catalog, price, stock, catalog rule and search indexers at the end; `--no-reindex` skips that (run `indexer:reindex` yourself). It also cleans the config, layout, block_html and full_page caches plus the CMS tags, so no `cache:flush` is needed. Never `s:s:d -f`.
-- A run without `--fresh` overwrites the CMS pages and blocks it owns (matched by identifier), even when a merchant edited them. Pages and blocks it did not create are left alone.
+- A run without `--fresh` leaves the CMS pages and blocks it already created (matched by identifier) as they are, merchant edits included, and only creates the missing ones. Pages and blocks it did not create are left alone. To reseed the CMS content, use `seed:generate --fresh`.
 - `db_schema.xml` / `module.xml` sequence changes require `setup:upgrade`.
 
 Demos (Beauty, Track and later ones) are not multi store: each runs alone on its own clean shop, on the default store view. Do not seed two demos into one install as store views, and do not use the store switcher or per store hosts for a demo. A demo's `store.json` is `{ "default": true, "locale": "en_IE" }`: the run targets the default website, group, view and root category, creates none of them, and `seed:clean` never removes them.

@@ -23,16 +23,16 @@ use Symfony\Component\Console\Output\NullOutput;
 
 class CmsGeneratorTest extends TestCase
 {
-    public function testRerunOverwritesTrackedPageContent(): void
+    public function testRerunKeepsTrackedPageUntouched(): void
     {
         $existing = $this->page();
-        $existing->expects(self::once())->method('setContent')->with('<div class="beauty-skin-card"></div>');
+        $existing->expects(self::never())->method('setContent');
 
         $pageFactory = $this->createMock(PageInterfaceFactory::class);
         $pageFactory->expects(self::never())->method('create');
         $pageRepository = $this->createMock(PageRepositoryInterface::class);
         $pageRepository->method('getById')->with('222')->willReturn($existing);
-        $pageRepository->expects(self::once())->method('save')->with($existing)->willReturn($existing);
+        $pageRepository->expects(self::never())->method('save');
 
         $tracker = $this->tracker([EntityTracker::TYPE_CMS_PAGE . '|beauty-guide' => '222']);
         $tracker->expects(self::never())->method('record');
@@ -77,20 +77,16 @@ class CmsGeneratorTest extends TestCase
         self::assertFalse($guard->isActive());
     }
 
-    public function testRerunOverwritesTrackedBlockContent(): void
+    public function testRerunKeepsTrackedBlockUntouched(): void
     {
         $existing = $this->createMock(Block::class);
-        foreach (['setIdentifier', 'setTitle', 'setContent', 'setIsActive'] as $setter) {
-            $existing->method($setter)->willReturnSelf();
-        }
-        $existing->method('setData')->willReturnSelf();
-        $existing->expects(self::once())->method('setContent')->with('new');
+        $existing->expects(self::never())->method('setContent');
 
         $blockFactory = $this->createMock(BlockInterfaceFactory::class);
         $blockFactory->expects(self::never())->method('create');
         $blockRepository = $this->createMock(BlockRepositoryInterface::class);
         $blockRepository->method('getById')->with('47')->willReturn($existing);
-        $blockRepository->expects(self::once())->method('save')->with($existing)->willReturn($existing);
+        $blockRepository->expects(self::never())->method('save');
 
         $tracker = $this->tracker([EntityTracker::TYPE_CMS_BLOCK . '|promo' => '47']);
 
