@@ -472,6 +472,22 @@ class DeclaredProductImporterTest extends TestCase
         self::assertSame(0, $this->sourceItemWrites);
     }
 
+    public function testSeededSkuWithoutSourceItemsGetsTheDeclaredOnesBack(): void
+    {
+        $this->writeProducts(['FX-1,"Fixture Root/Tops",5,/a.jpg']);
+        $this->sourceItems = ['FX-1' => ['default' => [5.0, 1]]];
+        $this->importProducts(1);
+        $this->hashes = $this->saved;
+        $this->saved = [];
+        $this->sourceItems = [];
+
+        $this->importProducts(0, ['FX-1' => 11], ['FX-1']);
+
+        self::assertSame(['FX-1' => ['default' => [5.0, 1]]], $this->sourceItems);
+        self::assertSame(1, $this->sourceItemWrites);
+        self::assertArrayHasKey('product_stock|FX-1', $this->saved);
+    }
+
     public function testUnchangedFileLeavesStockAndHashesAlone(): void
     {
         $this->writeProducts(['FX-1,"Fixture Root/Tops",5,/a.jpg']);

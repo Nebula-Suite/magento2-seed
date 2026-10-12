@@ -21,6 +21,7 @@ use Siteation\Seed\Model\Tracking\EntityTracker;
  * them. Source items that still hash to that value are the seed's and are rewritten; anything else
  * is a merchant edit and stays. A SKU without a stored hash is only adopted when its source items
  * already match the CSV, because an older seeded quantity cannot be told from an edit.
+ * A SKU left without any source item gets the declared ones back, whatever the stored hash says.
  * A declared quantity without a status sets the status from the quantity. Declared stock is the `qty` and `is_in_stock` (or `quantity_and_stock_status`) cells per
  * `source_code`, `default` when the column is absent or blank.
  */
@@ -102,6 +103,7 @@ class StockReseeder
             $declared[$sku] = $known;
             $current = $this->current($sku);
             if ($current === []) {
+                $plan['write'][$sku] = $declared[$sku];
                 continue;
             }
             $stored = $this->tracker->contentHash($code, EntityTracker::TYPE_PRODUCT_STOCK, $sku);
