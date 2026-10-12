@@ -45,6 +45,30 @@ class ActivationValues
     }
 
     /**
+     * The store-scope rows config.json ships: `values` plus the default and allowed currency.
+     * The base currency is website-scope and written at default scope, so it is not tracked.
+     *
+     * @param array<string, mixed> $config
+     * @return array<string, string> config path => value
+     */
+    public static function fromConfig(array $config): array
+    {
+        $values = [];
+        foreach ((array) ($config['values'] ?? []) as $path => $value) {
+            $values[(string) $path] = self::normalise($value);
+        }
+        $currency = (array) ($config['currency'] ?? []);
+        if (isset($currency['default'])) {
+            $values['currency/options/default'] = self::normalise($currency['default']);
+        }
+        if ((array) ($currency['allow'] ?? []) !== []) {
+            $values['currency/options/allow'] = self::normalise($currency['allow']);
+        }
+
+        return $values;
+    }
+
+    /**
      * Earlier shipped defaults per path, from the optional `previous` map: `{ "path": ["24"] }`.
      *
      * @param array<string, mixed> $activation
@@ -62,6 +86,10 @@ class ActivationValues
 
     private static function normalise(mixed $value): string
     {
+        if (is_array($value)) {
+            return implode(',', $value);
+        }
+
         return is_bool($value) ? (string) (int) $value : (string) $value;
     }
 }

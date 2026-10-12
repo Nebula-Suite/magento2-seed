@@ -110,6 +110,12 @@ it disposable — `Cleaner` already drops every `core_config_data` row for a rem
 profile's configuration goes away with its storefront. A profile with no `store` section falls back
 to default scope, and the command says so, because that IS global and survives `clean`.
 
+Store-view `values` and the default and allowed currency are tracked, so `clean` removes them even from
+the default view, which is never deleted. They follow the same re-apply as `activation.json` on
+`setup:upgrade`: a changed value replaces the old one while the row still holds what was shipped, and a
+key dropped from `config.json` is deleted under the same condition. A changed default can list its old
+value under `previous` in `activation.json` (any config path works there).
+
 Two exceptions to store-view scoping, both called out at runtime:
 
 - `currency.base` is a website-scope setting in Magento, so it is written at default scope.

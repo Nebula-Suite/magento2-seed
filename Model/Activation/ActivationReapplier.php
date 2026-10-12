@@ -60,12 +60,14 @@ class ActivationReapplier
         if ($applied === []) {
             return [];
         }
-        $activation = (array) $this->profileLoader->load($code)->get('activation', []);
-        if ($activation === []) {
+        $profile = $this->profileLoader->load($code);
+        $activation = (array) $profile->get('activation', []);
+        $config = (array) $profile->get('config', []);
+        if ($activation === [] && $config === []) {
             return [];
         }
 
-        $shipped = $this->activationValues->resolve($activation);
+        $shipped = $this->activationValues->resolve($activation) + ActivationValues::fromConfig($config);
         $previous = $this->activationValues->previous($activation);
         $snapshot = $this->snapshot->get($code);
         $writes = [];
@@ -73,9 +75,10 @@ class ActivationReapplier
             if (!$this->viewExists($viewId)) {
                 continue;
             }
+            $current = $this->currentValues($viewId, array_keys($shipped + $snapshot));
             $viewWrites = ReapplyPlan::writes(
                 $shipped,
-                $this->currentValues($viewId, array_keys($shipped)),
+                $current,
                 $snapshot,
                 $previous,
                 $paths
@@ -84,6 +87,9 @@ class ActivationReapplier
                 $this->configWriter->save($path, $value, ScopeInterface::SCOPE_STORES, $viewId);
                 $key = ScopeInterface::SCOPE_STORES . '/' . $viewId . '/' . $path;
                 $this->tracker->record('reapply', $code, EntityTracker::TYPE_CONFIG, $key, $key);
+            }
+            foreach (ReapplyPlan::removals($shipped, $current, $snapshot) as $path) {
+                $this->configWriter->delete($path, ScopeInterface::SCOPE_STORES, $viewId);
             }
             $writes += $viewWrites;
         }

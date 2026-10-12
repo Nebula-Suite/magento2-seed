@@ -7,6 +7,8 @@ namespace Siteation\Seed\Model\Generator;
 use Magento\Framework\App\Config\Storage\WriterInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Store\Model\ScopeInterface;
+use Siteation\Seed\Model\Activation\ActivationValues;
+use Siteation\Seed\Model\Activation\AppliedSnapshot;
 use Siteation\Seed\Model\Run\RunContext;
 use Siteation\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -29,7 +31,8 @@ class ConfigGenerator implements GeneratorInterface
     public function __construct(
         private readonly WriterInterface $configWriter,
         private readonly ResourceConnection $resource,
-        private readonly EntityTracker $tracker
+        private readonly EntityTracker $tracker,
+        private readonly AppliedSnapshot $snapshot
     ) {
     }
 
@@ -58,17 +61,21 @@ class ConfigGenerator implements GeneratorInterface
             );
         }
 
-        $written = 0;
-
-        foreach ((array) ($config['values'] ?? []) as $path => $value) {
-            $this->configWriter->save((string) $path, $this->stringify($value), $scope, $scopeId);
-            $written++;
+        $values = ActivationValues::fromConfig($config);
+        foreach ($values as $path => $value) {
+            $this->configWriter->save($path, $value, $scope, $scopeId);
+            if ($store !== null) {
+                $key = $scope . '/' . $scopeId . '/' . $path;
+                $this->tracker->record($context->runId, $context->profile->getCode(), EntityTracker::TYPE_CONFIG, $key, $key);
+            }
         }
+        if ($store !== null) {
+            $this->snapshot->merge($context->profile->getCode(), $values);
+        }
+        $written = count($values);
 
         $written += $this->applyCurrency(
             (array) ($config['currency'] ?? []),
-            $scope,
-            $scopeId,
             $context,
             $output
         );
@@ -87,8 +94,6 @@ class ConfigGenerator implements GeneratorInterface
      */
     private function applyCurrency(
         array $currency,
-        string $scope,
-        int $scopeId,
         RunContext $context,
         OutputInterface $output
     ): int {
@@ -98,16 +103,6 @@ class ConfigGenerator implements GeneratorInterface
 
         $written = 0;
         $allow = (array) ($currency['allow'] ?? []);
-
-        if (isset($currency['default'])) {
-            $this->configWriter->save('currency/options/default', (string) $currency['default'], $scope, $scopeId);
-            $written++;
-        }
-
-        if ($allow !== []) {
-            $this->configWriter->save('currency/options/allow', implode(',', $allow), $scope, $scopeId);
-            $written++;
-        }
 
         // currency/options/base is website-scope in Magento; a store-view row is ignored. Write it at
         // default scope when asked, and be explicit that it is global.
@@ -219,18 +214,5 @@ class ConfigGenerator implements GeneratorInterface
         $have = array_map('strtoupper', $connection->fetchCol($select));
 
         return array_values(array_diff(array_map('strtoupper', $allow), $have));
-    }
-
-    private function stringify(mixed $value): string
-    {
-        if (is_bool($value)) {
-            return $value ? '1' : '0';
-        }
-
-        if (is_array($value)) {
-            return implode(',', $value);
-        }
-
-        return (string) $value;
     }
 }
