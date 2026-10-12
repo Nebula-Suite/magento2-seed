@@ -22,6 +22,8 @@ class EntityTracker
     public const TYPE_ATTRIBUTE_GROUP = 'attribute_group';
     public const TYPE_CATEGORY = 'category';
     public const TYPE_PRODUCT = 'product';
+    public const TYPE_PRODUCT_ROW = 'product_row';
+    public const TYPE_PRODUCT_IMAGES = 'product_images';
     public const TYPE_CUSTOMER = 'customer';
     public const TYPE_ORDER = 'order';
     public const TYPE_BULK_ORDER = 'bulk_order';
