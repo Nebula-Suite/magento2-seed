@@ -22,6 +22,7 @@ use Magento\Eav\Model\Entity\Attribute\Set;
 use Magento\Eav\Model\Entity\Attribute\SetFactory as AttributeSetFactory;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Siteation\Seed\Model\Run\RunContext;
+use Siteation\Seed\Model\Schema\SetLayout;
 use Siteation\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
 
@@ -65,7 +66,8 @@ class SchemaGenerator implements GeneratorInterface
         private readonly EntityTracker $tracker,
         private readonly ProductAttributeOptionManagementInterface $optionManagement,
         private readonly AttributeGroupInterfaceFactory $groupFactory,
-        private readonly AttributeGroupRepositoryInterface $groupRepository
+        private readonly AttributeGroupRepositoryInterface $groupRepository,
+        private readonly SetLayout $setLayout
     ) {
     }
 
@@ -436,7 +438,9 @@ class SchemaGenerator implements GeneratorInterface
         }
 
         $profileCode = $context->profile->getCode();
-        if ($this->tracker->findEntityId($profileCode, EntityTracker::TYPE_ATTRIBUTE_SET, $name) !== null) {
+        $trackedId = $this->tracker->findEntityId($profileCode, EntityTracker::TYPE_ATTRIBUTE_SET, $name);
+        if ($trackedId !== null) {
+            $this->reconcileSet($context, $setConfig, (int) $trackedId);
             $output->writeln(sprintf('  <comment>Attribute set "%s" already present.</comment>', $name));
             return;
         }
@@ -479,6 +483,49 @@ class SchemaGenerator implements GeneratorInterface
     }
 
     /**
+     * Brings a set an earlier run created up to the profile: missing groups are created, and a declared
+     * attribute moves into its group only while it is absent or still in the default group where the seed
+     * left it. Groups and placements the merchant changed are left alone.
+     *
+     * @param array<string, mixed> $setConfig
+     */
+    private function reconcileSet(RunContext $context, array $setConfig, int $setId): void
+    {
+        $name = (string) $setConfig['name'];
+        $defaultGroupId = $this->setLayout->defaultGroupId($setId);
+        $groupIds = $this->setLayout->groupIds($setId);
+        $placement = $this->setLayout->placement($setId);
+
+        $this->placeAttributes($setId, $defaultGroupId, $defaultGroupId, $setConfig['attributes'] ?? [], $placement);
+
+        foreach (($setConfig['groups'] ?? []) as $groupConfig) {
+            $groupName = (string) ($groupConfig['name'] ?? '');
+            if ($groupName === '') {
+                continue;
+            }
+            $groupId = $groupIds[strtolower($groupName)]
+                ?? $this->createGroup($context, $setId, $name, $groupName);
+            $this->placeAttributes($setId, $groupId, $defaultGroupId, $groupConfig['attributes'] ?? [], $placement);
+        }
+    }
+
+    /**
+     * @param array<int, string> $codes
+     * @param array<string, int> $placement group id by attribute code, current in the set
+     */
+    private function placeAttributes(int $setId, int $groupId, int $defaultGroupId, array $codes, array $placement): void
+    {
+        $sortOrder = 10;
+        foreach ($codes as $code) {
+            $current = $placement[(string) $code] ?? null;
+            if ($current === null || ($current === $defaultGroupId && $current !== $groupId)) {
+                $this->attributeManagement->assign(Product::ENTITY, $setId, $groupId, (string) $code, $sortOrder);
+            }
+            $sortOrder += 10;
+        }
+    }
+
+    /**
      * @param array<int, string> $codes assigned in listed order
      */
     private function assignAttributes(int $setId, int $groupId, array $codes): void
@@ -502,9 +549,14 @@ class SchemaGenerator implements GeneratorInterface
             }
         }
 
+        return $this->createGroup($context, (int) $set->getId(), $setName, $groupName);
+    }
+
+    private function createGroup(RunContext $context, int $setId, string $setName, string $groupName): int
+    {
         /** @var AttributeGroupInterface $group */
         $group = $this->groupFactory->create();
-        $group->setAttributeSetId((int) $set->getId());
+        $group->setAttributeSetId($setId);
         $group->setAttributeGroupName($groupName);
         $group = $this->groupRepository->save($group);
         $groupId = (int) $group->getAttributeGroupId();
