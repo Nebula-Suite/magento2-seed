@@ -88,6 +88,18 @@ sibling section files merged by `ProfileLoader`:
 | `translations.json` | per-locale word maps for product names (`catalog_words`), category names (`categories`) and description templates (`descriptions`, `%name%` placeholder). Written as store-view attribute values by the translations phase. |
 | `extras.json` | the grid fillers: `customer_groups`, `sales_extras` (transactions, gift messages), `engagement` (wishlists, compare, price alerts), `reviews` (`{count, pending_share, titles?, bodies?}`, on the profile's visible products), `abandoned_carts`, `newsletter`, `marketing` (cart rules, deterministic coupons, catalog rules), `msi` (extra sources, never stock-linked), `search` (terms, zero-result terms, synonyms), `sitemap`, `variables`, `integrations`, `media_assets`, `admin` (roles always get the TFA resource; users get their password rewritten every run), `email_templates` (overrides assigned per view), `product_types` (virtual, downloadable, grouped, bundle, composed from the profile's simples), `widgets`. Every phase skips when its key is absent. See `profiles/nebula-qa/extras.json`. |
 
+### activation.json
+
+The last phase: `{ theme, skin, config: {<config/path>: value}, previous?: {<config/path>: [earlier values]} }`,
+written at the profile's own store view.
+
+Every `setup:upgrade` re-applies it to stores already seeded from the profile, so a changed default
+reaches a running shop on `composer update`. A value is replaced only while it still equals what the
+profile shipped before: the value the last seed or re-apply wrote, or one listed under `previous`.
+Anything else was set by hand and stays. A path new to the profile is written; a row removed in the
+admin stays removed. When you change a default, add the old value to `previous` so shops seeded
+before this re-apply existed also pick it up.
+
 ### config.json
 
 Store configuration for the profile's storefront: locale and formatting, currency, payment methods,

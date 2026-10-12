@@ -1,0 +1,67 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Siteation\Seed\Model\Activation;
+
+use Magento\Framework\View\Design\Theme\ThemeProviderInterface;
+
+/**
+ * Turns an activation section into the config rows it ships: theme id, skin and every config path,
+ * all as strings the way core_config_data stores them.
+ */
+class ActivationValues
+{
+    public const SKIN_PATH = 'nebula_nft/skin/active';
+    public const THEME_PATH = 'design/theme/theme_id';
+
+    public function __construct(private readonly ThemeProviderInterface $themeProvider)
+    {
+    }
+
+    /**
+     * @param array<string, mixed> $activation
+     * @return array<string, string> config path => value
+     */
+    public function resolve(array $activation): array
+    {
+        $values = [];
+        $themeCode = (string) ($activation['theme'] ?? '');
+        if ($themeCode !== '') {
+            $theme = $this->themeProvider->getThemeByFullPath('frontend/' . $themeCode);
+            if (!$theme || !$theme->getId()) {
+                throw new \RuntimeException(sprintf('Theme "%s" is not registered; is its package installed?', $themeCode));
+            }
+            $values[self::THEME_PATH] = (string) $theme->getId();
+        }
+        if (($activation['skin'] ?? '') !== '') {
+            $values[self::SKIN_PATH] = (string) $activation['skin'];
+        }
+        foreach ((array) ($activation['config'] ?? []) as $path => $value) {
+            $values[(string) $path] = self::normalise($value);
+        }
+
+        return $values;
+    }
+
+    /**
+     * Earlier shipped defaults per path, from the optional `previous` map: `{ "path": ["24"] }`.
+     *
+     * @param array<string, mixed> $activation
+     * @return array<string, string[]>
+     */
+    public function previous(array $activation): array
+    {
+        $previous = [];
+        foreach ((array) ($activation['previous'] ?? []) as $path => $values) {
+            $previous[(string) $path] = array_map(self::normalise(...), (array) $values);
+        }
+
+        return $previous;
+    }
+
+    private static function normalise(mixed $value): string
+    {
+        return is_bool($value) ? (string) (int) $value : (string) $value;
+    }
+}

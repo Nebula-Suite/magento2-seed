@@ -6,9 +6,10 @@ namespace Siteation\Seed\Model\Generator;
 
 use Magento\Framework\App\Config\Storage\WriterInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
-use Magento\Framework\View\Design\Theme\ThemeProviderInterface;
 use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreManagerInterface;
+use Siteation\Seed\Model\Activation\ActivationValues;
+use Siteation\Seed\Model\Activation\AppliedSnapshot;
 use Siteation\Seed\Model\Run\RunContext;
 use Siteation\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -23,14 +24,14 @@ use Symfony\Component\Console\Output\OutputInterface;
  */
 class ActivationGenerator implements GeneratorInterface
 {
-    public const SKIN_PATH = 'nebula_nft/skin/active';
-    private const THEME_PATH = 'design/theme/theme_id';
+    public const SKIN_PATH = ActivationValues::SKIN_PATH;
 
     public function __construct(
         private readonly WriterInterface $configWriter,
-        private readonly ThemeProviderInterface $themeProvider,
+        private readonly ActivationValues $activationValues,
         private readonly EntityTracker $tracker,
-        private readonly StoreManagerInterface $storeManager
+        private readonly StoreManagerInterface $storeManager,
+        private readonly AppliedSnapshot $snapshot
     ) {
     }
 
@@ -54,28 +55,14 @@ class ActivationGenerator implements GeneratorInterface
 
         $this->assertViewExists($store->storeViewId);
 
-        $values = [];
-        $themeCode = (string) ($activation['theme'] ?? '');
-        if ($themeCode !== '') {
-            $theme = $this->themeProvider->getThemeByFullPath('frontend/' . $themeCode);
-            if (!$theme || !$theme->getId()) {
-                throw new \RuntimeException(sprintf('Theme "%s" is not registered; is its package installed?', $themeCode));
-            }
-            $values[self::THEME_PATH] = (string) $theme->getId();
-        }
-        if (($activation['skin'] ?? '') !== '') {
-            $values[self::SKIN_PATH] = (string) $activation['skin'];
-        }
-        foreach ((array) ($activation['config'] ?? []) as $path => $value) {
-            $values[(string) $path] = is_bool($value) ? (string) (int) $value : (string) $value;
-        }
-
+        $values = $this->activationValues->resolve($activation);
         foreach ($values as $path => $value) {
             $this->configWriter->save($path, $value, ScopeInterface::SCOPE_STORES, $store->storeViewId);
             $key = ScopeInterface::SCOPE_STORES . '/' . $store->storeViewId . '/' . $path;
             $this->tracker->record($context->runId, $context->profile->getCode(), EntityTracker::TYPE_CONFIG, $key, $key);
             $output->writeln(sprintf('  %s = %s', $path, $value));
         }
+        $this->snapshot->save($context->profile->getCode(), $values);
     }
 
     /** Config written at a view id that is gone survives as orphan rows and breaks every later boot. */

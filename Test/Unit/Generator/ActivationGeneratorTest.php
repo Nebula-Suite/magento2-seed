@@ -10,6 +10,8 @@ use Magento\Framework\View\Design\Theme\ThemeProviderInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Magento\Theme\Model\Theme;
 use PHPUnit\Framework\TestCase;
+use Siteation\Seed\Model\Activation\ActivationValues;
+use Siteation\Seed\Model\Activation\AppliedSnapshot;
 use Siteation\Seed\Model\Generator\ActivationGenerator;
 use Siteation\Seed\Model\Profile\Profile;
 use Siteation\Seed\Model\Random\SeededRandom;
@@ -44,7 +46,7 @@ class ActivationGeneratorTest extends TestCase
         ]);
         $context->setStore(new StoreContext(1, 4, 7, 50));
 
-        (new ActivationGenerator($writer, $this->themes(12), $tracker, $this->stores()))->generate($context, new NullOutput());
+        (new ActivationGenerator($writer, new ActivationValues($this->themes(12)), $tracker, $this->stores(), $this->snapshot()))->generate($context, new NullOutput());
 
         self::assertSame([
             ['design/theme/theme_id', '12', 'stores', 7],
@@ -62,7 +64,7 @@ class ActivationGeneratorTest extends TestCase
         $writer->expects(self::never())->method('save');
 
         $this->expectExceptionMessage('own store view');
-        (new ActivationGenerator($writer, $this->themes(12), $this->createStub(EntityTracker::class), $this->stores()))
+        (new ActivationGenerator($writer, new ActivationValues($this->themes(12)), $this->createStub(EntityTracker::class), $this->stores(), $this->snapshot()))
             ->generate($this->context(['skin' => 'beauty']), new NullOutput());
     }
 
@@ -74,9 +76,10 @@ class ActivationGeneratorTest extends TestCase
         $this->expectExceptionMessage('not registered');
         (new ActivationGenerator(
             $this->createStub(WriterInterface::class),
-            $this->themes(null),
+            new ActivationValues($this->themes(null)),
             $this->createStub(EntityTracker::class),
-            $this->stores()
+            $this->stores(),
+            $this->snapshot()
         ))->generate($context, new NullOutput());
     }
 
@@ -90,8 +93,13 @@ class ActivationGeneratorTest extends TestCase
         $context->setStore(new StoreContext(1, 4, 7, 50));
 
         $this->expectExceptionMessage('no longer exists');
-        (new ActivationGenerator($writer, $this->themes(12), $this->createStub(EntityTracker::class), $stores))
+        (new ActivationGenerator($writer, new ActivationValues($this->themes(12)), $this->createStub(EntityTracker::class), $stores, $this->snapshot()))
             ->generate($context, new NullOutput());
+    }
+
+    private function snapshot(): AppliedSnapshot
+    {
+        return $this->createStub(AppliedSnapshot::class);
     }
 
     private function stores(): StoreManagerInterface
