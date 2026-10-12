@@ -19,6 +19,8 @@ use Symfony\Component\Console\Output\OutputInterface;
  * "@category:<url_key path>" and "@product:<sku>" (quoted, replaced by the id) and
  * "@option:<attribute code>:<label>" (bare, replaced by the option id).
  * A reference that does not resolve aborts the seed run.
+ * When the seed wrote the unresolved content (its content hash still matches), the hash is moved
+ * to the resolved content, so a re-seed does not mistake the resolution for a merchant edit.
  */
 class ResolveCmsReferences
 {
@@ -67,8 +69,18 @@ class ResolveCmsReferences
                 continue;
             }
 
+            $ours = $this->tracker->contentHash($profile, EntityTracker::TYPE_CMS_PAGE, $entry['natural_key'])
+                === CmsGenerator::pageHash($page);
             $page->setContent($this->resolve($content, 'page ' . $page->getIdentifier(), $profile));
             $this->pageRepository->save($page);
+            if ($ours) {
+                $this->tracker->saveContentHash(
+                    $profile,
+                    EntityTracker::TYPE_CMS_PAGE,
+                    $entry['natural_key'],
+                    CmsGenerator::pageHash($page)
+                );
+            }
             $resolved++;
         }
 
@@ -79,8 +91,18 @@ class ResolveCmsReferences
                 continue;
             }
 
+            $ours = $this->tracker->contentHash($profile, EntityTracker::TYPE_CMS_BLOCK, $entry['natural_key'])
+                === CmsGenerator::blockHash($block);
             $block->setContent($this->resolve($content, 'block ' . $block->getIdentifier(), $profile));
             $this->blockRepository->save($block);
+            if ($ours) {
+                $this->tracker->saveContentHash(
+                    $profile,
+                    EntityTracker::TYPE_CMS_BLOCK,
+                    $entry['natural_key'],
+                    CmsGenerator::blockHash($block)
+                );
+            }
             $resolved++;
         }
 
