@@ -9,8 +9,11 @@ use Magento\Catalog\Api\Data\CategoryInterfaceFactory;
 use Magento\Catalog\Model\Category;
 use Magento\Catalog\Model\ResourceModel\Category as CategoryResource;
 use Magento\Framework\App\Filesystem\DirectoryList;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Filesystem;
 use Magento\Store\Model\StoreManagerInterface;
+use Siteation\Seed\Model\Catalog\CategorySnapshot;
+use Siteation\Seed\Model\Catalog\CategoryUpdatePlan;
 use Siteation\Seed\Model\Run\RunContext;
 use Siteation\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -23,13 +26,19 @@ use Symfony\Component\Console\Output\OutputInterface;
  * import link (which therefore runs first) and copied into pub/media/catalog/category.
  *
  * Custom category attributes are set only for the codes the profile whitelists in "category_attributes";
- * a whitelisted code that is not a category attribute on this shop fails the run. A tracked category
- * gets a whitelisted value on re-seed only where it has none, so a value someone chose is kept.
+ * a whitelisted code that is not a category attribute on this shop fails the run.
+ *
+ * A re-seed brings tracked categories up to the profile at store 0: a seeded field takes the new
+ * value while it still holds what the seed last wrote (see CategorySnapshot), or while it is empty.
+ * A field the merchant changed keeps their value.
  */
 class CategoryGenerator implements GeneratorInterface
 {
     private const TEXT_FIELDS = ['description', 'short_description', 'meta_title', 'meta_description', 'display_mode'];
     private const IMAGE_DIR = 'catalog/category';
+
+    /** @var array<string, array<string, string>> natural key => seeded values, for the profile being run */
+    private array $snapshot = [];
 
     public function __construct(
         private readonly CategoryInterfaceFactory $categoryFactory,
@@ -37,7 +46,8 @@ class CategoryGenerator implements GeneratorInterface
         private readonly CategoryResource $categoryResource,
         private readonly StoreManagerInterface $storeManager,
         private readonly EntityTracker $tracker,
-        private readonly Filesystem $filesystem
+        private readonly Filesystem $filesystem,
+        private readonly CategorySnapshot $categorySnapshot
     ) {
     }
 
@@ -50,7 +60,9 @@ class CategoryGenerator implements GeneratorInterface
     {
         $store = $context->getStore();
         $rootId = $store !== null ? $store->rootCategoryId : $this->resolveRootCategoryId();
+        $this->snapshot = $this->categorySnapshot->get($context->profile->getCode());
         $count = $this->createTree($context, $context->profile->getCategories(), $rootId, '', $output);
+        $this->categorySnapshot->save($context->profile->getCode(), $this->snapshot);
         $output->writeln(sprintf('  <info>%d categories ensured.</info>', $count));
     }
 
@@ -72,11 +84,15 @@ class CategoryGenerator implements GeneratorInterface
             $naturalKey = $parentPath . '/' . $urlKey;
 
             $existingId = $this->tracker->findEntityId($profileCode, EntityTracker::TYPE_CATEGORY, $naturalKey);
-            if ($existingId !== null) {
+            $updated = $existingId !== null
+                ? $this->updateCategory($context, (int) $existingId, $node, $this->snapshot[$naturalKey] ?? [])
+                : null;
+            if ($updated !== null) {
                 $categoryId = (int) $existingId;
-                $this->fillCustomAttributes($context, $categoryId, $node);
+                $this->snapshot[$naturalKey] = $updated;
             } else {
                 $categoryId = $this->createCategory($context, $node, $parentId);
+                $this->snapshot[$naturalKey] = $this->seededValues($context, $node);
                 $this->tracker->record(
                     $context->runId,
                     $profileCode,
@@ -161,28 +177,88 @@ class CategoryGenerator implements GeneratorInterface
     }
 
     /**
-     * Stores whitelisted attribute values the tracked category does not have yet, at the default scope.
+     * Writes the node's seeded values the merchant has not changed onto a tracked category, at store 0.
+     * A tracked category deleted on the shop is left for the caller to recreate, as CMS pages are.
      *
      * @param RunContext $context
      * @param int $categoryId
      * @param array<string, mixed> $node
+     * @param array<string, string> $snapshot values the seed last wrote on this category
+     * @return array<string, string>|null the category's snapshot after this run, or null when it no longer exists
      */
-    private function fillCustomAttributes(RunContext $context, int $categoryId, array $node): void
+    private function updateCategory(RunContext $context, int $categoryId, array $node, array $snapshot): ?array
     {
-        $values = $this->customAttributes($context, $node);
-        if ($values === []) {
-            return;
+        try {
+            $category = $this->categoryRepository->get($categoryId, 0);
+        } catch (NoSuchEntityException) {
+            return null;
+        }
+        $shipped = $this->seededValues($context, $node);
+        $current = [];
+        foreach (array_keys($shipped) as $code) {
+            $value = $this->stringValue($category->getData($code));
+            if ($value !== '') {
+                $current[$code] = $value;
+            }
         }
 
-        $category = $this->categoryRepository->get($categoryId, 0);
-        foreach ($values as $code => $value) {
-            $current = $category->getData($code);
-            if ($current !== null && $current !== '') {
-                continue;
+        $plan = CategoryUpdatePlan::plan($shipped, $current, $snapshot);
+        foreach ($plan['writes'] as $code => $value) {
+            if ($code === 'image') {
+                $value = $this->copyImage($context, (string) $node['image']);
             }
             $category->setData($code, $value);
             $this->categoryResource->saveAttribute($category, $code);
         }
+
+        return $plan['snapshot'];
+    }
+
+    /**
+     * The store 0 values a seed run writes for the node, in the form Magento stores them.
+     *
+     * @param RunContext $context
+     * @param array<string, mixed> $node
+     * @return array<string, string> attribute code => value
+     */
+    private function seededValues(RunContext $context, array $node): array
+    {
+        $values = [
+            'name' => (string) ($node['name'] ?? 'Unnamed'),
+            'is_active' => '1',
+            'include_in_menu' => (string) $this->flag($node, 'include_in_menu'),
+            'is_anchor' => (string) $this->flag($node, 'is_anchor'),
+            'available_sort_by' => implode(',', $this->sortOptions($node)),
+            'default_sort_by' => (string) ($node['default_sort_by'] ?? 'position'),
+        ];
+        foreach (self::TEXT_FIELDS as $field) {
+            if (isset($node[$field]) && (string) $node[$field] !== '') {
+                $values[$field] = (string) $node[$field];
+            }
+        }
+        if (isset($node['image']) && (string) $node['image'] !== '') {
+            $values['image'] = basename(trim((string) $node['image'], '/'));
+        }
+        foreach ($this->customAttributes($context, $node) as $code => $value) {
+            $values[$code] = $this->stringValue($value);
+        }
+
+        return $values;
+    }
+
+    /**
+     * @param mixed $value
+     * @return string the value as stored, lists comma separated
+     */
+    private function stringValue(mixed $value): string
+    {
+        if (is_array($value)) {
+            return array_is_list($value) && array_filter($value, 'is_array') === []
+                ? implode(',', array_map('strval', $value))
+                : (string) json_encode($value);
+        }
+
+        return (string) $value;
     }
 
     /**

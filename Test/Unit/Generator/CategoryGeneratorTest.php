@@ -8,11 +8,14 @@ use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Magento\Catalog\Api\Data\CategoryInterfaceFactory;
 use Magento\Catalog\Model\Category;
 use Magento\Catalog\Model\ResourceModel\Category as CategoryResource;
+use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Framework\FlagManager;
 use Magento\Framework\Filesystem;
 use Magento\Framework\Filesystem\Directory\WriteInterface;
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use PHPUnit\Framework\TestCase;
+use Siteation\Seed\Model\Catalog\CategorySnapshot;
 use Siteation\Seed\Model\Generator\CategoryGenerator;
 use Siteation\Seed\Model\Profile\Profile;
 use Siteation\Seed\Model\Random\SeededRandom;
@@ -43,11 +46,17 @@ class CategoryGeneratorTest extends TestCase
     /** @var array<string, string> category ids by natural key the tracker already knows */
     private array $tracked = [];
 
+    /** @var int[] ids of tracked categories deleted on the shop */
+    private array $deleted = [];
+
     /** @var array<string, mixed> data the already tracked category holds */
     private array $existingData = [];
 
     /** @var array<int, array{string, mixed}> [code, value] pairs stored on tracked categories */
     private array $attributeSaves = [];
+
+    /** @var array<string, mixed> flag data the category snapshot keeps */
+    private array $flag = [];
 
     protected function setUp(): void
     {
@@ -198,7 +207,7 @@ class CategoryGeneratorTest extends TestCase
             ['nebula_menu_label']
         );
 
-        self::assertSame([['nebula_menu_label', 'Skin']], $this->attributeSaves);
+        self::assertSame(['Skin'], $this->savesOf('nebula_menu_label'));
         self::assertSame([], $this->saved);
     }
 
@@ -212,7 +221,7 @@ class CategoryGeneratorTest extends TestCase
             ['nebula_menu_label']
         );
 
-        self::assertSame([], $this->attributeSaves);
+        self::assertSame([], $this->savesOf('nebula_menu_label'));
     }
 
     public function testLeavesTrackedCategoryAloneWithoutWhitelist(): void
@@ -221,7 +230,134 @@ class CategoryGeneratorTest extends TestCase
 
         $this->generate([['name' => 'Skincare', 'url_key' => 'skincare', 'nebula_menu_label' => 'Skin']]);
 
+        self::assertSame([], $this->savesOf('nebula_menu_label'));
+    }
+
+    public function testRecordsSeededValuesOfCreatedCategory(): void
+    {
+        $this->generate([['name' => 'Skincare', 'url_key' => 'skincare', 'description' => 'Creams', 'image' => 'category/skin.webp']]);
+
+        self::assertSame([
+            'name' => 'Skincare',
+            'is_active' => '1',
+            'include_in_menu' => '1',
+            'is_anchor' => '1',
+            'available_sort_by' => 'position',
+            'default_sort_by' => 'position',
+            'description' => 'Creams',
+            'image' => 'skin.webp',
+        ], $this->flag['beauty']['/skincare']);
+    }
+
+    public function testUpdatesSeededFieldsTheMerchantLeftAlone(): void
+    {
+        $this->tracked = ['/skincare' => '7'];
+        $this->existingData = $this->seeded(['description' => 'Creams']);
+        $this->flag = ['beauty' => ['/skincare' => $this->existingData]];
+
+        $this->generate([[
+            'name' => 'Skin care',
+            'url_key' => 'skincare',
+            'description' => 'Creams and serums',
+            'available_sort_by' => ['position', 'price'],
+        ]]);
+
+        self::assertSame(['Skin care'], $this->savesOf('name'));
+        self::assertSame(['Creams and serums'], $this->savesOf('description'));
+        self::assertSame(['position,price'], $this->savesOf('available_sort_by'));
+        self::assertSame([], $this->savesOf('is_active'));
+        self::assertSame('Skin care', $this->flag['beauty']['/skincare']['name']);
+    }
+
+    public function testKeepsFieldsTheMerchantEdited(): void
+    {
+        $this->tracked = ['/skincare' => '7'];
+        $this->flag = ['beauty' => ['/skincare' => $this->seeded(['description' => 'Creams'])]];
+        $this->existingData = $this->seeded(['name' => 'Our skincare', 'description' => '', 'is_active' => '0']);
+
+        $this->generate([['name' => 'Skin care', 'url_key' => 'skincare', 'description' => 'Creams and serums']]);
+
         self::assertSame([], $this->attributeSaves);
+        self::assertSame('Skincare', $this->flag['beauty']['/skincare']['name']);
+        self::assertSame('Creams', $this->flag['beauty']['/skincare']['description']);
+    }
+
+    public function testWithoutSnapshotTakesOverOnlyMatchingOrEmptyFields(): void
+    {
+        $this->tracked = ['/skincare' => '7'];
+        $this->existingData = $this->seeded(['description' => 'Written by the merchant']);
+
+        $this->generate([['name' => 'Skincare', 'url_key' => 'skincare', 'description' => 'Creams', 'meta_title' => 'Skin']]);
+
+        self::assertSame([], $this->savesOf('description'));
+        self::assertSame(['Skin'], $this->savesOf('meta_title'));
+        self::assertSame('Skincare', $this->flag['beauty']['/skincare']['name']);
+        self::assertArrayNotHasKey('description', $this->flag['beauty']['/skincare']);
+    }
+
+    public function testCopiesChangedImageOfTrackedCategory(): void
+    {
+        $this->tracked = ['/skincare' => '7'];
+        $this->existingData = $this->seeded(['image' => 'old.webp']);
+        $this->flag = ['beauty' => ['/skincare' => $this->existingData]];
+
+        $this->generate([['name' => 'Skincare', 'url_key' => 'skincare', 'image' => 'category/skin.webp']]);
+
+        self::assertSame(['skin.webp'], $this->savesOf('image'));
+        self::assertFileExists($this->media . '/catalog/category/skin.webp');
+    }
+
+    public function testRecreatesTrackedCategoryDeletedOnTheShop(): void
+    {
+        $this->tracked = ['/skincare' => '8', '/skincare/masks' => '9'];
+        $this->deleted = [8, 9];
+        $this->flag = ['beauty' => [
+            '/skincare' => $this->seeded(['name' => 'Old skincare']),
+            '/skincare/masks' => ['name' => 'Old masks'],
+        ]];
+
+        $this->generate([[
+            'name' => 'Skincare',
+            'url_key' => 'skincare',
+            'children' => [['name' => 'Masks', 'url_key' => 'masks']],
+        ]]);
+
+        self::assertSame(['Skincare', 'Masks'], array_column($this->saved, 'name'));
+        self::assertSame(10, $this->saved[1]['parent_id']);
+        self::assertSame(
+            [[EntityTracker::TYPE_CATEGORY, '/skincare'], [EntityTracker::TYPE_CATEGORY, '/skincare/masks']],
+            $this->recorded
+        );
+        self::assertSame($this->seeded(), $this->flag['beauty']['/skincare']);
+        self::assertSame('Masks', $this->flag['beauty']['/skincare/masks']['name']);
+    }
+
+    /**
+     * @param array<string, string> $overrides
+     * @return array<string, string> store 0 values a seed run leaves on a category named Skincare
+     */
+    private function seeded(array $overrides = []): array
+    {
+        return array_merge([
+            'name' => 'Skincare',
+            'is_active' => '1',
+            'include_in_menu' => '1',
+            'is_anchor' => '1',
+            'available_sort_by' => 'position',
+            'default_sort_by' => 'position',
+        ], $overrides);
+    }
+
+    /**
+     * @param string $code
+     * @return array<int, mixed> values stored for the attribute on tracked categories
+     */
+    private function savesOf(string $code): array
+    {
+        return array_values(array_map(
+            static fn (array $save): mixed => $save[1],
+            array_filter($this->attributeSaves, static fn (array $save): bool => $save[0] === $code)
+        ));
     }
 
     /**
@@ -238,9 +374,13 @@ class CategoryGeneratorTest extends TestCase
         $parent->method('getPath')->willReturn('1/2');
 
         $repository = $this->createStub(CategoryRepositoryInterface::class);
-        $repository->method('get')->willReturnCallback(
-            fn (int $id) => $id === 7 ? $this->category()->setData($this->existingData) : $parent
-        );
+        $repository->method('get')->willReturnCallback(function (int $id) use ($parent) {
+            if (in_array($id, $this->deleted, true)) {
+                throw new NoSuchEntityException();
+            }
+
+            return $id === 7 ? $this->category()->setData($this->existingData) : $parent;
+        });
         $repository->method('save')->willReturnCallback(function (Category $category): Category {
             $this->repositorySaves++;
 
@@ -286,13 +426,22 @@ class CategoryGeneratorTest extends TestCase
         $storeManager = $this->createStub(StoreManagerInterface::class);
         $storeManager->method('getStore')->willReturn($store);
 
+        $flagManager = $this->createStub(FlagManager::class);
+        $flagManager->method('getFlagData')->willReturnCallback(fn (): array => $this->flag);
+        $flagManager->method('saveFlag')->willReturnCallback(function (string $code, array $data): bool {
+            $this->flag = $data;
+
+            return true;
+        });
+
         $generator = new CategoryGenerator(
             $factory,
             $repository,
             $resource,
             $storeManager,
             $tracker,
-            $filesystem
+            $filesystem,
+            new CategorySnapshot($flagManager)
         );
 
         $profile = new Profile(['code' => 'beauty', 'categories' => $categories, 'category_attributes' => $whitelist]);
