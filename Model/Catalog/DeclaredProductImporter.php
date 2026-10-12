@@ -35,7 +35,8 @@ use Symfony\Component\Console\Output\OutputInterface;
  * A rerun imports the SKUs that do not exist yet and reimports an existing one only while it is
  * untouched: its CSV rows changed since the seed last wrote them and its updated_at is the one the
  * seed saw after that import. Stock columns are left out of a reimport and so are unchanged image
- * columns, so merchant quantities and galleries survive. An existing configurable that lists a new
+ * columns, so merchant quantities and galleries survive; stock edits in the CSV reach untouched source
+ * items through StockReseeder. An existing configurable that lists a new
  * child is linked to it with one row cut down to its type and variations, unless it is reimported
  * itself. Shops seeded before hashes were kept are left alone; `seed:generate --fresh` cleans the
  * profile first and reimports everything.
@@ -72,7 +73,8 @@ class DeclaredProductImporter
         private readonly EntityTracker $tracker,
         private readonly CategoryRepositoryInterface $categoryRepository,
         private readonly WebpImageConverter $webpConverter,
-        private readonly DirectoryList $directoryList
+        private readonly DirectoryList $directoryList,
+        private readonly StockReseeder $stockReseeder
     ) {
     }
 
@@ -120,7 +122,10 @@ class DeclaredProductImporter
         $skus = array_values(array_diff($declared, $existing));
         $reimport = $this->changedSkus($code, $existing, $hashes);
         $reimported = array_map('strval', array_keys($reimport));
+        $declaredStock = $this->stockReseeder->declared($file);
+        $stockPlan = $this->stockReseeder->plan($code, $existing, $declaredStock);
         if ($skus === [] && $reimport === []) {
+            $this->reseedStock($context, $stockPlan, $existing, [], $declaredStock);
             $output->writeln(sprintf(
                 '  <info>%d declared products already exist; nothing imported.</info>',
                 count($existing)
@@ -163,6 +168,7 @@ class DeclaredProductImporter
             $this->removeImportData($importDataBefore, $output);
         }
         $this->saveHashes($context, array_merge($skus, $reimported), $hashes);
+        $this->reseedStock($context, $stockPlan, $existing, $skus, $declaredStock);
 
         $output->writeln(sprintf(
             '  <info>%d declared products imported (%d already existed, %d reimported), %d categories created, %d image files.</info>',
@@ -254,6 +260,27 @@ class DeclaredProductImporter
         }
 
         return $changed;
+    }
+
+    /**
+     * Brings the stock of untouched existing products up to the CSV and remembers the stock the
+     * import gave the new ones.
+     *
+     * @param RunContext $context
+     * @param array{write: array<string, array<string, array{quantity: float|null, status: int|null}>>, adopt: string[]} $plan
+     * @param string[] $existing
+     * @param string[] $created SKUs this run imported
+     * @param array<string, array<string, array{quantity: float|null, status: int|null}>> $declaredStock
+     */
+    private function reseedStock(RunContext $context, array $plan, array $existing, array $created, array $declaredStock): void
+    {
+        $code = $context->profile->getCode();
+        if ($plan['write'] !== [] || $plan['adopt'] !== []) {
+            $this->stockReseeder->apply($context->runId, $code, $plan, $this->productIds($existing));
+        }
+        if ($created !== [] && $declaredStock !== []) {
+            $this->stockReseeder->remember($context->runId, $code, $this->productIds($created), $declaredStock);
+        }
     }
 
     /**
