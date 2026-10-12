@@ -240,10 +240,14 @@ the seed saw after its import, and the product is rewritten when the rows change
 still matches. A product saved by anyone else, or seeded before these hashes were kept, stays as it
 is, except that an existing configurable is linked to the new children its `configurable_variations`
 lists (its other fields stay as they are). A reimport leaves out the stock columns, so merchant
-quantities survive and a stock only change in the CSV reaches a shop through `--fresh` alone, and
-blanks image columns that did not change, so galleries are not attached twice. A reimport appends to the `categories` column: a changed cell adds the new category and keeps the old one, so a product is never moved out of a category it already sits in. Positions are applied
+quantities survive, and it blanks image columns that did not change, so galleries are not attached twice. A reimport appends to the `categories` column: a changed cell adds the new category and keeps the old one, so a product is never moved out of a category it already sits in. Positions are applied
 on the first import only, so a rerun that adds products never reorders a category the merchant has
-sorted; when nothing is new or changed it imports nothing. To reimport the whole CSV, use
+sorted; when nothing is new or changed it imports nothing. Stock is brought up to date separately, in
+the MSI source items (never the legacy stock item): the tracker keeps a `product_stock` hash of a
+product's source items as the seed left them, and when the `qty`, `is_in_stock` or `source_code` cells
+of the CSV no longer match and the source items still hash to that value, they are rewritten. A
+source item a merchant changed since is left alone, and so is a product seeded before this hash was
+kept unless its source items already equal the CSV (then the hash is only recorded). To reimport the whole CSV, use
 `seed:generate --fresh`, which cleans the profile first.
 
 `mode: "bulk"` grows a catalogue to thousands of simple products for load benchmarks. The seed writes

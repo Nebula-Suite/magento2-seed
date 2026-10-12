@@ -16,8 +16,12 @@ use Magento\ImportExport\Model\Import;
 use Magento\ImportExport\Model\Import\Source\Csv;
 use Magento\ImportExport\Model\Import\Source\CsvFactory;
 use Magento\ImportExport\Model\ImportFactory;
+use Magento\InventoryApi\Api\Data\SourceItemInterfaceFactory;
+use Magento\InventoryApi\Api\GetSourceItemsBySkuInterface;
+use Magento\InventoryApi\Api\SourceItemsSaveInterface;
 use PHPUnit\Framework\TestCase;
 use Siteation\Seed\Model\Catalog\DeclaredProductImporter;
+use Siteation\Seed\Model\Catalog\StockReseeder;
 use Siteation\Seed\Model\Catalog\WebpImageConverter;
 use Siteation\Seed\Model\Profile\Profile;
 use Siteation\Seed\Model\Profile\ProfileValidator;
@@ -63,6 +67,11 @@ class DeclaredProductImporterTest extends TestCase
 
     private string $updatedAt = 't1';
 
+    /** @var array<string, array<string, array{float, int}>> sku => source code => quantity, status */
+    private array $sourceItems = [];
+
+    private int $sourceItemWrites = 0;
+
     protected function setUp(): void
     {
         $this->recorded = [];
@@ -76,6 +85,8 @@ class DeclaredProductImporterTest extends TestCase
         $this->hashes = [];
         $this->saved = [];
         $this->updatedAt = 't1';
+        $this->sourceItems = [];
+        $this->sourceItemWrites = 0;
     }
 
     public function testImportsConvertedWebpFromAWorkDirectoryAndRemovesItAfterwards(): void
@@ -361,6 +372,85 @@ class DeclaredProductImporterTest extends TestCase
         self::assertSame([], $this->importProducts(0, ['FX-1' => 11], ['FX-1']));
     }
 
+    public function testFirstImportSavesTheStockItReceived(): void
+    {
+        $this->writeProducts(['FX-1,"Fixture Root/Tops",5,/a.jpg']);
+        $this->sourceItems = ['FX-1' => ['default' => [5.0, 1]]];
+
+        $this->importProducts(1);
+
+        self::assertArrayHasKey('product_stock|FX-1', $this->saved);
+        self::assertContains([EntityTracker::TYPE_PRODUCT_STOCK, '11', 'FX-1'], $this->recorded);
+    }
+
+    public function testStockOnlyChangeReachesAnExistingShopThroughItsSourceItem(): void
+    {
+        $this->writeProducts(['FX-1,"Fixture Root/Tops",5,/a.jpg']);
+        $this->sourceItems = ['FX-1' => ['default' => [5.0, 1]]];
+        $this->importProducts(1);
+        $this->hashes = $this->saved;
+        $this->saved = [];
+        $this->writeProducts(['FX-1,"Fixture Root/Tops",99,/a.jpg']);
+
+        self::assertSame([], $this->importProducts(0, ['FX-1' => 11], ['FX-1']));
+
+        self::assertSame(['FX-1' => ['default' => [99.0, 1]]], $this->sourceItems);
+        self::assertSame(1, $this->sourceItemWrites);
+        self::assertNotSame($this->hashes['product_stock|FX-1'], $this->saved['product_stock|FX-1']);
+    }
+
+    public function testMerchantStockEditSurvivesAReseed(): void
+    {
+        $this->writeProducts(['FX-1,"Fixture Root/Tops",5,/a.jpg']);
+        $this->sourceItems = ['FX-1' => ['default' => [5.0, 1]]];
+        $this->importProducts(1);
+        $this->hashes = $this->saved;
+        $this->sourceItems = ['FX-1' => ['default' => [7.0, 1]]];
+        $this->writeProducts(['FX-1,"Fixture Root/Tops",99,/a.jpg']);
+
+        $this->importProducts(0, ['FX-1' => 11], ['FX-1']);
+
+        self::assertSame(['FX-1' => ['default' => [7.0, 1]]], $this->sourceItems);
+        self::assertSame(0, $this->sourceItemWrites);
+    }
+
+    public function testUnchangedFileLeavesStockAndHashesAlone(): void
+    {
+        $this->writeProducts(['FX-1,"Fixture Root/Tops",5,/a.jpg']);
+        $this->sourceItems = ['FX-1' => ['default' => [5.0, 1]]];
+        $this->importProducts(1);
+        $this->hashes = $this->saved;
+        $this->saved = [];
+
+        $this->importProducts(0, ['FX-1' => 11], ['FX-1']);
+
+        self::assertSame(0, $this->sourceItemWrites);
+        self::assertSame([], $this->saved);
+    }
+
+    public function testStockOfAShopSeededBeforeStockHashesWereKeptIsLeftAlone(): void
+    {
+        $this->writeProducts(['FX-1,"Fixture Root/Tops",99,/a.jpg']);
+        $this->sourceItems = ['FX-1' => ['default' => [5.0, 1]]];
+
+        $this->importProducts(0, ['FX-1' => 11], ['FX-1']);
+
+        self::assertSame(['FX-1' => ['default' => [5.0, 1]]], $this->sourceItems);
+        self::assertSame(0, $this->sourceItemWrites);
+        self::assertSame([], $this->saved);
+    }
+
+    public function testStockAlreadyMatchingTheCsvIsAdoptedWithoutAWrite(): void
+    {
+        $this->writeProducts(['FX-1,"Fixture Root/Tops",5,/a.jpg']);
+        $this->sourceItems = ['FX-1' => ['default' => [5.0, 1]]];
+
+        $this->importProducts(0, ['FX-1' => 11], ['FX-1']);
+
+        self::assertSame(0, $this->sourceItemWrites);
+        self::assertArrayHasKey('product_stock|FX-1', $this->saved);
+    }
+
     public function testProductSavedByAMerchantSinceTheSeedIsLeftAlone(): void
     {
         $this->writeProducts(['FX-1,"Fixture Root/Tops",5,/a.jpg']);
@@ -585,6 +675,29 @@ class DeclaredProductImporterTest extends TestCase
             return $this->createStub(Read::class);
         });
 
+        $sourceItems = $this->createStub(GetSourceItemsBySkuInterface::class);
+        $sourceItems->method('execute')->willReturnCallback(function (string $sku): array {
+            $items = [];
+            foreach ($this->sourceItems[$sku] ?? [] as $source => [$quantity, $status]) {
+                $item = new FakeSourceItem();
+                $item->setSku($sku);
+                $item->setSourceCode($source);
+                $item->setQuantity($quantity);
+                $item->setStatus($status);
+                $items[] = $item;
+            }
+            return $items;
+        });
+        $itemFactory = $this->createStub(SourceItemInterfaceFactory::class);
+        $itemFactory->method('create')->willReturnCallback(static fn (): FakeSourceItem => new FakeSourceItem());
+        $itemsSave = $this->createStub(SourceItemsSaveInterface::class);
+        $itemsSave->method('execute')->willReturnCallback(function (array $items): void {
+            $this->sourceItemWrites++;
+            foreach ($items as $item) {
+                $this->sourceItems[$item->getSku()][$item->getSourceCode()] = [$item->getQuantity(), $item->getStatus()];
+            }
+        });
+
         return new DeclaredProductImporter(
             $importFactory,
             $csvFactory,
@@ -593,7 +706,8 @@ class DeclaredProductImporterTest extends TestCase
             $tracker,
             $categories,
             new WebpImageConverter(),
-            $directoryList
+            $directoryList,
+            new StockReseeder($sourceItems, $itemFactory, $itemsSave, $tracker)
         );
     }
 }
