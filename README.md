@@ -245,7 +245,7 @@ on the first import only, so a rerun that adds products never reorders a categor
 sorted; when nothing is new or changed it imports nothing. Stock is brought up to date separately, in
 the MSI source items (never the legacy stock item): the tracker keeps a `product_stock` hash of a
 product's source items as the seed left them, and when the `qty`, `is_in_stock` or `source_code` cells
-of the CSV no longer match and the source items still hash to that value, they are rewritten. A
+of the CSV no longer match and the source items still hash to that value, they are rewritten. A `qty` without a status sets the status from the quantity (in stock above zero). A `source_code` that does not exist is skipped with a warning, before anything is written. A
 source item a merchant changed since is left alone, and so is a product seeded before this hash was
 kept unless its source items already equal the CSV (then the hash is only recorded). To reimport the whole CSV, use
 `seed:generate --fresh`, which cleans the profile first.

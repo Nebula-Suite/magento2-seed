@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Siteation\Seed\Model\Catalog;
 
+use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\InventoryApi\Api\Data\SourceItemInterfaceFactory;
 use Magento\InventoryApi\Api\GetSourceItemsBySkuInterface;
 use Magento\InventoryApi\Api\SourceItemsSaveInterface;
+use Magento\InventoryApi\Api\SourceRepositoryInterface;
 use Siteation\Seed\Model\Tracking\ContentHash;
 use Siteation\Seed\Model\Tracking\EntityTracker;
 
@@ -19,7 +21,7 @@ use Siteation\Seed\Model\Tracking\EntityTracker;
  * them. Source items that still hash to that value are the seed's and are rewritten; anything else
  * is a merchant edit and stays. A SKU without a stored hash is only adopted when its source items
  * already match the CSV, because an older seeded quantity cannot be told from an edit.
- * Declared stock is the `qty` and `is_in_stock` (or `quantity_and_stock_status`) cells per
+ * A declared quantity without a status sets the status from the quantity. Declared stock is the `qty` and `is_in_stock` (or `quantity_and_stock_status`) cells per
  * `source_code`, `default` when the column is absent or blank.
  */
 class StockReseeder
@@ -30,6 +32,7 @@ class StockReseeder
         private readonly GetSourceItemsBySkuInterface $getSourceItems,
         private readonly SourceItemInterfaceFactory $sourceItemFactory,
         private readonly SourceItemsSaveInterface $sourceItemsSave,
+        private readonly SourceRepositoryInterface $sourceRepository,
         private readonly EntityTracker $tracker
     ) {
     }
@@ -74,17 +77,29 @@ class StockReseeder
      * @param string $code
      * @param string[] $existing declared SKUs already in the catalog
      * @param array<string, array<string, array{quantity: float|null, status: int|null}>> $declared
-     * @return array{write: array<string, array<string, array{quantity: float|null, status: int|null}>>, adopt: string[]}
-     *     the SKUs whose source items the seed may rewrite, and the ones that already match and only
-     *     need their hash recorded
+     * @return array{write: array<string, array<string, array{quantity: float|null, status: int|null}>>, adopt: string[], unknown: string[]}
+     *     the SKUs whose source items the seed may rewrite, the ones that already match and only
+     *     need their hash recorded, and the declared source codes that do not exist and were left out
      */
     public function plan(string $code, array $existing, array $declared): array
     {
-        $plan = ['write' => [], 'adopt' => []];
+        $plan = ['write' => [], 'adopt' => [], 'unknown' => []];
         foreach ($existing as $sku) {
             if (!isset($declared[$sku])) {
                 continue;
             }
+            $known = [];
+            foreach ($declared[$sku] as $source => $values) {
+                if ($this->sourceExists((string) $source)) {
+                    $known[$source] = $values;
+                } else {
+                    $plan['unknown'][(string) $source] = (string) $source;
+                }
+            }
+            if ($known === []) {
+                continue;
+            }
+            $declared[$sku] = $known;
             $current = $this->current($sku);
             if ($current === []) {
                 continue;
@@ -99,13 +114,15 @@ class StockReseeder
             }
         }
 
+        $plan['unknown'] = array_values($plan['unknown']);
+
         return $plan;
     }
 
     /**
      * @param string $runId
      * @param string $code
-     * @param array{write: array<string, array<string, array{quantity: float|null, status: int|null}>>, adopt: string[]} $plan
+     * @param array{write: array<string, array<string, array{quantity: float|null, status: int|null}>>, adopt: string[], unknown: string[]} $plan
      * @param array<string, int> $ids product ids by SKU
      */
     public function apply(string $runId, string $code, array $plan, array $ids): void
@@ -119,7 +136,7 @@ class StockReseeder
                 $item->setSku($sku);
                 $item->setSourceCode($source);
                 $item->setQuantity($quantity);
-                $item->setStatus($values['status'] ?? $current[$source]['status'] ?? ($quantity > 0 ? 1 : 0));
+                $item->setStatus($values['status'] ?? $this->statusFor($values['quantity'], $quantity, $current[$source]['status'] ?? null));
                 $items[] = $item;
             }
         }
@@ -211,6 +228,31 @@ class StockReseeder
         }
 
         return true;
+    }
+
+    private function sourceExists(string $code): bool
+    {
+        try {
+            $this->sourceRepository->get($code);
+        } catch (NoSuchEntityException) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * The status for a source item whose CSV row declares none: a declared quantity decides it, a
+     * row without one keeps what the item has.
+     *
+     * @param float|null $declared
+     * @param float $quantity
+     * @param int|null $current
+     * @return int
+     */
+    private function statusFor(?float $declared, float $quantity, ?int $current): int
+    {
+        return $declared === null ? ($current ?? ($quantity > 0 ? 1 : 0)) : ($quantity > 0 ? 1 : 0);
     }
 
     private function status(string $cell): ?int
