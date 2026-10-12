@@ -5,21 +5,26 @@ declare(strict_types=1);
 namespace Siteation\Seed\Model\Generator;
 
 use Magento\Cms\Api\BlockRepositoryInterface;
+use Magento\Cms\Api\Data\BlockInterface;
 use Magento\Cms\Api\Data\BlockInterfaceFactory;
+use Magento\Cms\Api\Data\PageInterface;
 use Magento\Cms\Api\Data\PageInterfaceFactory;
 use Magento\Cms\Api\PageRepositoryInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Store\Model\Store;
 use Siteation\Seed\Model\Media\ContentAssetLookupGuard;
 use Siteation\Seed\Model\Run\RunContext;
+use Siteation\Seed\Model\Tracking\ContentHash;
 use Siteation\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
  * Creates CMS pages and blocks from the profile's cms.json, so the storefront has real content
- * surfaces (about pages, promo blocks). Matched by identifier: a re-run leaves the pages and
- * blocks it already created as they are, merchant edits included; `seed:generate --fresh` cleans
- * the profile first and so recreates them. Tracked for teardown.
+ * surfaces (about pages, promo blocks). Matched by identifier. A re-run brings a page or block it
+ * created up to cms.json while its seeded fields (title, content, heading, layout, meta) still hash
+ * to what the seed last wrote, and leaves it alone once someone edited one of them (see
+ * ContentHash). Status and store assignment are never rewritten. `seed:generate --fresh` cleans
+ * the profile first and so recreates everything. Tracked for teardown.
  *
  * An entry may carry `"translations": {"nl_NL": {title, content, content_heading?}, ...}`. Store
  * views are then grouped by locale: each translated locale gets its own row (same identifier,
@@ -34,6 +39,8 @@ class CmsGenerator implements GeneratorInterface
         'meta_description' => 'setMetaDescription',
         'meta_keywords' => 'setMetaKeywords',
     ];
+
+    private const PAGE_DEFAULT_LAYOUT = '1column';
 
     public function __construct(
         private readonly PageInterfaceFactory $pageFactory,
@@ -65,7 +72,7 @@ class CmsGenerator implements GeneratorInterface
         $defaultStores = [$storeCtx !== null ? $storeCtx->storeViewId : (int) Store::DEFAULT_STORE_ID];
         $viewLocales = $storeCtx?->viewLocales ?? [];
 
-        $pageCounts = ['created' => 0, 'kept' => 0];
+        $pageCounts = ['created' => 0, 'updated' => 0, 'kept' => 0];
         foreach ($pages as $page) {
             foreach ($this->variants((array) $page, $viewLocales, $defaultStores) as [$data, $stores, $key]) {
                 $result = $this->ensurePage($context, $data, $stores, $key, $output);
@@ -75,7 +82,7 @@ class CmsGenerator implements GeneratorInterface
             }
         }
 
-        $blockCounts = ['created' => 0, 'kept' => 0];
+        $blockCounts = ['created' => 0, 'updated' => 0, 'kept' => 0];
         foreach ($blocks as $block) {
             foreach ($this->variants((array) $block, $viewLocales, $defaultStores) as [$data, $stores, $key]) {
                 $result = $this->ensureBlock($context, $data, $stores, $key, $output);
@@ -86,12 +93,42 @@ class CmsGenerator implements GeneratorInterface
         }
 
         $output->writeln(sprintf(
-            '  <info>CMS pages: %d created, %d kept. CMS blocks: %d created, %d kept.</info>',
+            '  <info>CMS pages: %d created, %d updated, %d kept. CMS blocks: %d created, %d updated, %d kept.</info>',
             $pageCounts['created'],
+            $pageCounts['updated'],
             $pageCounts['kept'],
             $blockCounts['created'],
+            $blockCounts['updated'],
             $blockCounts['kept']
         ));
+    }
+
+    /**
+     * Hash of the seed owned fields a page holds now, comparable with the hash the tracker keeps.
+     *
+     * @param PageInterface $page
+     * @return string
+     */
+    public static function pageHash(PageInterface $page): string
+    {
+        return ContentHash::of([
+            'title' => $page->getTitle(),
+            'content' => $page->getContent(),
+            'content_heading' => $page->getContentHeading(),
+            'layout' => $page->getPageLayout(),
+            'meta_title' => $page->getMetaTitle(),
+            'meta_description' => $page->getMetaDescription(),
+            'meta_keywords' => $page->getMetaKeywords(),
+        ]);
+    }
+
+    /**
+     * @param BlockInterface $block
+     * @return string hash of the seed owned fields the block holds now
+     */
+    public static function blockHash(BlockInterface $block): string
+    {
+        return ContentHash::of(['title' => $block->getTitle(), 'content' => $block->getContent()]);
     }
 
     /**
@@ -138,7 +175,7 @@ class CmsGenerator implements GeneratorInterface
     /**
      * @param array<string, mixed> $data
      * @param int[] $storeIds
-     * @return string|null 'created', 'kept' (already seeded), or null when skipped.
+     * @return string|null 'created', 'updated', 'kept' (current or edited), or null when skipped.
      */
     private function ensurePage(RunContext $context, array $data, array $storeIds, string $naturalKey, OutputInterface $output): ?string
     {
@@ -148,52 +185,138 @@ class CmsGenerator implements GeneratorInterface
         }
 
         $profileCode = $context->profile->getCode();
+        $fields = $this->pageFields($data, $identifier);
+        $shipped = ContentHash::of($fields);
         $trackedId = $this->tracker->findEntityId($profileCode, EntityTracker::TYPE_CMS_PAGE, $naturalKey);
         if ($trackedId !== null) {
             try {
-                $this->pageRepository->getById($trackedId);
-                return 'kept';
+                $page = $this->pageRepository->getById($trackedId);
             } catch (NoSuchEntityException) {
-                $trackedId = null;
+                $page = null;
+            }
+            if ($page !== null) {
+                $current = self::pageHash($page);
+                if ($this->decide($profileCode, EntityTracker::TYPE_CMS_PAGE, $naturalKey, $current, $shipped) !== ContentHash::UPDATE) {
+                    return 'kept';
+                }
+                $this->fillPage($page, $fields, true);
+
+                return $this->savePage($context, $page, $naturalKey, $shipped, false, $output);
             }
         }
         $page = $this->pageFactory->create();
         $page->setIdentifier($identifier)
-            ->setTitle((string) ($data['title'] ?? $identifier))
-            ->setContent((string) ($data['content'] ?? ''))
-            ->setContentHeading((string) ($data['content_heading'] ?? ($data['title'] ?? '')))
-            ->setPageLayout((string) ($data['layout'] ?? '1column'))
             ->setIsActive(true)
             ->setData('stores', $storeIds);
+        $this->fillPage($page, $fields, false);
 
-        foreach (self::PAGE_META_SETTERS as $field => $setter) {
-            if (isset($data[$field])) {
-                $page->{$setter}((string) $data[$field]);
-            }
+        return $this->savePage($context, $page, $naturalKey, $shipped, true, $output);
+    }
+
+    /**
+     * The page fields the seed owns, normalized the way they are written and hashed.
+     *
+     * @param array<string, mixed> $data
+     * @param string $identifier
+     * @return array<string, string>
+     */
+    private function pageFields(array $data, string $identifier): array
+    {
+        $fields = [
+            'title' => (string) ($data['title'] ?? $identifier),
+            'content' => (string) ($data['content'] ?? ''),
+            'content_heading' => (string) ($data['content_heading'] ?? ($data['title'] ?? '')),
+            'layout' => (string) ($data['layout'] ?? self::PAGE_DEFAULT_LAYOUT),
+        ];
+        foreach (array_keys(self::PAGE_META_SETTERS) as $field) {
+            $fields[$field] = (string) ($data[$field] ?? '');
         }
 
+        return $fields;
+    }
+
+    /**
+     * @param PageInterface $page
+     * @param array<string, string> $fields from pageFields()
+     * @param bool $clearMeta whether an absent meta field empties a value an earlier seed wrote
+     */
+    private function fillPage(PageInterface $page, array $fields, bool $clearMeta): void
+    {
+        $page->setTitle($fields['title'])
+            ->setContent($fields['content'])
+            ->setContentHeading($fields['content_heading'])
+            ->setPageLayout($fields['layout']);
+
+        foreach (self::PAGE_META_SETTERS as $field => $setter) {
+            if ($fields[$field] !== '' || $clearMeta) {
+                $page->{$setter}($fields[$field]);
+            }
+        }
+    }
+
+    /**
+     * @param RunContext $context
+     * @param PageInterface $page
+     * @param string $naturalKey
+     * @param string $hash content hash of what the page holds after the save
+     * @param bool $create whether this is a new page that still needs tracking
+     * @param OutputInterface $output
+     * @return string|null 'created' or 'updated', null when the save failed
+     */
+    private function savePage(
+        RunContext $context,
+        PageInterface $page,
+        string $naturalKey,
+        string $hash,
+        bool $create,
+        OutputInterface $output
+    ): ?string {
         try {
             $saved = $this->guard->run(fn () => $this->pageRepository->save($page));
         } catch (\Throwable $e) {
-            $output->writeln(sprintf('  <comment>CMS page %s skipped: %s</comment>', $identifier, $e->getMessage()));
+            $output->writeln(sprintf('  <comment>CMS page %s skipped: %s</comment>', $page->getIdentifier(), $e->getMessage()));
             return null;
         }
 
-        $this->tracker->record(
-            $context->runId,
-            $profileCode,
-            EntityTracker::TYPE_CMS_PAGE,
-            (string) $saved->getId(),
-            $naturalKey
-        );
+        $profileCode = $context->profile->getCode();
+        if ($create) {
+            $this->tracker->record(
+                $context->runId,
+                $profileCode,
+                EntityTracker::TYPE_CMS_PAGE,
+                (string) $saved->getId(),
+                $naturalKey
+            );
+        }
+        $this->tracker->saveContentHash($profileCode, EntityTracker::TYPE_CMS_PAGE, $naturalKey, $hash);
 
-        return 'created';
+        return $create ? 'created' : 'updated';
+    }
+
+    /**
+     * Applies the ContentHash decision's bookkeeping and returns it.
+     *
+     * @param string $profileCode
+     * @param string $type
+     * @param string $naturalKey
+     * @param string $current hash of the entity's seeded fields now
+     * @param string $shipped hash of the fields cms.json ships now
+     * @return string a ContentHash constant
+     */
+    private function decide(string $profileCode, string $type, string $naturalKey, string $current, string $shipped): string
+    {
+        $decision = ContentHash::decide($this->tracker->contentHash($profileCode, $type, $naturalKey), $current, $shipped);
+        if ($decision === ContentHash::ADOPT) {
+            $this->tracker->saveContentHash($profileCode, $type, $naturalKey, $shipped);
+        }
+
+        return $decision;
     }
 
     /**
      * @param array<string, mixed> $data
      * @param int[] $storeIds
-     * @return string|null 'created', 'kept' (already seeded), or null when skipped.
+     * @return string|null 'created', 'updated', 'kept' (current or edited), or null when skipped.
      */
     private function ensureBlock(RunContext $context, array $data, array $storeIds, string $naturalKey, OutputInterface $output): ?string
     {
@@ -203,21 +326,32 @@ class CmsGenerator implements GeneratorInterface
         }
 
         $profileCode = $context->profile->getCode();
+        $title = (string) ($data['title'] ?? $identifier);
+        $content = (string) ($data['content'] ?? '');
+        $shipped = ContentHash::of(['title' => $title, 'content' => $content]);
+        $create = true;
         $trackedId = $this->tracker->findEntityId($profileCode, EntityTracker::TYPE_CMS_BLOCK, $naturalKey);
+        $block = null;
         if ($trackedId !== null) {
             try {
-                $this->blockRepository->getById($trackedId);
-                return 'kept';
+                $block = $this->blockRepository->getById($trackedId);
             } catch (NoSuchEntityException) {
-                $trackedId = null;
+                $block = null;
             }
         }
-        $block = $this->blockFactory->create();
-        $block->setIdentifier($identifier)
-            ->setTitle((string) ($data['title'] ?? $identifier))
-            ->setContent((string) ($data['content'] ?? ''))
-            ->setIsActive(true)
-            ->setData('stores', $storeIds);
+        if ($block !== null) {
+            $current = self::blockHash($block);
+            if ($this->decide($profileCode, EntityTracker::TYPE_CMS_BLOCK, $naturalKey, $current, $shipped) !== ContentHash::UPDATE) {
+                return 'kept';
+            }
+            $create = false;
+        } else {
+            $block = $this->blockFactory->create();
+            $block->setIdentifier($identifier)
+                ->setIsActive(true)
+                ->setData('stores', $storeIds);
+        }
+        $block->setTitle($title)->setContent($content);
 
         try {
             $saved = $this->guard->run(fn () => $this->blockRepository->save($block));
@@ -226,14 +360,17 @@ class CmsGenerator implements GeneratorInterface
             return null;
         }
 
-        $this->tracker->record(
-            $context->runId,
-            $profileCode,
-            EntityTracker::TYPE_CMS_BLOCK,
-            (string) $saved->getId(),
-            $naturalKey
-        );
+        if ($create) {
+            $this->tracker->record(
+                $context->runId,
+                $profileCode,
+                EntityTracker::TYPE_CMS_BLOCK,
+                (string) $saved->getId(),
+                $naturalKey
+            );
+        }
+        $this->tracker->saveContentHash($profileCode, EntityTracker::TYPE_CMS_BLOCK, $naturalKey, $shipped);
 
-        return 'created';
+        return $create ? 'created' : 'updated';
     }
 }

@@ -156,14 +156,169 @@ class CmsGeneratorTest extends TestCase
         ]), new NullOutput());
     }
 
-    /** @return Page&MockObject */
-    private function page(): Page
+    public function testRerunUpdatesTrackedPageTheMerchantLeftAlone(): void
+    {
+        $hashes = $this->seedPage(['identifier' => 'guide', 'title' => 'Guide', 'content' => 'old']);
+
+        $existing = $this->page(['title' => 'Guide', 'content' => 'old', 'content_heading' => 'Guide']);
+        $existing->expects(self::once())->method('setContent')->with('new');
+        $pageRepository = $this->createMock(PageRepositoryInterface::class);
+        $pageRepository->method('getById')->with('222')->willReturn($existing);
+        $pageRepository->expects(self::once())->method('save')->with($existing)->willReturn($existing);
+
+        $this->generator(null, $pageRepository, null, null, $this->memoryTracker($hashes))->generate($this->context([
+            'pages' => [['identifier' => 'guide', 'title' => 'Guide', 'content' => 'new']],
+        ]), new NullOutput());
+
+        self::assertNotSame($this->seedPage(['identifier' => 'guide', 'title' => 'Guide', 'content' => 'old'])['guide'], $hashes['guide']);
+        self::assertSame($this->seedPage(['identifier' => 'guide', 'title' => 'Guide', 'content' => 'new'])['guide'], $hashes['guide']);
+    }
+
+    public function testRerunKeepsTrackedPageTheMerchantEdited(): void
+    {
+        $hashes = $this->seedPage(['identifier' => 'guide', 'title' => 'Guide', 'content' => 'old']);
+        $before = $hashes;
+
+        $existing = $this->page(['title' => 'Guide', 'content' => 'merchant text', 'content_heading' => 'Guide']);
+        $pageRepository = $this->createMock(PageRepositoryInterface::class);
+        $pageRepository->method('getById')->willReturn($existing);
+        $pageRepository->expects(self::never())->method('save');
+
+        $this->generator(null, $pageRepository, null, null, $this->memoryTracker($hashes))->generate($this->context([
+            'pages' => [['identifier' => 'guide', 'title' => 'Guide', 'content' => 'new']],
+        ]), new NullOutput());
+
+        self::assertSame($before, $hashes);
+    }
+
+    public function testRerunRecordsHashOfAnUnhashedPageThatAlreadyMatches(): void
+    {
+        $hashes = ['guide' => null];
+
+        $existing = $this->page(['title' => 'Guide', 'content' => 'same', 'content_heading' => 'Guide']);
+        $pageRepository = $this->createMock(PageRepositoryInterface::class);
+        $pageRepository->method('getById')->willReturn($existing);
+        $pageRepository->expects(self::never())->method('save');
+
+        $this->generator(null, $pageRepository, null, null, $this->memoryTracker($hashes))->generate($this->context([
+            'pages' => [['identifier' => 'guide', 'title' => 'Guide', 'content' => 'same']],
+        ]), new NullOutput());
+
+        self::assertNotNull($hashes['guide']);
+        self::assertSame($this->seedPage(['identifier' => 'guide', 'title' => 'Guide', 'content' => 'same'])['guide'], $hashes['guide']);
+    }
+
+    public function testRerunUpdatesTrackedBlockTheMerchantLeftAlone(): void
+    {
+        $hashes = ['promo' => null];
+        $block = $this->block([]);
+        $blockRepository = $this->createMock(BlockRepositoryInterface::class);
+        $blockRepository->method('save')->willReturn($block);
+        $blockFactory = $this->createMock(BlockInterfaceFactory::class);
+        $blockFactory->method('create')->willReturn($block);
+        $this->generator(null, null, $blockFactory, $blockRepository, $this->memoryTracker($hashes, '47'))->generate($this->context([
+            'blocks' => [['identifier' => 'promo', 'title' => 'Promo', 'content' => 'old']],
+        ]), new NullOutput());
+
+        $existing = $this->block(['title' => 'Promo', 'content' => 'old']);
+        $existing->expects(self::once())->method('setContent')->with('new');
+        $blockRepository = $this->createMock(BlockRepositoryInterface::class);
+        $blockRepository->method('getById')->with('47')->willReturn($existing);
+        $blockRepository->expects(self::once())->method('save')->with($existing)->willReturn($existing);
+
+        $this->generator(null, null, null, $blockRepository, $this->memoryTracker($hashes, '47'))->generate($this->context([
+            'blocks' => [['identifier' => 'promo', 'title' => 'Promo', 'content' => 'new']],
+        ]), new NullOutput());
+    }
+
+    /**
+     * Creates a page on an empty shop and returns the hashes the tracker kept, keyed by natural key.
+     *
+     * @param array<string, mixed> $entry
+     * @return array<string, string|null>
+     */
+    private function seedPage(array $entry): array
+    {
+        $hashes = [];
+        $page = $this->page([]);
+        $pageFactory = $this->createMock(PageInterfaceFactory::class);
+        $pageFactory->method('create')->willReturn($page);
+        $pageRepository = $this->createMock(PageRepositoryInterface::class);
+        $pageRepository->method('save')->willReturn($page);
+
+        $this->generator($pageFactory, $pageRepository, null, null, $this->memoryTracker($hashes))
+            ->generate($this->context(['pages' => [$entry]]), new NullOutput());
+
+        return $hashes;
+    }
+
+    /**
+     * A tracker backed by an array: a key present in $hashes is tracked under $id with that hash.
+     *
+     * @param array<string, string|null> $hashes natural key => content hash, written through
+     * @param string $id
+     * @return EntityTracker&MockObject
+     */
+    private function memoryTracker(array &$hashes, string $id = '222'): EntityTracker
+    {
+        $tracker = $this->createMock(EntityTracker::class);
+        $tracker->method('findEntityId')->willReturnCallback(
+            static function (string $profile, string $type, string $key) use (&$hashes, $id): ?string {
+                return array_key_exists($key, $hashes) ? $id : null;
+            }
+        );
+        $tracker->method('record')->willReturnCallback(
+            static function (string $run, string $profile, string $type, string $entityId, string $key) use (&$hashes): void {
+                $hashes[$key] ??= null;
+            }
+        );
+        $tracker->method('contentHash')->willReturnCallback(
+            static fn (string $profile, string $type, string $key): ?string => $hashes[$key] ?? null
+        );
+        $tracker->method('saveContentHash')->willReturnCallback(
+            static function (string $profile, string $type, string $key, string $hash) use (&$hashes): void {
+                $hashes[$key] = $hash;
+            }
+        );
+
+        return $tracker;
+    }
+
+    /**
+     * @param array<string, string> $values field => value the block holds
+     * @return Block&MockObject
+     */
+    private function block(array $values): Block
+    {
+        $block = $this->createMock(Block::class);
+        foreach (['setIdentifier', 'setTitle', 'setContent', 'setIsActive', 'setData'] as $setter) {
+            $block->method($setter)->willReturnSelf();
+        }
+        $block->method('getId')->willReturn('47');
+        $block->method('getTitle')->willReturn($values['title'] ?? null);
+        $block->method('getContent')->willReturn($values['content'] ?? null);
+
+        return $block;
+    }
+
+    /**
+     * @param array<string, string>|null $values field => value the page holds, null to leave getters free
+     * @return Page&MockObject
+     */
+    private function page(?array $values = null): Page
     {
         $page = $this->createMock(Page::class);
         foreach (['setIdentifier', 'setTitle', 'setContent', 'setContentHeading', 'setPageLayout', 'setIsActive', 'setMetaTitle', 'setMetaDescription', 'setMetaKeywords'] as $setter) {
             $page->method($setter)->willReturnSelf();
         }
         $page->method('setData')->willReturnSelf();
+        if ($values !== null) {
+            $page->method('getId')->willReturn('222');
+            $page->method('getTitle')->willReturn($values['title'] ?? null);
+            $page->method('getContent')->willReturn($values['content'] ?? null);
+            $page->method('getContentHeading')->willReturn($values['content_heading'] ?? null);
+            $page->method('getPageLayout')->willReturn($values['layout'] ?? '1column');
+        }
 
         return $page;
     }

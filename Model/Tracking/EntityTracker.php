@@ -103,6 +103,44 @@ class EntityTracker
     }
 
     /**
+     * The hash of the content the seed last wrote to a tracked entity (see ContentHash).
+     *
+     * @param string $profile
+     * @param string $entityType
+     * @param string $naturalKey
+     * @return string|null null when the entity is untracked or was seeded before hashes were kept
+     */
+    public function contentHash(string $profile, string $entityType, string $naturalKey): ?string
+    {
+        $connection = $this->resource->getConnection();
+        $select = $connection->select()
+            ->from($this->table(), 'content_hash')
+            ->where('profile = ?', $profile)
+            ->where('entity_type = ?', $entityType)
+            ->where('natural_key = ?', $naturalKey)
+            ->limit(1);
+
+        $value = $connection->fetchOne($select);
+
+        return $value === false || $value === null ? null : (string) $value;
+    }
+
+    /**
+     * @param string $profile
+     * @param string $entityType
+     * @param string $naturalKey
+     * @param string $hash
+     */
+    public function saveContentHash(string $profile, string $entityType, string $naturalKey, string $hash): void
+    {
+        $this->resource->getConnection()->update(
+            $this->table(),
+            ['content_hash' => $hash],
+            ['profile = ?' => $profile, 'entity_type = ?' => $entityType, 'natural_key = ?' => $naturalKey]
+        );
+    }
+
+    /**
      * The profile's entities of one type, in creation order — the stable iteration base for phases
      * that decorate earlier phases' output (translations, wishlists, transactions).
      *

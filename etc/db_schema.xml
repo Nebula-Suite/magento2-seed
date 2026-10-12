@@ -15,6 +15,8 @@
                 comment="Magento entity id (string to hold all id shapes)"/>
         <column xsi:type="varchar" name="natural_key" nullable="false" length="255"
                 comment="SKU/email/url-key — used for idempotent re-runs"/>
+        <column xsi:type="varchar" name="content_hash" nullable="true" length="64"
+                comment="Hash of the content the seed last wrote, to tell merchant edits apart"/>
         <column xsi:type="timestamp" name="created_at" on_update="false" nullable="false" default="CURRENT_TIMESTAMP"
                 comment="Row creation (real clock; not part of determinism)"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
