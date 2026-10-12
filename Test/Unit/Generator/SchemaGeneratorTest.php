@@ -25,6 +25,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Siteation\Seed\Model\Generator\SchemaGenerator;
 use Siteation\Seed\Model\Profile\Profile;
+use Siteation\Seed\Model\Schema\SetLayout;
 use Siteation\Seed\Model\Random\SeededRandom;
 use Siteation\Seed\Model\Run\RunContext;
 use Siteation\Seed\Model\Tracking\EntityTracker;
@@ -107,7 +108,7 @@ class SchemaGeneratorTest extends TestCase
 
     public function testSkipsSetsAnEarlierRunCreated(): void
     {
-        $this->generator(['Skincare' => '90'])->generate($this->context([
+        $this->generator(['Skincare' => '90'], $this->layout(['product details' => 7], ['brand' => 7]))->generate($this->context([
             'sets' => [
                 ['name' => 'Skincare', 'attributes' => ['brand']],
                 ['name' => 'Fragrance', 'attributes' => ['brand']],
@@ -116,6 +117,84 @@ class SchemaGeneratorTest extends TestCase
 
         self::assertSame([['Fragrance', 101]], $this->created);
         self::assertSame([[101, 'brand']], $this->assigned);
+    }
+
+    public function testReseedAddsMissingGroupsToATrackedSetAndMovesSeedPlacedAttributes(): void
+    {
+        $layout = $this->layout(['product details' => 7], ['power' => 7, 'weight' => 7, 'sku' => 7]);
+        $this->generator(['Tools' => '18'], $layout)->generate($this->context([
+            'sets' => [[
+                'name' => 'Tools',
+                'attributes' => [],
+                'groups' => [
+                    ['name' => 'Measurements', 'attributes' => ['weight']],
+                    ['name' => 'Power', 'attributes' => ['power']],
+                ],
+            ]],
+        ]), new NullOutput());
+
+        self::assertSame([], $this->created);
+        self::assertSame([['Measurements', 31], ['Power', 32]], $this->createdGroups);
+        self::assertSame([[31, 'weight'], [32, 'power']], $this->assignedGroups);
+        self::assertSame(
+            [
+                [EntityTracker::TYPE_ATTRIBUTE_GROUP, '31', 'Tools/Measurements'],
+                [EntityTracker::TYPE_ATTRIBUTE_GROUP, '32', 'Tools/Power'],
+            ],
+            $this->tracked
+        );
+    }
+
+    public function testReseedLeavesAnAttributeTheMerchantMovedToAnotherGroup(): void
+    {
+        $layout = $this->layout(['product details' => 7, 'mine' => 50], ['weight' => 50, 'power' => 7]);
+        $this->generator(['Tools' => '18'], $layout)->generate($this->context([
+            'sets' => [[
+                'name' => 'Tools',
+                'groups' => [['name' => 'Measurements', 'attributes' => ['weight', 'power']]],
+            ]],
+        ]), new NullOutput());
+
+        self::assertSame([[31, 'power']], $this->assignedGroups);
+    }
+
+    public function testReseedReusesAnExistingGroupOfTheSameNameAndNeverRemovesOthers(): void
+    {
+        $layout = $this->layout(['product details' => 7, 'measurements' => 44, 'mine' => 50], ['weight' => 7]);
+        $this->generator(['Tools' => '18'], $layout)->generate($this->context([
+            'sets' => [[
+                'name' => 'Tools',
+                'groups' => [['name' => 'Measurements', 'attributes' => ['weight']]],
+            ]],
+        ]), new NullOutput());
+
+        self::assertSame([], $this->createdGroups);
+        self::assertSame([], $this->tracked);
+        self::assertSame([[44, 'weight']], $this->assignedGroups);
+    }
+
+    public function testReseedOfAnAlreadyReconciledSetChangesNothing(): void
+    {
+        $layout = $this->layout(['product details' => 7, 'measurements' => 44], ['weight' => 44]);
+        $this->generator(['Tools' => '18'], $layout)->generate($this->context([
+            'sets' => [[
+                'name' => 'Tools',
+                'groups' => [['name' => 'Measurements', 'attributes' => ['weight']]],
+            ]],
+        ]), new NullOutput());
+
+        self::assertSame([], $this->createdGroups);
+        self::assertSame([], $this->assignedGroups);
+    }
+
+    public function testReseedAssignsDeclaredDefaultGroupAttributesOnlyWhenTheSetLacksThem(): void
+    {
+        $layout = $this->layout(['product details' => 7], ['brand' => 50]);
+        $this->generator(['Tools' => '18'], $layout)->generate($this->context([
+            'sets' => [['name' => 'Tools', 'attributes' => ['brand', 'color']]],
+        ]), new NullOutput());
+
+        self::assertSame([[7, 'color']], $this->assignedGroups);
     }
 
     public function testStringOptionsStayPlainOptionsWithoutSwatchData(): void
@@ -599,7 +678,8 @@ class SchemaGeneratorTest extends TestCase
             $tracker ?? $this->createStub(EntityTracker::class),
             $optionManagement ?? $this->createStub(ProductAttributeOptionManagementInterface::class),
             $this->createStub(AttributeGroupInterfaceFactory::class),
-            $this->createStub(AttributeGroupRepositoryInterface::class)
+            $this->createStub(AttributeGroupRepositoryInterface::class),
+            $this->createStub(SetLayout::class)
         );
         $generator->generate($this->context(['definitions' => [$definition]]), new NullOutput());
 
@@ -609,7 +689,7 @@ class SchemaGeneratorTest extends TestCase
     /**
      * @param array<string, string> $alreadyTracked set name to entity id from an earlier run
      */
-    private function generator(array $alreadyTracked = []): SchemaGenerator
+    private function generator(array $alreadyTracked = [], ?SetLayout $layout = null): SchemaGenerator
     {
         $entityType = $this->createStub(Type::class);
         $entityType->method('getId')->willReturn(4);
@@ -704,8 +784,23 @@ class SchemaGeneratorTest extends TestCase
             $tracker,
             $this->createStub(ProductAttributeOptionManagementInterface::class),
             $groupFactory,
-            $groupRepository
+            $groupRepository,
+            $layout ?? $this->createStub(SetLayout::class)
         );
+    }
+
+    /**
+     * @param array<string, int> $groups group id by lower-cased name
+     * @param array<string, int> $placement group id by attribute code
+     */
+    private function layout(array $groups, array $placement, int $defaultGroupId = 7): SetLayout
+    {
+        $layout = $this->createStub(SetLayout::class);
+        $layout->method('groupIds')->willReturn($groups);
+        $layout->method('defaultGroupId')->willReturn($defaultGroupId);
+        $layout->method('placement')->willReturn($placement);
+
+        return $layout;
     }
 
     /** @param array<string, mixed> $attributes */
