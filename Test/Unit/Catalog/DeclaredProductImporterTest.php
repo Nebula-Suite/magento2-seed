@@ -236,6 +236,25 @@ class DeclaredProductImporterTest extends TestCase
         self::assertStringContainsString('1 declared products already exist', $output->fetch());
     }
 
+    public function testReseedThatImportsNewSkusLeavesExistingPositionsAlone(): void
+    {
+        $this->writeCsv(['FX-1,"Fixture Root/Tops"', 'FX-2,"Fixture Root/Tops"']);
+        $import = $this->createStub(Import::class);
+        $import->method('validateSource')->willReturn(true);
+        $import->method('importSource')->willReturn(true);
+        $import->method('getErrorAggregator')->willReturn(
+            $this->createStub(Import\ErrorProcessing\ProcessingErrorAggregatorInterface::class)
+        );
+
+        $this->importer($import, null, ['FX-1' => 11], ['FX-1'])->import(
+            $this->context(true),
+            ['mode' => 'declared', 'positions' => ['Fixture Root/Tops' => ['FX-2', 'FX-1']]],
+            new NullOutput()
+        );
+
+        self::assertSame(0, $this->positionWrites);
+    }
+
     public function testRefusesCategoryPathsOutsideTheProfileRoot(): void
     {
         $this->writeCsv(['FX-1,"Fixture Root/Tops,Default Category/Sale"']);
@@ -323,7 +342,12 @@ class DeclaredProductImporterTest extends TestCase
         });
         $connection = $this->createStub(AdapterInterface::class);
         $connection->method('select')->willReturn($select);
-        $connection->method('fetchPairs')->willReturnOnConsecutiveCalls($existing, ['FX-1' => 11, 'FX-2' => 12]);
+        $pairs = [$existing, ['FX-1' => 11, 'FX-2' => 12]];
+        $connection->method('fetchPairs')->willReturnCallback(
+            static function () use (&$pairs): array {
+                return count($pairs) > 1 ? array_shift($pairs) : $pairs[0];
+            }
+        );
         $connection->method('insertOnDuplicate')->willReturnCallback(function (): int {
             $this->positionWrites++;
             return 1;

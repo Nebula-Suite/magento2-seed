@@ -38,7 +38,9 @@ bin/magento seed:verify   [--all] [--profile=<code>]
 - `--fresh` cleans the profile first, then generates.
 - `--products=N` sets the product count of a profile whose products mode is `bulk` (see below). It is refused for any other mode.
 - The command rebuilds the catalog, price, stock, catalog rule and search indexers at the end; `--no-reindex` skips that (run `indexer:reindex` yourself). It also cleans the config, layout, block_html and full_page caches plus the CMS tags, so no `cache:flush` is needed. Never `s:s:d -f`.
-- A run without `--fresh` leaves the CMS pages and blocks it already created (matched by identifier) as they are, merchant edits included, and only creates the missing ones. Pages and blocks it did not create are left alone. To reseed the CMS content, use `seed:generate --fresh`.
+- A run without `--fresh` creates the missing CMS pages and blocks (matched by identifier) and brings the ones it created up to `cms.json`, but only while nobody edited them. The tracker keeps a hash of the fields the seed last wrote (title, content, content heading, layout and meta fields; title and content for blocks). A page or block whose fields no longer match that hash is the merchant's and stays as it is. Status and store assignment are never rewritten. Pages and blocks it did not create are left alone. `seed:generate --fresh` recreates everything.
+- Pages and blocks seeded before hashes were kept have none. A re-seed adopts the ones that already match `cms.json` and leaves the others alone, because an older seeded version cannot be told from an edit. `--fresh` resets them. The hash lives in a new `content_hash` column of `siteation_seed_entity`, so run `setup:upgrade` after updating the module.
+- Pages and blocks that use `ResolveCmsReferences` are rewritten and resolved again on every re-seed while untouched, so they count as updated each run.
 - `db_schema.xml` / `module.xml` sequence changes require `setup:upgrade`.
 
 Demos (Beauty, Track and later ones) are not multi store: each runs alone on its own clean shop, on the default store view. Do not seed two demos into one install as store views, and do not use the store switcher or per store hosts for a demo. A demo's `store.json` is `{ "default": true, "locale": "en_IE" }`: the run targets the default website, group, view and root category, creates none of them, and `seed:clean` never removes them.
@@ -74,9 +76,9 @@ sibling section files merged by `ProfileLoader`:
 
 | File | Purpose |
 |------|---------|
-| `profile.json` | `code`, `label`, `seed`, `reference_date`, optional `category_attributes` (list of custom category attribute codes that `categories.json` nodes may set, as `"<code>": value`; a code that is not a category attribute on the shop fails the run, other node keys are ignored; a re-seed fills the value on a category the seed already created only where it has none, so a value set by hand is kept) |
+| `profile.json` | `code`, `label`, `seed`, `reference_date`, optional `category_attributes` (list of custom category attribute codes that `categories.json` nodes may set, as `"<code>": value`; a code that is not a category attribute on the shop fails the run, other node keys are ignored; a re-seed updates them like the other category fields, see `categories.json`) |
 | `attributes.json` | `{ definitions: [{code,label,input,options,swatch_input_type,extend,filterable,filterable_in_search,used_for_sort_by,position}], set: {name, based_on, attributes:[codes], groups?:[{name, attributes:[codes]}]} }`, or `sets: [{name, based_on, attributes:[codes], groups?}, ...]` in place of `set`. `input` is one of `select`, `multiselect`, `boolean`, `text`, `textarea`, `date`, `price` or `number` (a text input with `validate-number`); anything else fails the run. Date, text and number attributes are not filterable, as Magento allows no layered filter on them. Every other new attribute is also filterable in search results; set `filterable_in_search: false` to opt out. `filterable: 0` keeps an attribute out of the layered navigation, `position` orders it there and `used_for_sort_by: true` adds it to the sort options. Attributes that already exist (such as `color` or the core `price`) are reused untouched, except that `reposition: true` with a `position` moves them in the layered navigation. `extend: true` on an existing select or multiselect adds the listed options it lacks (matched on admin label, case insensitive), with their swatches. With `swatch_input_type: visual` a plain dropdown is first converted to visual swatches (logged), a text swatch attribute fails the run. `clean` removes exactly those added options and turns a converted attribute back into a dropdown. Options that already exist are left as they are, a missing swatch included. Select `options` are strings or `{label, swatch}` objects; a swatch is a hex colour (visual) or text, and `swatch_input_type: visual` with a non-hex value fails the run. Sets always derive from the default attribute set, so `based_on` (and any `group` key) is ignored. `attributes` land in the set's default group. Each entry of `groups` puts its attributes in a named group, created in declared order after the default set's groups; a name that matches a group the set already has (such as `Product Details`, case insensitive) reuses it. `clean` removes the created groups. An attribute may sit in only one place per set. |
-| `categories.json` | nested tree of `{name, url_key, children?}`, each node optionally with `description`, `short_description`, `meta_title`, `meta_description`, `display_mode`, `include_in_menu` and `is_anchor` (both default true), `image`, `available_sort_by` (attribute codes, default `["position"]`) and `default_sort_by` (default `position`). `image` is a path inside the media archive; the file is copied to `pub/media/catalog/category` and removed again by `clean` unless it was already there. |
+| `categories.json` | nested tree of `{name, url_key, children?}`, each node optionally with `description`, `short_description`, `meta_title`, `meta_description`, `display_mode`, `include_in_menu` and `is_anchor` (both default true), `image`, `available_sort_by` (attribute codes, default `["position"]`) and `default_sort_by` (default `position`). `image` is a path inside the media archive; the file is copied to `pub/media/catalog/category` and removed again by `clean` unless it was already there. A re-seed adds new nodes and brings categories the seed already created up to the file at the default scope: a field takes the new value while it still holds what the seed last wrote, or while it is empty, and a field a merchant changed keeps their value. On a shop seeded before this was recorded, only fields that still equal the file (or are empty) are taken over. A category the seed created and a merchant deleted is created again, with its children. |
 | `products.json` | see below |
 | `images.json` | `{ tags: { <tag>: {provider, query, count} } }` |
 | `customers.json` | `{ count, group_id, country? }`, see below |
@@ -109,6 +111,12 @@ Everything is written at **store-view scope** when the profile defines a `store`
 it disposable — `Cleaner` already drops every `core_config_data` row for a removed view, so a
 profile's configuration goes away with its storefront. A profile with no `store` section falls back
 to default scope, and the command says so, because that IS global and survives `clean`.
+
+Store-view `values` and the default and allowed currency are tracked, so `clean` removes them even from
+the default view, which is never deleted. They follow the same re-apply as `activation.json` on
+`setup:upgrade`: a changed value replaces the old one while the row still holds what was shipped, and a
+key dropped from `config.json` is deleted under the same condition. A changed default can list its old
+value under `previous` in `activation.json` (any config path works there).
 
 Two exceptions to store-view scoping, both called out at runtime:
 
@@ -228,7 +236,9 @@ stay behind after `clean`. An optional `positions` object maps a category path (
 name) to a SKU list; those products come first in that category, in that order. A rerun imports
 only the SKUs the shop does not have yet and leaves existing products as they are, merchant edits
 included, except that an existing configurable is linked to the new children its
-`configurable_variations` lists (its other fields stay as they are); when every SKU exists it imports nothing and leaves the positions alone. To reimport the
+`configurable_variations` lists (its other fields stay as they are). Positions are applied on the
+first import only, so a rerun that adds products never reorders a category the merchant has sorted;
+when every SKU exists it imports nothing. To reimport the
 whole CSV, use `seed:generate --fresh`, which cleans the profile first.
 
 `mode: "bulk"` grows a catalogue to thousands of simple products for load benchmarks. The seed writes

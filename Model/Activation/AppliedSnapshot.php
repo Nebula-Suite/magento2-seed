@@ -38,6 +38,17 @@ class AppliedSnapshot
         $this->flagManager->saveFlag(self::FLAG, $all);
     }
 
+    /**
+     * Adds values to a profile's snapshot, for phases that write config before activation runs.
+     *
+     * @param string $profile
+     * @param array<string, string> $values
+     */
+    public function merge(string $profile, array $values): void
+    {
+        $this->save($profile, $values + $this->get($profile));
+    }
+
     /** @return array<string, array<string, string>> */
     private function all(): array
     {
