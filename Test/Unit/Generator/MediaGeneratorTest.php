@@ -104,6 +104,54 @@ class MediaGeneratorTest extends TestCase
         self::assertFileExists($this->media . '/import/seed/beauty/b/p/bp-001.webp');
     }
 
+    public function testChangedSha256ReplacesCopy(): void
+    {
+        $generator = $this->generator($this->createStub(EntityTracker::class));
+        $generator->generate($this->context([]), new NullOutput());
+        $this->writeFile($this->media . '/import/seed/beauty/stale.webp', 'stale');
+
+        $this->rebuildArchive('image v2');
+        $generator->generate($this->context([]), new NullOutput());
+
+        self::assertSame('image v2', file_get_contents($this->media . '/import/seed/beauty/b/p/bp-001.webp'));
+        self::assertFileDoesNotExist($this->media . '/import/seed/beauty/stale.webp');
+        self::assertSame($this->sha256 . "\n", file_get_contents($this->media . '/import/seed/beauty/.seed-copy'));
+    }
+
+    public function testRerunFinishesInterruptedCopy(): void
+    {
+        $target = $this->media . '/import/seed/beauty';
+        $this->writeFile($target . '/.seed-copy', "pending\n");
+        $this->writeFile($target . '/b/p/bp-001.webp', 'half');
+        $this->writeFile($target . '/leftover.webp', 'leftover');
+
+        $this->generator($this->createStub(EntityTracker::class))->generate($this->context([]), new NullOutput());
+
+        self::assertSame('image', file_get_contents($target . '/b/p/bp-001.webp'));
+        self::assertFileDoesNotExist($target . '/leftover.webp');
+        self::assertSame($this->sha256 . "\n", file_get_contents($target . '/.seed-copy'));
+    }
+
+    public function testRerunAfterFailedCopyIsNotRefused(): void
+    {
+        $cache = $this->tempDir();
+        $generator = $this->generator($this->createStub(EntityTracker::class), $cache);
+        $generator->generate($this->context([]), new NullOutput());
+        $this->removeTree($this->media . '/import');
+        $source = $cache . '/beauty/' . $this->sha256 . '/files/b/p/bp-001.webp';
+        chmod($source, 0000);
+
+        try {
+            @$generator->generate($this->context([]), new NullOutput());
+            self::fail('Copying an unreadable file should fail.');
+        } catch (\RuntimeException) {
+            chmod($source, 0644);
+        }
+        $generator->generate($this->context([]), new NullOutput());
+
+        self::assertSame('image', file_get_contents($this->media . '/import/seed/beauty/b/p/bp-001.webp'));
+    }
+
     public function testFailsLoudlyWhenCachedSourceIsGone(): void
     {
         $cache = $this->tempDir();
@@ -130,6 +178,19 @@ class MediaGeneratorTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->generator($this->createStub(EntityTracker::class))
             ->generate($this->context(['wysiwyg' => '../app']), new NullOutput());
+    }
+
+    private function rebuildArchive(string $image): void
+    {
+        $source = $this->tempDir();
+        $this->writeFile($source . '/b/p/bp-001.webp', $image);
+        $this->writeFile($source . '/wysiwyg/banner.webp', 'banner');
+        exec(sprintf(
+            'tar -czf %s -C %s b wysiwyg',
+            escapeshellarg($this->profileDir . '/media.tar.gz'),
+            escapeshellarg($source)
+        ));
+        $this->sha256 = hash_file('sha256', $this->profileDir . '/media.tar.gz');
     }
 
     private function removeTree(string $dir): void

@@ -25,6 +25,7 @@ class MediaGenerator implements GeneratorInterface
 {
     public const IMPORT_LINK_PREFIX = 'import/seed/';
     public const COPY_MARKER = '.seed-copy';
+    private const PENDING = 'pending';
 
     public function __construct(
         private readonly MediaArchive $archive,
@@ -75,7 +76,7 @@ class MediaGenerator implements GeneratorInterface
 
     /**
      * Copies the cache directory into pub/media as real files, so the web user never depends on the
-     * CLI user's cache. A marker file holding the archive sha256 tells our copy from foreign content.
+     * CLI user's cache. A marker file tells our copy from foreign content: it holds the archive sha256, or `pending` while a copy is unfinished.
      *
      * @param string $from cache directory
      * @param string $to absolute path under pub/media
@@ -84,20 +85,24 @@ class MediaGenerator implements GeneratorInterface
      */
     private function copy(string $from, string $to, string $target, string $sha256): void
     {
+        $marker = $to . '/' . self::COPY_MARKER;
         if (is_link($to)) {
             unlink($to); // legacy link into the cache
-        } elseif (file_exists($to)) {
-            $marker = $to . '/' . self::COPY_MARKER;
-            if (!is_file($marker)) {
-                throw new \RuntimeException(sprintf('pub/media/%s already exists and is not a seed copy; refusing to replace it.', $target));
-            }
-            if (trim((string) file_get_contents($marker)) !== $sha256) {
-                $this->removeTree($to);
-            }
+        } elseif (file_exists($to) && !is_file($marker)) {
+            throw new \RuntimeException(sprintf('pub/media/%s already exists and is not a seed copy; refusing to replace it.', $target));
+        }
+
+        // The pending marker goes down before any file, so an interrupted run leaves a copy the next run
+        // recognises and redoes instead of refusing it as foreign content.
+        $current = is_file($marker) ? trim((string) file_get_contents($marker)) : '';
+        if ($current !== $sha256) {
+            $this->makeDir($to);
+            file_put_contents($marker, self::PENDING . "\n");
+            $this->removeContents($to);
         }
 
         $this->copyTree($from, $to);
-        file_put_contents($to . '/' . self::COPY_MARKER, $sha256 . "\n");
+        file_put_contents($marker, $sha256 . "\n");
     }
 
     /**
@@ -136,7 +141,7 @@ class MediaGenerator implements GeneratorInterface
         }
     }
 
-    private function removeTree(string $dir): void
+    private function removeContents(string $dir): void
     {
         $items = new \RecursiveIteratorIterator(
             new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
@@ -144,9 +149,11 @@ class MediaGenerator implements GeneratorInterface
         );
         foreach ($items as $item) {
             /** @var \SplFileInfo $item */
+            if ($item->getPathname() === $dir . '/' . self::COPY_MARKER) {
+                continue;
+            }
             $item->isDir() && !$item->isLink() ? rmdir($item->getPathname()) : unlink($item->getPathname());
         }
-        rmdir($dir);
     }
 
     private function relative(string $path, string $field): string

@@ -260,7 +260,7 @@ checked against the profile's `sha256`, so a wrong file stops the media phase.
 The media phase copies the extracted archive into `pub/media/import/seed/<code>` (and every
 `media.links` target) as real files, so the web user never depends on the CLI user's cache. A
 `.seed-copy` marker holds the archive sha256: a re-seed adds missing files, replaces the copy when
-the sha256 changed, and refuses a directory without the marker. `clean` removes marked copies.
+the sha256 changed, and redoes a copy a crashed run left unfinished, and refuses a directory without the marker. `clean` removes the whole target directory of a marked copy, including any non-seed files in it.
 
 ## Images
 
