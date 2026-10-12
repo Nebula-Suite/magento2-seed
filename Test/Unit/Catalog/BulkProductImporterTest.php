@@ -14,6 +14,7 @@ use Siteation\Seed\Model\Profile\Profile;
 use Siteation\Seed\Model\Profile\ProfileValidator;
 use Siteation\Seed\Model\Random\SeededRandom;
 use Siteation\Seed\Model\Run\RunContext;
+use Siteation\Seed\Model\Tracking\EntityTracker;
 
 class BulkProductImporterTest extends TestCase
 {
@@ -58,6 +59,20 @@ class BulkProductImporterTest extends TestCase
         ));
 
         $this->assertEqualsWithDelta(1000, $inBig, 150);
+    }
+
+    public function testRenamedCategoriesAreReferencedByTheirCurrentName(): void
+    {
+        $names = ['/group' => 'Renamed Group', '/group/big' => 'Renamed Big', '/scale/scale-acme' => 'Renamed Acme'];
+        $profile = new Profile($this->profileData(true));
+        $context = new RunContext('run-1', 1, $profile, '2026-01-01', new SeededRandom(1));
+        $rows = iterator_to_array($this->importer()->rows($context, self::CONFIG, 300, 'Root', $names), false);
+
+        $paths = array_unique(explode(',', implode(',', array_column($rows, 'categories'))));
+        $this->assertContains('Root/Renamed Group/Renamed Big', $paths);
+        $this->assertContains('Root/Renamed Group/Small', $paths);
+        $this->assertContains('Root/Scale/Renamed Acme', $paths);
+        $this->assertNotContains('Root/Group/Big', $paths);
     }
 
     public function testHeaderListsTheAttributeColumns(): void
@@ -124,7 +139,8 @@ class BulkProductImporterTest extends TestCase
             $this->createStub(DeclaredProductImporter::class),
             $this->createStub(CategoryRepositoryInterface::class),
             $this->createStub(DirectoryList::class),
-            $this->createStub(ManagerInterface::class)
+            $this->createStub(ManagerInterface::class),
+            $this->createStub(EntityTracker::class)
         );
     }
 
