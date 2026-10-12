@@ -143,7 +143,9 @@ class DeclaredProductImporter
                 throw new \RuntimeException('Declared product import failed: ' . $this->errors($import));
             }
             $import->invalidateIndex();
-            $this->applyPositions($store->rootCategoryId, (array) ($config['positions'] ?? []));
+            if ($existing === []) {
+                $this->applyPositions($store->rootCategoryId, (array) ($config['positions'] ?? []));
+            }
         } finally {
             $this->removeDir($workDir);
             $tracked = $this->trackCreated($context, $skus, $store->rootCategoryId, $categoriesBefore);
