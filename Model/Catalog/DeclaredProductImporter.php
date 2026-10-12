@@ -124,6 +124,12 @@ class DeclaredProductImporter
         $reimported = array_map('strval', array_keys($reimport));
         $declaredStock = $this->stockReseeder->declared($file);
         $stockPlan = $this->stockReseeder->plan($code, $existing, $declaredStock);
+        if ($stockPlan['unknown'] !== []) {
+            $output->writeln(sprintf(
+                '  <comment>Stock for unknown source code(s) %s skipped.</comment>',
+                implode(', ', $stockPlan['unknown'])
+            ));
+        }
         if ($skus === [] && $reimport === []) {
             $this->reseedStock($context, $stockPlan, $existing, [], $declaredStock);
             $output->writeln(sprintf(
@@ -267,7 +273,7 @@ class DeclaredProductImporter
      * import gave the new ones.
      *
      * @param RunContext $context
-     * @param array{write: array<string, array<string, array{quantity: float|null, status: int|null}>>, adopt: string[]} $plan
+     * @param array{write: array<string, array<string, array{quantity: float|null, status: int|null}>>, adopt: string[], unknown: string[]} $plan
      * @param string[] $existing
      * @param string[] $created SKUs this run imported
      * @param array<string, array<string, array{quantity: float|null, status: int|null}>> $declaredStock

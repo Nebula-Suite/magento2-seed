@@ -10,15 +10,18 @@ use Magento\Framework\App\Filesystem\DirectoryList;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Filesystem\Directory\Read;
 use Magento\Framework\Filesystem\Directory\ReadFactory;
 use Magento\ImportExport\Model\Import;
 use Magento\ImportExport\Model\Import\Source\Csv;
 use Magento\ImportExport\Model\Import\Source\CsvFactory;
 use Magento\ImportExport\Model\ImportFactory;
+use Magento\InventoryApi\Api\Data\SourceInterface;
 use Magento\InventoryApi\Api\Data\SourceItemInterfaceFactory;
 use Magento\InventoryApi\Api\GetSourceItemsBySkuInterface;
 use Magento\InventoryApi\Api\SourceItemsSaveInterface;
+use Magento\InventoryApi\Api\SourceRepositoryInterface;
 use PHPUnit\Framework\TestCase;
 use Siteation\Seed\Model\Catalog\DeclaredProductImporter;
 use Siteation\Seed\Model\Catalog\StockReseeder;
@@ -33,6 +36,7 @@ use Siteation\Seed\Model\Tracking\EntityTracker;
 use Siteation\Seed\Test\Unit\TempDir;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\NullOutput;
+use Symfony\Component\Console\Output\OutputInterface;
 
 class DeclaredProductImporterTest extends TestCase
 {
@@ -399,6 +403,60 @@ class DeclaredProductImporterTest extends TestCase
         self::assertNotSame($this->hashes['product_stock|FX-1'], $this->saved['product_stock|FX-1']);
     }
 
+    public function testQuantityOnlyChangePutsAnOutOfStockSeedItemBackInStock(): void
+    {
+        $this->writeProducts(['FX-1,"Fixture Root/Tops",0,/a.jpg']);
+        $this->sourceItems = ['FX-1' => ['default' => [0.0, 0]]];
+        $this->importProducts(1);
+        $this->hashes = $this->saved;
+        $this->saved = [];
+        $this->writeProducts(['FX-1,"Fixture Root/Tops",99,/a.jpg']);
+
+        $this->importProducts(0, ['FX-1' => 11], ['FX-1']);
+
+        self::assertSame(['FX-1' => ['default' => [99.0, 1]]], $this->sourceItems);
+    }
+
+    public function testQuantityOnlyChangeToZeroTakesTheSeedItemOutOfStock(): void
+    {
+        $this->writeProducts(['FX-1,"Fixture Root/Tops",5,/a.jpg']);
+        $this->sourceItems = ['FX-1' => ['default' => [5.0, 1]]];
+        $this->importProducts(1);
+        $this->hashes = $this->saved;
+        $this->saved = [];
+        $this->writeProducts(['FX-1,"Fixture Root/Tops",0,/a.jpg']);
+
+        $this->importProducts(0, ['FX-1' => 11], ['FX-1']);
+
+        self::assertSame(['FX-1' => ['default' => [0.0, 0]]], $this->sourceItems);
+    }
+
+    public function testUnknownSourceCodeIsSkippedWithAWarningBeforeAnythingIsWritten(): void
+    {
+        $this->writeFile(
+            $this->profileDir . '/products.csv',
+            "sku,categories,qty,base_image,source_code\n"
+            . "FX-1,\"Fixture Root/Tops\",5,/a.jpg,default\n"
+            . "FX-1,\"Fixture Root/Tops\",3,/a.jpg,warehouse_x\n"
+        );
+        $this->sourceItems = ['FX-1' => ['default' => [5.0, 1]]];
+        $this->importProducts(1);
+        $this->hashes = $this->saved;
+        $this->saved = [];
+        $this->writeFile(
+            $this->profileDir . '/products.csv',
+            "sku,categories,qty,base_image,source_code\n"
+            . "FX-1,\"Fixture Root/Tops\",99,/a.jpg,default\n"
+            . "FX-1,\"Fixture Root/Tops\",3,/a.jpg,warehouse_x\n"
+        );
+        $output = new BufferedOutput();
+
+        $this->importProducts(0, ['FX-1' => 11], ['FX-1'], $output);
+
+        self::assertSame(['FX-1' => ['default' => [99.0, 1]]], $this->sourceItems);
+        self::assertStringContainsString('warehouse_x', $output->fetch());
+    }
+
     public function testMerchantStockEditSurvivesAReseed(): void
     {
         $this->writeProducts(['FX-1,"Fixture Root/Tops",5,/a.jpg']);
@@ -521,9 +579,10 @@ class DeclaredProductImporterTest extends TestCase
      * @param int $passes how many import passes the run must make
      * @param array<string, int> $existing
      * @param string[] $tracked
+     * @param OutputInterface|null $output
      * @return string[] the CSV each pass imported
      */
-    private function importProducts(int $passes, array $existing = [], array $tracked = []): array
+    private function importProducts(int $passes, array $existing = [], array $tracked = [], ?OutputInterface $output = null): array
     {
         $imports = [];
         $import = $this->createStub(Import::class);
@@ -537,7 +596,7 @@ class DeclaredProductImporterTest extends TestCase
         );
 
         $this->importer($import, null, $existing, $tracked)
-            ->import($this->context(true), ['mode' => 'declared'], new NullOutput());
+            ->import($this->context(true), ['mode' => 'declared'], $output ?? new NullOutput());
         self::assertCount($passes, $imports);
 
         return $imports;
@@ -690,6 +749,13 @@ class DeclaredProductImporterTest extends TestCase
         });
         $itemFactory = $this->createStub(SourceItemInterfaceFactory::class);
         $itemFactory->method('create')->willReturnCallback(static fn (): FakeSourceItem => new FakeSourceItem());
+        $sourceRepository = $this->createStub(SourceRepositoryInterface::class);
+        $sourceRepository->method('get')->willReturnCallback(function (string $code): SourceInterface {
+            if ($code !== 'default') {
+                throw new NoSuchEntityException(__('No such source.'));
+            }
+            return $this->createStub(SourceInterface::class);
+        });
         $itemsSave = $this->createStub(SourceItemsSaveInterface::class);
         $itemsSave->method('execute')->willReturnCallback(function (array $items): void {
             $this->sourceItemWrites++;
@@ -707,7 +773,7 @@ class DeclaredProductImporterTest extends TestCase
             $categories,
             new WebpImageConverter(),
             $directoryList,
-            new StockReseeder($sourceItems, $itemFactory, $itemsSave, $tracker)
+            new StockReseeder($sourceItems, $itemFactory, $itemsSave, $sourceRepository, $tracker)
         );
     }
 }
