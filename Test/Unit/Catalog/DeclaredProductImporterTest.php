@@ -24,6 +24,7 @@ use Siteation\Seed\Model\Profile\ProfileValidator;
 use Siteation\Seed\Model\Random\SeededRandom;
 use Siteation\Seed\Model\Run\RunContext;
 use Siteation\Seed\Model\Run\StoreContext;
+use Siteation\Seed\Model\Tracking\ContentHash;
 use Siteation\Seed\Model\Tracking\EntityTracker;
 use Siteation\Seed\Test\Unit\TempDir;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -54,6 +55,14 @@ class DeclaredProductImporterTest extends TestCase
 
     private int $positionWrites = 0;
 
+    /** @var array<string, string> "type|sku" => content hash the tracker holds */
+    private array $hashes = [];
+
+    /** @var array<string, string> "type|sku" => content hash saved during the run */
+    private array $saved = [];
+
+    private string $updatedAt = 't1';
+
     protected function setUp(): void
     {
         $this->recorded = [];
@@ -64,6 +73,9 @@ class DeclaredProductImporterTest extends TestCase
         $this->csvSource = [];
         $this->sourceDir = '';
         $this->positionWrites = 0;
+        $this->hashes = [];
+        $this->saved = [];
+        $this->updatedAt = 't1';
     }
 
     public function testImportsConvertedWebpFromAWorkDirectoryAndRemovesItAfterwards(): void
@@ -256,6 +268,148 @@ class DeclaredProductImporterTest extends TestCase
         );
     }
 
+    public function testFirstImportSavesTheHashesOfWhatItWrote(): void
+    {
+        $this->writeProducts(['FX-1,"Fixture Root/Tops",5,/a.jpg']);
+
+        $this->importProducts(1);
+
+        self::assertSame([
+            'product|FX-1', 'product_row|FX-1', 'product_images|FX-1',
+        ], array_keys($this->sortedSaved()));
+        self::assertSame(
+            ContentHash::of(['row' => $this->saved['product_row|FX-1'], 'updated_at' => 't1']),
+            $this->saved['product|FX-1']
+        );
+    }
+
+    public function testRerunWithTheSameFileReimportsNothing(): void
+    {
+        $this->writeProducts(['FX-1,"Fixture Root/Tops",5,/a.jpg']);
+        $this->importProducts(1);
+        $this->hashes = $this->saved;
+
+        self::assertSame([], $this->importProducts(0, ['FX-1' => 11], ['FX-1']));
+    }
+
+    public function testChangedRowOfAnUntouchedProductIsReimportedWithoutStockAndWithoutUnchangedImages(): void
+    {
+        $this->writeProducts(['FX-1,"Fixture Root/Tops",5,/a.jpg']);
+        $this->importProducts(1);
+        $this->hashes = $this->saved;
+        $this->recorded = [];
+        $this->writeProducts(['FX-1,"Fixture Root/Sale",9,/a.jpg']);
+
+        $imports = $this->importProducts(1, ['FX-1' => 11], ['FX-1']);
+
+        self::assertSame(["sku,categories,base_image\nFX-1,\"Fixture Root/Sale\",\n"], $imports);
+        self::assertNotContains([EntityTracker::TYPE_PRODUCT, '', 'FX-1'], $this->recorded);
+    }
+
+    public function testChangedImagesStayInTheReimport(): void
+    {
+        $this->writeProducts(['FX-1,"Fixture Root/Tops",5,/a.jpg']);
+        $this->importProducts(1);
+        $this->hashes = $this->saved;
+        $this->writeProducts(['FX-1,"Fixture Root/Tops",5,/b.jpg']);
+
+        $imports = $this->importProducts(1, ['FX-1' => 11], ['FX-1']);
+
+        self::assertSame(["sku,categories,base_image\nFX-1,\"Fixture Root/Tops\",/b.jpg\n"], $imports);
+    }
+
+    public function testStockOnlyChangeReimportsNothing(): void
+    {
+        $this->writeProducts(['FX-1,"Fixture Root/Tops",5,/a.jpg']);
+        $this->importProducts(1);
+        $this->hashes = $this->saved;
+        $this->writeProducts(['FX-1,"Fixture Root/Tops",99,/a.jpg']);
+
+        self::assertSame([], $this->importProducts(0, ['FX-1' => 11], ['FX-1']));
+    }
+
+    public function testProductSavedByAMerchantSinceTheSeedIsLeftAlone(): void
+    {
+        $this->writeProducts(['FX-1,"Fixture Root/Tops",5,/a.jpg']);
+        $this->importProducts(1);
+        $this->hashes = $this->saved;
+        $this->updatedAt = 't2';
+        $this->writeProducts(['FX-1,"Fixture Root/Sale",5,/a.jpg']);
+
+        self::assertSame([], $this->importProducts(0, ['FX-1' => 11], ['FX-1']));
+    }
+
+    public function testProductSeededBeforeHashesWereKeptIsLeftAlone(): void
+    {
+        $this->writeProducts(['FX-1,"Fixture Root/Sale",5,/a.jpg']);
+
+        self::assertSame([], $this->importProducts(0, ['FX-1' => 11], ['FX-1']));
+    }
+
+    public function testNewAndChangedProductsRunAsTwoPassesAndOnlyTheReimportLosesItsStock(): void
+    {
+        $this->writeProducts(['FX-1,"Fixture Root/Tops",5,/a.jpg']);
+        $this->importProducts(1);
+        $this->hashes = $this->saved;
+        $this->writeProducts(['FX-1,"Fixture Root/Sale",9,/a.jpg', 'FX-2,"Fixture Root/Tops",3,/c.jpg']);
+
+        $imports = $this->importProducts(2, ['FX-1' => 11], ['FX-1']);
+
+        self::assertSame([
+            "sku,categories,qty,base_image\nFX-2,\"Fixture Root/Tops\",3,/c.jpg\n",
+            "sku,categories,base_image\nFX-1,\"Fixture Root/Sale\",\n",
+        ], $imports);
+    }
+
+    /**
+     * @param string[] $rows sku,categories,qty,base_image lines
+     */
+    private function writeProducts(array $rows): void
+    {
+        $this->writeFile(
+            $this->profileDir . '/products.csv',
+            "sku,categories,qty,base_image\n" . implode("\n", $rows) . "\n"
+        );
+    }
+
+    /**
+     * @param int $passes how many import passes the run must make
+     * @param array<string, int> $existing
+     * @param string[] $tracked
+     * @return string[] the CSV each pass imported
+     */
+    private function importProducts(int $passes, array $existing = [], array $tracked = []): array
+    {
+        $imports = [];
+        $import = $this->createStub(Import::class);
+        $import->method('validateSource')->willReturnCallback(function () use (&$imports): bool {
+            $imports[] = (string) file_get_contents($this->sourceDir . '/' . $this->csvSource['file']);
+            return true;
+        });
+        $import->method('importSource')->willReturn(true);
+        $import->method('getErrorAggregator')->willReturn(
+            $this->createStub(Import\ErrorProcessing\ProcessingErrorAggregatorInterface::class)
+        );
+
+        $this->importer($import, null, $existing, $tracked)
+            ->import($this->context(true), ['mode' => 'declared'], new NullOutput());
+        self::assertCount($passes, $imports);
+
+        return $imports;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function sortedSaved(): array
+    {
+        $saved = $this->saved;
+        ksort($saved);
+        uksort($saved, static fn (string $a, string $b): int => strlen($a) <=> strlen($b));
+
+        return $saved;
+    }
+
     /**
      * @param string[] $rows sku,categories lines
      */
@@ -298,20 +452,34 @@ class DeclaredProductImporterTest extends TestCase
             }
         );
 
+        $tracker->method('contentHash')->willReturnCallback(
+            fn (string $profile, string $type, string $key): ?string => $this->hashes[$type . '|' . $key] ?? null
+        );
+        $tracker->method('saveContentHash')->willReturnCallback(
+            function (string $profile, string $type, string $key, string $hash): void {
+                $this->saved[$type . '|' . $key] = $hash;
+            }
+        );
+
         $table = '';
+        $columns = null;
         $select = $this->createStub(Select::class);
         foreach (['where', 'order', 'distinct', 'join'] as $method) {
             $select->method($method)->willReturnSelf();
         }
-        $select->method('from')->willReturnCallback(function (mixed $name) use (&$table, $select): Select {
+        $select->method('from')->willReturnCallback(function (mixed $name, mixed $cols = null) use (&$table, &$columns, $select): Select {
             $table = $name;
+            $columns = $cols;
             return $select;
         });
         $connection = $this->createStub(AdapterInterface::class);
         $connection->method('select')->willReturn($select);
         $pairs = [$existing, ['FX-1' => 11, 'FX-2' => 12]];
         $connection->method('fetchPairs')->willReturnCallback(
-            static function () use (&$pairs): array {
+            function () use (&$pairs, &$columns): array {
+                if (is_array($columns) && in_array('updated_at', $columns, true)) {
+                    return array_fill_keys(array_keys($pairs[0]), $this->updatedAt);
+                }
                 return count($pairs) > 1 ? array_shift($pairs) : $pairs[0];
             }
         );
