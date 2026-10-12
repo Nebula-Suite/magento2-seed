@@ -8,6 +8,7 @@ use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Magento\Catalog\Api\Data\CategoryInterfaceFactory;
 use Magento\Catalog\Model\Category;
 use Magento\Catalog\Model\ResourceModel\Category as CategoryResource;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\FlagManager;
 use Magento\Framework\Filesystem;
 use Magento\Framework\Filesystem\Directory\WriteInterface;
@@ -44,6 +45,9 @@ class CategoryGeneratorTest extends TestCase
 
     /** @var array<string, string> category ids by natural key the tracker already knows */
     private array $tracked = [];
+
+    /** @var int[] ids of tracked categories deleted on the shop */
+    private array $deleted = [];
 
     /** @var array<string, mixed> data the already tracked category holds */
     private array $existingData = [];
@@ -303,6 +307,31 @@ class CategoryGeneratorTest extends TestCase
         self::assertFileExists($this->media . '/catalog/category/skin.webp');
     }
 
+    public function testRecreatesTrackedCategoryDeletedOnTheShop(): void
+    {
+        $this->tracked = ['/skincare' => '8', '/skincare/masks' => '9'];
+        $this->deleted = [8, 9];
+        $this->flag = ['beauty' => [
+            '/skincare' => $this->seeded(['name' => 'Old skincare']),
+            '/skincare/masks' => ['name' => 'Old masks'],
+        ]];
+
+        $this->generate([[
+            'name' => 'Skincare',
+            'url_key' => 'skincare',
+            'children' => [['name' => 'Masks', 'url_key' => 'masks']],
+        ]]);
+
+        self::assertSame(['Skincare', 'Masks'], array_column($this->saved, 'name'));
+        self::assertSame(10, $this->saved[1]['parent_id']);
+        self::assertSame(
+            [[EntityTracker::TYPE_CATEGORY, '/skincare'], [EntityTracker::TYPE_CATEGORY, '/skincare/masks']],
+            $this->recorded
+        );
+        self::assertSame($this->seeded(), $this->flag['beauty']['/skincare']);
+        self::assertSame('Masks', $this->flag['beauty']['/skincare/masks']['name']);
+    }
+
     /**
      * @param array<string, string> $overrides
      * @return array<string, string> store 0 values a seed run leaves on a category named Skincare
@@ -345,9 +374,13 @@ class CategoryGeneratorTest extends TestCase
         $parent->method('getPath')->willReturn('1/2');
 
         $repository = $this->createStub(CategoryRepositoryInterface::class);
-        $repository->method('get')->willReturnCallback(
-            fn (int $id) => $id === 7 ? $this->category()->setData($this->existingData) : $parent
-        );
+        $repository->method('get')->willReturnCallback(function (int $id) use ($parent) {
+            if (in_array($id, $this->deleted, true)) {
+                throw new NoSuchEntityException();
+            }
+
+            return $id === 7 ? $this->category()->setData($this->existingData) : $parent;
+        });
         $repository->method('save')->willReturnCallback(function (Category $category): Category {
             $this->repositorySaves++;
 

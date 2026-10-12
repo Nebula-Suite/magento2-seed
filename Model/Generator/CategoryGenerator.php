@@ -9,6 +9,7 @@ use Magento\Catalog\Api\Data\CategoryInterfaceFactory;
 use Magento\Catalog\Model\Category;
 use Magento\Catalog\Model\ResourceModel\Category as CategoryResource;
 use Magento\Framework\App\Filesystem\DirectoryList;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Filesystem;
 use Magento\Store\Model\StoreManagerInterface;
 use Siteation\Seed\Model\Catalog\CategorySnapshot;
@@ -83,14 +84,12 @@ class CategoryGenerator implements GeneratorInterface
             $naturalKey = $parentPath . '/' . $urlKey;
 
             $existingId = $this->tracker->findEntityId($profileCode, EntityTracker::TYPE_CATEGORY, $naturalKey);
-            if ($existingId !== null) {
+            $updated = $existingId !== null
+                ? $this->updateCategory($context, (int) $existingId, $node, $this->snapshot[$naturalKey] ?? [])
+                : null;
+            if ($updated !== null) {
                 $categoryId = (int) $existingId;
-                $this->snapshot[$naturalKey] = $this->updateCategory(
-                    $context,
-                    $categoryId,
-                    $node,
-                    $this->snapshot[$naturalKey] ?? []
-                );
+                $this->snapshot[$naturalKey] = $updated;
             } else {
                 $categoryId = $this->createCategory($context, $node, $parentId);
                 $this->snapshot[$naturalKey] = $this->seededValues($context, $node);
@@ -179,16 +178,21 @@ class CategoryGenerator implements GeneratorInterface
 
     /**
      * Writes the node's seeded values the merchant has not changed onto a tracked category, at store 0.
+     * A tracked category deleted on the shop is left for the caller to recreate, as CMS pages are.
      *
      * @param RunContext $context
      * @param int $categoryId
      * @param array<string, mixed> $node
      * @param array<string, string> $snapshot values the seed last wrote on this category
-     * @return array<string, string> the category's snapshot after this run
+     * @return array<string, string>|null the category's snapshot after this run, or null when it no longer exists
      */
-    private function updateCategory(RunContext $context, int $categoryId, array $node, array $snapshot): array
+    private function updateCategory(RunContext $context, int $categoryId, array $node, array $snapshot): ?array
     {
-        $category = $this->categoryRepository->get($categoryId, 0);
+        try {
+            $category = $this->categoryRepository->get($categoryId, 0);
+        } catch (NoSuchEntityException) {
+            return null;
+        }
         $shipped = $this->seededValues($context, $node);
         $current = [];
         foreach (array_keys($shipped) as $code) {
