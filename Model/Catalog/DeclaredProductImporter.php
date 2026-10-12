@@ -32,7 +32,8 @@ use Symfony\Component\Console\Output\OutputInterface;
  * SKUs are tracked before the import runs and ids, categories and image files after it, even when
  * it fails, so a half finished import is still cleanable and a rerun is not refused.
  * A rerun imports only the SKUs that do not exist yet, so merchant edits to seeded products survive a
- * re-seed; `seed:generate --fresh` cleans the profile first and reimports everything.
+ * re-seed, except that an existing configurable is linked to the new children it lists;
+ * `seed:generate --fresh` cleans the profile first and reimports everything.
  * Attribute options the import adds to existing attributes are not tracked and survive clean.
  * WebP images are converted first (see WebpImageConverter) into var/, removed after the import.
  */
@@ -114,7 +115,7 @@ class DeclaredProductImporter
         $workDir = $this->directoryList->getPath(DirectoryList::VAR_DIR) . '/' . self::WORK_DIR_PREFIX . $context->runId;
         try {
             if ($existing !== []) {
-                $file = $this->withoutSkus($file, $existing, $workDir . '/new');
+                $file = $this->withoutSkus($file, $existing, $skus, $workDir . '/new');
             }
             $converted = $this->webpConverter->convert($file, $this->absolute($imagesDir), $workDir);
             if ($converted !== null) {
@@ -385,14 +386,17 @@ class DeclaredProductImporter
     }
 
     /**
-     * Copies the CSV without the rows of the given SKUs, store view rows included.
+     * Copies the CSV without the rows of the given SKUs, store view rows included. An existing
+     * configurable that lists a new child keeps one row cut down to its type and variations, so the
+     * import links the child without rewriting anything else on the parent.
      *
      * @param string $file
      * @param string[] $skus
+     * @param string[] $newSkus
      * @param string $dir target directory, kept apart from the WebP converter's output
      * @return string path of the copy, with the same base name
      */
-    private function withoutSkus(string $file, array $skus, string $dir): string
+    private function withoutSkus(string $file, array $skus, array $newSkus, string $dir): string
     {
         if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
             throw new \RuntimeException(sprintf('Cannot create %s.', $dir));
@@ -408,18 +412,46 @@ class DeclaredProductImporter
         $column = (int) array_search('sku', $header, true);
         fputcsv($out, $header, ',', '"', '\\');
         $skip = array_flip($skus);
+        $linkColumns = array_filter([
+            'sku' => $column,
+            'product_type' => array_search('product_type', $header, true),
+            'configurable_variations' => array_search('configurable_variations', $header, true),
+        ], static fn (int|string|false $index): bool => $index !== false);
         $lastSku = '';
         while (($row = fgetcsv($in, null, ',', '"', '\\')) !== false) {
             $sku = trim((string) ($row[$column] ?? ''));
-            $lastSku = $sku !== '' ? $sku : $lastSku;
+            $isStoreViewRow = $sku === '';
+            $lastSku = $isStoreViewRow ? $lastSku : $sku;
             if (!isset($skip[$lastSku])) {
                 fputcsv($out, $row, ',', '"', '\\');
+                continue;
+            }
+            if (!$isStoreViewRow && isset($linkColumns['configurable_variations'])
+                && $this->listsAny((string) ($row[$linkColumns['configurable_variations']] ?? ''), $newSkus)
+            ) {
+                $cut = array_fill(0, count($header), '');
+                foreach ($linkColumns as $index) {
+                    $cut[$index] = $row[$index] ?? '';
+                }
+                fputcsv($out, $cut, ',', '"', '\\');
             }
         }
         fclose($in);
         fclose($out);
 
         return $target;
+    }
+
+    /**
+     * @param string $variations a configurable_variations cell: "sku=A,color=Red|sku=B,color=Blue"
+     * @param string[] $skus
+     * @return bool whether the cell lists any of the SKUs
+     */
+    private function listsAny(string $variations, array $skus): bool
+    {
+        preg_match_all('/(?:^|\|)\s*sku=([^,|]+)/', $variations, $matches);
+
+        return array_intersect(array_map('trim', $matches[1]), $skus) !== [];
     }
 
     /**

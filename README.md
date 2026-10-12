@@ -227,7 +227,8 @@ half finished import. Attribute options the import adds to existing attributes a
 stay behind after `clean`. An optional `positions` object maps a category path (starting with the root
 name) to a SKU list; those products come first in that category, in that order. A rerun imports
 only the SKUs the shop does not have yet and leaves existing products as they are, merchant edits
-included; when every SKU exists it imports nothing and leaves the positions alone. To reimport the
+included, except that an existing configurable is linked to the new children its
+`configurable_variations` lists (its other fields stay as they are); when every SKU exists it imports nothing and leaves the positions alone. To reimport the
 whole CSV, use `seed:generate --fresh`, which cleans the profile first.
 
 `mode: "bulk"` grows a catalogue to thousands of simple products for load benchmarks. The seed writes
