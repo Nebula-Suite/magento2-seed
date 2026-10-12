@@ -7,8 +7,10 @@ namespace Siteation\Seed\Model\Catalog;
 use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Magento\Framework\App\Filesystem\DirectoryList;
 use Magento\Framework\Event\ManagerInterface;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Siteation\Seed\Model\Random\SeededRandom;
 use Siteation\Seed\Model\Run\RunContext;
+use Siteation\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
@@ -48,7 +50,8 @@ class BulkProductImporter
         private readonly DeclaredProductImporter $importer,
         private readonly CategoryRepositoryInterface $categoryRepository,
         private readonly DirectoryList $directoryList,
-        private readonly ManagerInterface $eventManager
+        private readonly ManagerInterface $eventManager,
+        private readonly EntityTracker $tracker
     ) {
     }
 
@@ -71,7 +74,8 @@ class BulkProductImporter
         }
 
         $rootName = (string) $this->categoryRepository->get($store->rootCategoryId, 0)->getName();
-        $rows = $this->rows($context, $config, $count, $rootName);
+        $names = $this->currentNames($context->profile->getCode());
+        $rows = $this->rows($context, $config, $count, $rootName, $names);
         $header = $this->header($config);
         $chunk = max(1, (int) ($config['chunk'] ?? self::DEFAULT_CHUNK));
         $workDir = $this->directoryList->getPath(DirectoryList::VAR_DIR) . '/' . self::WORK_DIR_PREFIX . $context->runId;
@@ -105,7 +109,7 @@ class BulkProductImporter
 
         $this->eventManager->dispatch(self::EVENT_IMPORTED, ['context' => $context, 'count' => $imported]);
 
-        $scale = array_column($this->scaleCategories($context->profile->getCategories(), $rootName), 'match', 'url_key');
+        $scale = array_column($this->scaleCategories($context->profile->getCategories(), $rootName, $names), 'match', 'url_key');
         if ($scale !== []) {
             $this->eventManager->dispatch(self::EVENT_SCALE_IMPORTED, ['context' => $context, 'categories' => $scale]);
         }
@@ -118,13 +122,14 @@ class BulkProductImporter
      * @param array<string, mixed> $config
      * @param int $count
      * @param string $rootName name of the profile's root category
+     * @param array<string, string> $names current category names by seed key path, where a merchant renamed one
      * @return \Generator<int, array<string, string>>
      */
-    public function rows(RunContext $context, array $config, int $count, string $rootName): \Generator
+    public function rows(RunContext $context, array $config, int $count, string $rootName, array $names = []): \Generator
     {
         $profile = $context->profile;
         $random = $context->sub('bulk-products');
-        $leaves = $this->leafPaths($profile->getCategories(), $rootName);
+        $leaves = $this->leafPaths($profile->getCategories(), $rootName, $names);
         if ($leaves === []) {
             throw new \RuntimeException('Bulk products need at least one category in categories.json.');
         }
@@ -139,7 +144,7 @@ class BulkProductImporter
         $set = (string) ($config['attribute_set'] ?? 'Default');
         $code = $profile->getCode();
         $paths = array_values($leaves);
-        $scale = $this->scaleCategories($profile->getCategories(), $rootName);
+        $scale = $this->scaleCategories($profile->getCategories(), $rootName, $names);
 
         for ($i = 1; $i <= $count; $i++) {
             $primary = $this->weightedIndex($random, $weights);
@@ -225,21 +230,44 @@ class BulkProductImporter
     }
 
     /**
+     * The names the profile's tracked categories carry now, which differ from categories.json once renamed.
+     *
+     * @param string $profileCode
+     * @return array<string, string> seed key path => current name
+     */
+    private function currentNames(string $profileCode): array
+    {
+        $names = [];
+        foreach ($this->tracker->entriesOfType($profileCode, EntityTracker::TYPE_CATEGORY) as $entry) {
+            try {
+                $names[$entry['natural_key']] = (string) $this->categoryRepository->get((int) $entry['entity_id'], 0)->getName();
+            } catch (NoSuchEntityException) {
+                continue;
+            }
+        }
+
+        return $names;
+    }
+
+    /**
      * @param array<int, array<string, mixed>> $nodes
      * @param string $rootName
+     * @param array<string, string> $names
      * @param string $parentPath
+     * @param string $parentKey
      * @return array<string, string> leaf url_key path => CSV category path starting with the root name
      */
-    private function leafPaths(array $nodes, string $rootName, string $parentPath = ''): array
+    private function leafPaths(array $nodes, string $rootName, array $names, string $parentPath = '', string $parentKey = ''): array
     {
         $leaves = [];
         foreach ($nodes as $node) {
-            $namePath = ($parentPath !== '' ? $parentPath : $rootName) . '/' . (string) ($node['name'] ?? '');
+            $key = $parentKey . '/' . (string) ($node['url_key'] ?? '');
+            $namePath = ($parentPath !== '' ? $parentPath : $rootName) . '/' . ($names[$key] ?? (string) ($node['name'] ?? ''));
             if (!empty($node['match'])) {
                 continue;
             }
             if (is_array($node['children'] ?? null) && $node['children'] !== []) {
-                $leaves += $this->leafPaths($node['children'], $rootName, $namePath);
+                $leaves += $this->leafPaths($node['children'], $rootName, $names, $namePath, $key);
             } else {
                 $leaves[(string) ($node['url_key'] ?? $namePath)] = $namePath;
             }
@@ -251,14 +279,17 @@ class BulkProductImporter
     /**
      * @param array<int, array<string, mixed>> $nodes
      * @param string $rootName
+     * @param array<string, string> $names
      * @param string $parentPath
+     * @param string $parentKey
      * @return array<int, array{url_key: string, path: string, match: array<string, string>}>
      */
-    private function scaleCategories(array $nodes, string $rootName, string $parentPath = ''): array
+    private function scaleCategories(array $nodes, string $rootName, array $names, string $parentPath = '', string $parentKey = ''): array
     {
         $found = [];
         foreach ($nodes as $node) {
-            $namePath = ($parentPath !== '' ? $parentPath : $rootName) . '/' . (string) ($node['name'] ?? '');
+            $key = $parentKey . '/' . (string) ($node['url_key'] ?? '');
+            $namePath = ($parentPath !== '' ? $parentPath : $rootName) . '/' . ($names[$key] ?? (string) ($node['name'] ?? ''));
             if (!empty($node['match'])) {
                 $found[] = [
                     'url_key' => (string) ($node['url_key'] ?? $namePath),
@@ -267,7 +298,7 @@ class BulkProductImporter
                 ];
             }
             if (is_array($node['children'] ?? null)) {
-                $found = array_merge($found, $this->scaleCategories($node['children'], $rootName, $namePath));
+                $found = array_merge($found, $this->scaleCategories($node['children'], $rootName, $names, $namePath, $key));
             }
         }
 

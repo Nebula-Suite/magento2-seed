@@ -35,8 +35,10 @@ use Symfony\Component\Console\Output\OutputInterface;
  * A rerun imports the SKUs that do not exist yet and reimports an existing one only while it is
  * untouched: its CSV rows changed since the seed last wrote them and its updated_at is the one the
  * seed saw after that import. Stock columns are left out of a reimport and so are unchanged image
- * columns, so merchant quantities and galleries survive. Shops seeded before hashes were kept are
- * left alone; `seed:generate --fresh` cleans the profile first and reimports everything.
+ * columns, so merchant quantities and galleries survive. An existing configurable that lists a new
+ * child is linked to it with one row cut down to its type and variations, unless it is reimported
+ * itself. Shops seeded before hashes were kept are left alone; `seed:generate --fresh` cleans the
+ * profile first and reimports everything.
  * Attribute options the import adds to existing attributes are not tracked and survive clean.
  * WebP images are converted first (see WebpImageConverter) into var/, removed after the import.
  */
@@ -136,7 +138,9 @@ class DeclaredProductImporter
         $workDir = $this->directoryList->getPath(DirectoryList::VAR_DIR) . '/' . self::WORK_DIR_PREFIX . $context->runId;
         try {
             if ($skus !== []) {
-                $newFile = $existing === [] ? $file : $this->copyRows($file, $workDir . '/new', array_flip($skus));
+                $newFile = $existing === []
+                    ? $file
+                    : $this->copyRows($file, $workDir . '/new', array_flip($skus), [], [], array_flip($reimported), $skus);
                 $this->runImport($newFile, $imagesDir, $workDir);
                 if ($existing === []) {
                     $this->applyPositions($store->rootCategoryId, (array) ($config['positions'] ?? []));
@@ -562,13 +566,17 @@ class DeclaredProductImporter
     }
 
     /**
-     * Copies the CSV with only the rows of the given SKUs, store view rows included.
+     * Copies the CSV with only the rows of the given SKUs, store view rows included. An existing
+     * configurable that lists a new child keeps one row cut down to its type and variations, so the
+     * import links the child without rewriting anything else on the parent.
      *
      * @param string $file
      * @param string $dir target directory, kept apart from the WebP converter's output
      * @param array<string, mixed> $include SKUs to keep, as keys
      * @param string[] $dropColumns columns left out of the copy
      * @param array<string, mixed> $blankImages SKUs, as keys, whose image cells are emptied
+     * @param array<string, mixed> $unlinked SKUs, as keys, that never get a link only row
+     * @param string[] $newSkus SKUs being created, whose configurable parents get a link only row
      * @return string path of the copy, with the same base name
      */
     private function copyRows(
@@ -576,7 +584,9 @@ class DeclaredProductImporter
         string $dir,
         array $include,
         array $dropColumns = [],
-        array $blankImages = []
+        array $blankImages = [],
+        array $unlinked = [],
+        array $newSkus = []
     ): string {
         if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
             throw new \RuntimeException(sprintf('Cannot create %s.', $dir));
@@ -594,11 +604,27 @@ class DeclaredProductImporter
         $imageIndexes = array_flip(array_keys(array_intersect($header, self::IMAGE_COLUMNS)));
         $keep = static fn (array $cells): array => array_values(array_diff_key($cells, $drop));
         fputcsv($out, $keep($header), ',', '"', '\\');
+        $linkColumns = array_filter([
+            'sku' => $column,
+            'product_type' => array_search('product_type', $header, true),
+            'configurable_variations' => array_search('configurable_variations', $header, true),
+        ], static fn (int|string|false $index): bool => $index !== false);
         $lastSku = '';
         while (($row = fgetcsv($in, null, ',', '"', '\\')) !== false) {
             $sku = trim((string) ($row[$column] ?? ''));
-            $lastSku = $sku !== '' ? $sku : $lastSku;
+            $isStoreViewRow = $sku === '';
+            $lastSku = $isStoreViewRow ? $lastSku : $sku;
             if (!isset($include[$lastSku])) {
+                if ($newSkus !== [] && !$isStoreViewRow && !isset($unlinked[$lastSku])
+                    && isset($linkColumns['configurable_variations'])
+                    && $this->listsAny((string) ($row[$linkColumns['configurable_variations']] ?? ''), $newSkus)
+                ) {
+                    $cut = array_fill(0, count($header), '');
+                    foreach ($linkColumns as $index) {
+                        $cut[$index] = $row[$index] ?? '';
+                    }
+                    fputcsv($out, $keep($cut), ',', '"', '\\');
+                }
                 continue;
             }
             if (isset($blankImages[$lastSku])) {
@@ -610,6 +636,18 @@ class DeclaredProductImporter
         fclose($out);
 
         return $target;
+    }
+
+    /**
+     * @param string $variations a configurable_variations cell: "sku=A,color=Red|sku=B,color=Blue"
+     * @param string[] $skus
+     * @return bool whether the cell lists any of the SKUs
+     */
+    private function listsAny(string $variations, array $skus): bool
+    {
+        preg_match_all('/(?:^|\|)\s*sku=([^,|]+)/', $variations, $matches);
+
+        return array_intersect(array_map('trim', $matches[1]), $skus) !== [];
     }
 
     /**

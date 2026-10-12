@@ -197,6 +197,39 @@ class DeclaredProductImporterTest extends TestCase
         self::assertNotContains([EntityTracker::TYPE_PRODUCT, '', 'FX-1'], $this->recorded);
     }
 
+    public function testReseedLinksANewChildToAnExistingConfigurableWithoutRewritingTheParent(): void
+    {
+        $this->writeFile(
+            $this->profileDir . '/products.csv',
+            "sku,product_type,name,configurable_variations\n"
+            . "FX-P,configurable,Parent,\"sku=FX-1,size=S|sku=FX-2,size=M\"\n"
+            . "FX-P,,Parent nl,\n"
+            . "FX-1,simple,Child one,\n"
+            . "FX-2,simple,Child two,\n"
+            . "FX-Q,configurable,Other,\"sku=FX-1,size=S\"\n"
+        );
+        $imported = '';
+        $import = $this->createStub(Import::class);
+        $import->method('validateSource')->willReturnCallback(function () use (&$imported): bool {
+            $imported = (string) file_get_contents($this->sourceDir . '/' . $this->csvSource['file']);
+            return true;
+        });
+        $import->method('importSource')->willReturn(true);
+        $import->method('getErrorAggregator')->willReturn(
+            $this->createStub(Import\ErrorProcessing\ProcessingErrorAggregatorInterface::class)
+        );
+
+        $this->importer($import, null, ['FX-P' => 10, 'FX-1' => 11, 'FX-Q' => 13], ['FX-P', 'FX-1', 'FX-Q'])
+            ->import($this->context(true), ['mode' => 'declared'], new NullOutput());
+
+        self::assertSame(
+            "sku,product_type,name,configurable_variations\n"
+            . "FX-P,configurable,,\"sku=FX-1,size=S|sku=FX-2,size=M\"\n"
+            . "FX-2,simple,\"Child two\",\n",
+            $imported
+        );
+    }
+
     public function testReseedWithEveryProductPresentImportsNothingAndKeepsPositions(): void
     {
         $this->writeCsv(['FX-1,"Fixture Root/Tops"']);
@@ -359,6 +392,28 @@ class DeclaredProductImporterTest extends TestCase
             "sku,categories,qty,base_image\nFX-2,\"Fixture Root/Tops\",3,/c.jpg\n",
             "sku,categories,base_image\nFX-1,\"Fixture Root/Sale\",\n",
         ], $imports);
+    }
+
+    public function testReimportedConfigurableKeepsItsFullRowInsteadOfALinkOnlyRow(): void
+    {
+        $csv = static fn (string $name, string $variations, string $extra): string => "sku,product_type,name,configurable_variations\n"
+            . "FX-1,configurable,$name,\"$variations\"\n"
+            . "FX-2,simple,Two,\n" . $extra;
+        $this->writeFile($this->profileDir . '/products.csv', $csv('Parent', 'sku=FX-2,size=S', ''));
+        $this->importProducts(1);
+        $this->hashes = $this->saved;
+        $this->writeFile(
+            $this->profileDir . '/products.csv',
+            $csv('Parent renamed', 'sku=FX-2,size=S|sku=FX-3,size=M', "FX-3,simple,Three,\n")
+        );
+
+        $imports = $this->importProducts(2, ['FX-1' => 11, 'FX-2' => 12], ['FX-1', 'FX-2']);
+
+        self::assertSame("sku,product_type,name,configurable_variations\nFX-3,simple,Three,\n", $imports[0]);
+        self::assertSame(
+            "sku,product_type,name,configurable_variations\nFX-1,configurable,\"Parent renamed\",\"sku=FX-2,size=S|sku=FX-3,size=M\"\n",
+            $imports[1]
+        );
     }
 
     /**

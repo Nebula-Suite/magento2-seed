@@ -238,12 +238,13 @@ the SKUs the shop does not have yet. An existing product is imported again only 
 since the seed: the tracker keeps a hash of its CSV rows (stock columns excluded) and the `updated_at`
 the seed saw after its import, and the product is rewritten when the rows changed and `updated_at`
 still matches. A product saved by anyone else, or seeded before these hashes were kept, stays as it
-is. A reimport leaves out the stock columns, so merchant quantities survive and a stock only change
-in the CSV reaches a shop through `--fresh` alone, and blanks image columns that did not change, so
-galleries are not attached twice. Positions are applied on the first import only, so a rerun that
-adds products never reorders a category the merchant has sorted; when nothing is new or changed it
-imports nothing. To reimport the whole CSV, use `seed:generate --fresh`, which cleans the profile
-first.
+is, except that an existing configurable is linked to the new children its `configurable_variations`
+lists (its other fields stay as they are). A reimport leaves out the stock columns, so merchant
+quantities survive and a stock only change in the CSV reaches a shop through `--fresh` alone, and
+blanks image columns that did not change, so galleries are not attached twice. Positions are applied
+on the first import only, so a rerun that adds products never reorders a category the merchant has
+sorted; when nothing is new or changed it imports nothing. To reimport the whole CSV, use
+`seed:generate --fresh`, which cleans the profile first.
 
 `mode: "bulk"` grows a catalogue to thousands of simple products for load benchmarks. The seed writes
 the CSV itself and feeds it through the same ImportExport path as `declared` (chunks of `chunk` rows,
