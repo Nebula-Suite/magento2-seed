@@ -31,6 +31,8 @@ use Symfony\Component\Console\Output\OutputInterface;
  * start with its root category, so whatever the import creates sits under a root clean removes.
  * SKUs are tracked before the import runs and ids, categories and image files after it, even when
  * it fails, so a half finished import is still cleanable and a rerun is not refused.
+ * A rerun imports only the SKUs that do not exist yet, so merchant edits to seeded products survive a
+ * re-seed; `seed:generate --fresh` cleans the profile first and reimports everything.
  * Attribute options the import adds to existing attributes are not tracked and survive clean.
  * WebP images are converted first (see WebpImageConverter) into var/, removed after the import.
  */
@@ -88,9 +90,19 @@ class DeclaredProductImporter
             throw new \RuntimeException('Declared products need the profile to create its own store (store.json).');
         }
 
-        ['skus' => $skus, 'categories' => $categoryPaths] = $this->readCsv($file);
-        $this->guardForeignSkus($code, $skus);
+        ['skus' => $declared, 'categories' => $categoryPaths] = $this->readCsv($file);
+        $existing = array_keys($this->productIds($declared));
+        $this->guardForeignSkus($code, $existing);
         $this->guardCategoryRoot($store->rootCategoryId, $categoryPaths);
+
+        $skus = array_values(array_diff($declared, $existing));
+        if ($skus === []) {
+            $output->writeln(sprintf(
+                '  <info>%d declared products already exist; nothing imported.</info>',
+                count($existing)
+            ));
+            return;
+        }
 
         foreach ($skus as $sku) {
             $this->tracker->record($context->runId, $code, EntityTracker::TYPE_PRODUCT, '', $sku);
@@ -101,6 +113,9 @@ class DeclaredProductImporter
         $imagesDir = $this->imagesDir($context, $config);
         $workDir = $this->directoryList->getPath(DirectoryList::VAR_DIR) . '/' . self::WORK_DIR_PREFIX . $context->runId;
         try {
+            if ($existing !== []) {
+                $file = $this->withoutSkus($file, $existing, $workDir . '/new');
+            }
             $converted = $this->webpConverter->convert($file, $this->absolute($imagesDir), $workDir);
             if ($converted !== null) {
                 $file = $converted;
@@ -136,8 +151,9 @@ class DeclaredProductImporter
         }
 
         $output->writeln(sprintf(
-            '  <info>%d declared products imported, %d categories created, %d image files.</info>',
+            '  <info>%d declared products imported (%d already existed), %d categories created, %d image files.</info>',
             $tracked['products'],
+            count($existing),
             $tracked['categories'],
             $tracked['images']
         ));
@@ -350,10 +366,14 @@ class DeclaredProductImporter
         }
     }
 
-    private function guardForeignSkus(string $code, array $skus): void
+    /**
+     * @param string $code
+     * @param string[] $existing declared SKUs already in the catalog
+     */
+    private function guardForeignSkus(string $code, array $existing): void
     {
         $tracked = array_column($this->tracker->entriesOfType($code, EntityTracker::TYPE_PRODUCT), 'natural_key');
-        $foreign = array_diff(array_keys($this->productIds($skus)), $tracked);
+        $foreign = array_diff($existing, $tracked);
         if ($foreign !== []) {
             throw new \RuntimeException(sprintf(
                 '%d declared SKUs already exist outside profile "%s" (for example %s); refusing to take them over.',
@@ -362,6 +382,44 @@ class DeclaredProductImporter
                 implode(', ', array_slice($foreign, 0, 5))
             ));
         }
+    }
+
+    /**
+     * Copies the CSV without the rows of the given SKUs, store view rows included.
+     *
+     * @param string $file
+     * @param string[] $skus
+     * @param string $dir target directory, kept apart from the WebP converter's output
+     * @return string path of the copy, with the same base name
+     */
+    private function withoutSkus(string $file, array $skus, string $dir): string
+    {
+        if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+            throw new \RuntimeException(sprintf('Cannot create %s.', $dir));
+        }
+        $target = $dir . '/' . basename($file);
+        $in = fopen($file, 'rb');
+        $out = fopen($target, 'wb');
+        if ($in === false || $out === false) {
+            throw new \RuntimeException(sprintf('Cannot copy %s to %s.', $file, $target));
+        }
+
+        $header = (array) fgetcsv($in, null, ',', '"', '\\');
+        $column = (int) array_search('sku', $header, true);
+        fputcsv($out, $header, ',', '"', '\\');
+        $skip = array_flip($skus);
+        $lastSku = '';
+        while (($row = fgetcsv($in, null, ',', '"', '\\')) !== false) {
+            $sku = trim((string) ($row[$column] ?? ''));
+            $lastSku = $sku !== '' ? $sku : $lastSku;
+            if (!isset($skip[$lastSku])) {
+                fputcsv($out, $row, ',', '"', '\\');
+            }
+        }
+        fclose($in);
+        fclose($out);
+
+        return $target;
     }
 
     /**

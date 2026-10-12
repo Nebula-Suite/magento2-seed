@@ -10,6 +10,7 @@ use Magento\Framework\App\Filesystem\DirectoryList;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
+use Magento\Framework\Filesystem\Directory\Read;
 use Magento\Framework\Filesystem\Directory\ReadFactory;
 use Magento\ImportExport\Model\Import;
 use Magento\ImportExport\Model\Import\Source\Csv;
@@ -25,6 +26,7 @@ use Siteation\Seed\Model\Run\RunContext;
 use Siteation\Seed\Model\Run\StoreContext;
 use Siteation\Seed\Model\Tracking\EntityTracker;
 use Siteation\Seed\Test\Unit\TempDir;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\NullOutput;
 
 class DeclaredProductImporterTest extends TestCase
@@ -48,6 +50,10 @@ class DeclaredProductImporterTest extends TestCase
     /** @var array<string, mixed> */
     private array $csvSource = [];
 
+    private string $sourceDir = '';
+
+    private int $positionWrites = 0;
+
     protected function setUp(): void
     {
         $this->recorded = [];
@@ -56,6 +62,8 @@ class DeclaredProductImporterTest extends TestCase
         $this->root = $this->tempDir();
         $this->importData = [];
         $this->csvSource = [];
+        $this->sourceDir = '';
+        $this->positionWrites = 0;
     }
 
     public function testImportsConvertedWebpFromAWorkDirectoryAndRemovesItAfterwards(): void
@@ -156,6 +164,45 @@ class DeclaredProductImporterTest extends TestCase
         self::assertContains([EntityTracker::TYPE_PRODUCT, '12', 'FX-2'], $this->recorded);
     }
 
+    public function testReseedImportsOnlyTheSkusThatDoNotExistYet(): void
+    {
+        $this->writeCsv(['FX-1,"Fixture Root/Tops"', 'FX-2,"Fixture Root/Tops/Tees"', 'FX-2,']);
+        $imported = '';
+        $import = $this->createStub(Import::class);
+        $import->method('validateSource')->willReturnCallback(function () use (&$imported): bool {
+            $imported = (string) file_get_contents($this->sourceDir . '/' . $this->csvSource['file']);
+            return true;
+        });
+        $import->method('importSource')->willReturn(true);
+        $import->method('getErrorAggregator')->willReturn(
+            $this->createStub(Import\ErrorProcessing\ProcessingErrorAggregatorInterface::class)
+        );
+
+        $this->importer($import, null, ['FX-1' => 11], ['FX-1'])
+            ->import($this->context(true), ['mode' => 'declared'], new NullOutput());
+
+        self::assertSame("sku,categories\nFX-2,\"Fixture Root/Tops/Tees\"\nFX-2,\n", $imported);
+        self::assertNotContains([EntityTracker::TYPE_PRODUCT, '', 'FX-1'], $this->recorded);
+    }
+
+    public function testReseedWithEveryProductPresentImportsNothingAndKeepsPositions(): void
+    {
+        $this->writeCsv(['FX-1,"Fixture Root/Tops"']);
+        $import = $this->createMock(Import::class);
+        $import->expects(self::never())->method('validateSource');
+        $import->expects(self::never())->method('importSource');
+        $output = new BufferedOutput();
+
+        $this->importer($import, null, ['FX-1' => 11], ['FX-1'])->import(
+            $this->context(true),
+            ['mode' => 'declared', 'positions' => ['Fixture Root/Tops' => ['FX-1']]],
+            $output
+        );
+
+        self::assertSame(0, $this->positionWrites);
+        self::assertStringContainsString('1 declared products already exist', $output->fetch());
+    }
+
     public function testRefusesCategoryPathsOutsideTheProfileRoot(): void
     {
         $this->writeCsv(['FX-1,"Fixture Root/Tops,Default Category/Sale"']);
@@ -209,10 +256,23 @@ class DeclaredProductImporterTest extends TestCase
         return $context;
     }
 
-    private function importer(Import $import, ?\Throwable $deleteFailure = null): DeclaredProductImporter
-    {
+    /**
+     * @param Import $import
+     * @param \Throwable|null $deleteFailure
+     * @param array<string, int> $existing sku => id of the products already in the catalog
+     * @param string[] $tracked SKUs the profile already tracks
+     * @return DeclaredProductImporter
+     */
+    private function importer(
+        Import $import,
+        ?\Throwable $deleteFailure = null,
+        array $existing = [],
+        array $tracked = []
+    ): DeclaredProductImporter {
         $tracker = $this->createStub(EntityTracker::class);
-        $tracker->method('entriesOfType')->willReturn([]);
+        $tracker->method('entriesOfType')->willReturn(
+            array_map(static fn (string $sku): array => ['natural_key' => $sku], $tracked)
+        );
         $tracker->method('record')->willReturnCallback(
             function (string $run, string $profile, string $type, string $id, string $key): void {
                 $this->recorded[] = [$type, $id, $key];
@@ -230,7 +290,11 @@ class DeclaredProductImporterTest extends TestCase
         });
         $connection = $this->createStub(AdapterInterface::class);
         $connection->method('select')->willReturn($select);
-        $connection->method('fetchPairs')->willReturnOnConsecutiveCalls([], ['FX-1' => 11, 'FX-2' => 12]);
+        $connection->method('fetchPairs')->willReturnOnConsecutiveCalls($existing, ['FX-1' => 11, 'FX-2' => 12]);
+        $connection->method('insertOnDuplicate')->willReturnCallback(function (): int {
+            $this->positionWrites++;
+            return 1;
+        });
         $connection->method('fetchOne')->willReturnCallback(
             static function () use (&$table): string {
                 return $table === 'importexport_importdata' ? '40' : '1/5';
@@ -268,10 +332,16 @@ class DeclaredProductImporterTest extends TestCase
         $directoryList->method('getRoot')->willReturn($this->root);
         $directoryList->method('getPath')->willReturn($this->root . '/var');
 
+        $readFactory = $this->createStub(ReadFactory::class);
+        $readFactory->method('create')->willReturnCallback(function (string $dir): Read {
+            $this->sourceDir = $dir;
+            return $this->createStub(Read::class);
+        });
+
         return new DeclaredProductImporter(
             $importFactory,
             $csvFactory,
-            $this->createStub(ReadFactory::class),
+            $readFactory,
             $resource,
             $tracker,
             $categories,
