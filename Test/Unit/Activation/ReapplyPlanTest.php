@@ -64,4 +64,25 @@ class ReapplyPlanTest extends TestCase
             ReapplyPlan::writes([self::PER_PAGE => '12'], [self::PER_PAGE => '12'], [self::PER_PAGE => '24'], [], [self::PER_PAGE])
         );
     }
+
+    public function testRemovesDroppedPathWhileItStillHoldsTheShippedValue(): void
+    {
+        self::assertSame(
+            [self::PER_PAGE],
+            ReapplyPlan::removals([], [self::PER_PAGE => '24'], [self::PER_PAGE => '24'])
+        );
+    }
+
+    public function testKeepsDroppedPathTheMerchantChanged(): void
+    {
+        self::assertSame([], ReapplyPlan::removals([], [self::PER_PAGE => '36'], [self::PER_PAGE => '24']));
+    }
+
+    public function testKeepsPathsStillShippedOrAlreadyGone(): void
+    {
+        self::assertSame(
+            [],
+            ReapplyPlan::removals([self::PER_PAGE => '12'], [self::PER_PAGE => '24'], [self::PER_PAGE => '24', 'a/b/c' => '1'])
+        );
+    }
 }

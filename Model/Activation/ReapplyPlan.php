@@ -49,4 +49,25 @@ class ReapplyPlan
 
         return $writes;
     }
+
+    /**
+     * Snapshot paths the profile no longer ships. They go only while the row still holds the value we
+     * wrote; a changed value is the merchant's.
+     *
+     * @param array<string, string> $shipped path => value the profile ships now
+     * @param array<string, string> $current path => value at the store view
+     * @param array<string, string> $snapshot path => value last applied
+     * @return string[] paths to delete
+     */
+    public static function removals(array $shipped, array $current, array $snapshot): array
+    {
+        $paths = [];
+        foreach ($snapshot as $path => $value) {
+            if (!array_key_exists($path, $shipped) && ($current[$path] ?? null) === $value) {
+                $paths[] = $path;
+            }
+        }
+
+        return $paths;
+    }
 }

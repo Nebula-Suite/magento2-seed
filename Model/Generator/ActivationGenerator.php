@@ -62,7 +62,7 @@ class ActivationGenerator implements GeneratorInterface
             $this->tracker->record($context->runId, $context->profile->getCode(), EntityTracker::TYPE_CONFIG, $key, $key);
             $output->writeln(sprintf('  %s = %s', $path, $value));
         }
-        $this->snapshot->save($context->profile->getCode(), $values);
+        $this->snapshot->merge($context->profile->getCode(), $values);
     }
 
     /** Config written at a view id that is gone survives as orphan rows and breaks every later boot. */
