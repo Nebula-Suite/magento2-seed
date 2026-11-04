@@ -7,6 +7,7 @@ namespace Siteation\Seed\Test\Unit\Generator;
 use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Magento\Catalog\Api\Data\CategoryInterfaceFactory;
 use Magento\Framework\App\Config\Storage\WriterInterface;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\View\Design\Theme\ThemeProviderInterface;
 use Magento\Store\Api\Data\GroupInterface;
 use Magento\Store\Api\Data\StoreInterface;
@@ -103,6 +104,51 @@ class StoreGeneratorTest extends TestCase
         $generator->generate($this->defaultContext(), new NullOutput());
     }
 
+    public function testDefaultShapeWritesLocaleToTheProfilesOwnViewNotTheDefaultView(): void
+    {
+        $profileView = $this->createStub(StoreInterface::class);
+        $profileView->method('getId')->willReturn(39);
+        $profileView->method('getWebsiteId')->willReturn(1);
+        $profileView->method('getStoreGroupId')->willReturn(39);
+        $writer = $this->createMock(WriterInterface::class);
+        $writer->expects(self::once())->method('save')->with('general/locale/code', 'en_IE', 'stores', 39);
+        $context = $this->defaultContext();
+
+        $generator = $this->generator(
+            $this->createStub(WebsiteFactory::class),
+            $this->createStub(WebsiteResource::class),
+            null,
+            [],
+            null,
+            static fn (string $code): StoreInterface => $profileView,
+            $writer
+        );
+        $generator->generate($context, new NullOutput());
+
+        self::assertSame(39, $context->getStore()->storeViewId);
+        self::assertSame([39 => 'en_IE'], $context->getStore()->viewLocales);
+    }
+
+    public function testDefaultShapeFallsBackToTheDefaultViewWhenTheProfileHasNoView(): void
+    {
+        $writer = $this->createMock(WriterInterface::class);
+        $writer->expects(self::once())->method('save')->with('general/locale/code', 'en_IE', 'stores', 7);
+        $context = $this->defaultContext();
+
+        $generator = $this->generator(
+            $this->createStub(WebsiteFactory::class),
+            $this->createStub(WebsiteResource::class),
+            null,
+            [],
+            null,
+            static fn (string $code): StoreInterface => throw new NoSuchEntityException(),
+            $writer
+        );
+        $generator->generate($context, new NullOutput());
+
+        self::assertSame(7, $context->getStore()->storeViewId);
+    }
+
     private function defaultContext(): RunContext
     {
         $profile = new Profile(['code' => 'beauty', 'store' => ['default' => true, 'locale' => 'en_IE']]);
@@ -146,7 +192,9 @@ class StoreGeneratorTest extends TestCase
         WebsiteResource $websiteResource,
         ?GroupFactory $groupFactory = null,
         array $untrackedTypes = [],
-        ?ValetEnvWriter $hostMap = null
+        ?ValetEnvWriter $hostMap = null,
+        ?\Closure $getStore = null,
+        ?WriterInterface $writer = null
     ): StoreGenerator {
         $defaultView = $this->createStub(StoreInterface::class);
         $defaultView->method('getWebsiteId')->willReturn(1);
@@ -159,7 +207,11 @@ class StoreGeneratorTest extends TestCase
         $group->method('getRootCategoryId')->willReturn(50);
         $storeManager = $this->createStub(StoreManagerInterface::class);
         $storeManager->method('getDefaultStoreView')->willReturn($defaultView);
-        $storeManager->method('getStore')->willReturn($view);
+        $storeManager->method('getStore')->willReturnCallback(
+            $getStore ?? static fn (string|int $key): StoreInterface => is_string($key)
+                ? throw new NoSuchEntityException()
+                : $view
+        );
         $storeManager->method('getGroup')->willReturn($group);
 
         $tracker = $this->createStub(EntityTracker::class);
@@ -177,7 +229,7 @@ class StoreGeneratorTest extends TestCase
             $this->createStub(StoreFactory::class),
             $this->createStub(StoreResource::class),
             $storeManager,
-            $this->createStub(WriterInterface::class),
+            $writer ?? $this->createStub(WriterInterface::class),
             $this->createStub(ThemeProviderInterface::class),
             $hostMap ?? $this->createStub(ValetEnvWriter::class),
             $tracker

@@ -7,7 +7,9 @@ namespace Siteation\Seed\Model\Generator;
 use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Magento\Catalog\Api\Data\CategoryInterfaceFactory;
 use Magento\Framework\App\Config\Storage\WriterInterface;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\View\Design\Theme\ThemeProviderInterface;
+use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\GroupFactory;
 use Magento\Store\Model\ResourceModel\Group as GroupResource;
 use Magento\Store\Model\ResourceModel\Store as StoreResource;
@@ -37,9 +39,10 @@ use Symfony\Component\Console\Output\OutputInterface;
  *    global; give the rate in config.json). The primary view (named, else the first) is where
  *    customers, orders and CMS attach.
  *
- *  - Default view: `{default: true, locale?}` creates nothing. It resolves the run to the shop's
- *    default website, group, view and that group's root category, so a demo installs into a clean
- *    shop's default store view and the bare host serves it. The locale is written at that view's
+ *  - Default view: `{default: true, locale?}` creates nothing. It resolves the run to the store view
+ *    coded like the profile when the shop has one, else to the shop's default website, group, view
+ *    and that group's root category, so a demo installs into a clean shop's default store view and
+ *    the bare host serves it. The locale is written at that view's
  *    scope and tracked, so teardown restores it. Theme and the rest of the view's presentation
  *    belong to the activation section. Teardown never removes the default scope.
  *
@@ -100,7 +103,7 @@ class StoreGenerator implements GeneratorInterface
     /** @param array<string, mixed> $store */
     private function generateDefault(RunContext $context, array $store, OutputInterface $output): void
     {
-        $view = $this->storeManager->getDefaultStoreView();
+        $view = $this->resolveDefaultShapeView($context->profile->getCode());
         $viewId = (int) $view->getId();
         $websiteId = (int) $view->getWebsiteId();
         $groupId = (int) $view->getStoreGroupId();
@@ -130,6 +133,19 @@ class StoreGenerator implements GeneratorInterface
         // A default profile owns no subdomain; drop run codes an earlier profile left for views that are gone.
         $this->hostMap->rebuild();
         $output->writeln(sprintf('  <info>Default store view %d targeted; nothing created.</info>', $viewId));
+    }
+
+    /**
+     * A store view whose code is the profile code is the profile's own view, so every scoped write
+     * lands there; only a shop without one falls back to its default view.
+     */
+    private function resolveDefaultShapeView(string $profileCode): StoreInterface
+    {
+        try {
+            return $this->storeManager->getStore($profileCode);
+        } catch (NoSuchEntityException) {
+            return $this->storeManager->getDefaultStoreView();
+        }
     }
 
     // ---------------------------------------------------------------- topology shape
