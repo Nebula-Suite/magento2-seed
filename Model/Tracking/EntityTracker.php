@@ -196,7 +196,12 @@ class EntityTracker
         return array_map('strval', $connection->fetchCol($select));
     }
 
-    public function delete(?string $profile, ?string $runId): void
+    /**
+     * @param string|null $profile
+     * @param string|null $runId
+     * @param array<string, string[]> $keep entity ids to leave tracked, per entity type
+     */
+    public function delete(?string $profile, ?string $runId, array $keep = []): void
     {
         $connection = $this->resource->getConnection();
         $where = [];
@@ -209,6 +214,13 @@ class EntityTracker
 
         if ($where === []) {
             return; // refuse to truncate everything by accident
+        }
+
+        foreach ($keep as $entityType => $entityIds) {
+            if ($entityIds !== []) {
+                $where[] = $connection->quoteInto('NOT (entity_type = ?', $entityType)
+                    . $connection->quoteInto(' AND entity_id IN (?))', $entityIds);
+            }
         }
 
         $connection->delete($this->table(), $where);
