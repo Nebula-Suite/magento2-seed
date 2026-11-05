@@ -10,6 +10,7 @@ use Magento\Cms\Api\PageRepositoryInterface;
 use Magento\Eav\Api\AttributeGroupRepositoryInterface;
 use Magento\Eav\Api\AttributeSetRepositoryInterface;
 use PHPUnit\Framework\TestCase;
+use Siteation\Seed\Model\Catalog\AttributeUsage;
 use Siteation\Seed\Model\Cleaner;
 use Siteation\Seed\Model\Media\ContentAssetLookupGuard;
 use Siteation\Seed\Model\Tracking\EntityTracker;
@@ -116,6 +117,139 @@ class CleanerTest extends TestCase
 
         self::assertSame('dropdown', $attribute->getData('swatch_input_type'));
         self::assertSame(1, $removed);
+    }
+
+    public function testRemovesAnAttributeSetOnlyAfterTheProductsEvenWhenItWasTrackedLast(): void
+    {
+        $tracker = $this->createStub(EntityTracker::class);
+        $tracker->method('entries')->willReturn([
+            ['entity_type' => EntityTracker::TYPE_ATTRIBUTE_SET, 'entity_id' => '129', 'natural_key' => 'Cleaning'],
+            ['entity_type' => EntityTracker::TYPE_PRODUCT, 'entity_id' => '9', 'natural_key' => 'PURE-1'],
+        ]);
+        $deleted = [];
+        $products = $this->createStub(\Magento\Catalog\Api\ProductRepositoryInterface::class);
+        $products->method('deleteById')->willReturnCallback(function (string $sku) use (&$deleted): bool {
+            $deleted[] = $sku;
+            return true;
+        });
+        $sets = $this->createStub(AttributeSetRepositoryInterface::class);
+        $sets->method('deleteById')->willReturnCallback(function (int $id) use (&$deleted): bool {
+            $deleted[] = $id;
+            return true;
+        });
+
+        $this->cleaner([
+            EntityTracker::class => $tracker,
+            \Magento\Catalog\Api\ProductRepositoryInterface::class => $products,
+            AttributeSetRepositoryInterface::class => $sets,
+        ])->clean('pure', null, new NullOutput());
+
+        self::assertSame(['PURE-1', 129], $deleted);
+    }
+
+    public function testKeepsAnAttributeSetThatOtherProductsStillUse(): void
+    {
+        $tracker = $this->createStub(EntityTracker::class);
+        $tracker->method('entries')->willReturn([
+            ['entity_type' => EntityTracker::TYPE_ATTRIBUTE_SET, 'entity_id' => '129', 'natural_key' => 'Cleaning'],
+        ]);
+        $usage = $this->createStub(AttributeUsage::class);
+        $usage->method('productCountInSet')->willReturn(3);
+        $sets = $this->createMock(AttributeSetRepositoryInterface::class);
+        $sets->expects(self::never())->method('deleteById');
+
+        $removed = $this->cleaner([
+            EntityTracker::class => $tracker,
+            AttributeUsage::class => $usage,
+            AttributeSetRepositoryInterface::class => $sets,
+        ])->clean('pure', null, new NullOutput());
+
+        self::assertSame(0, $removed);
+    }
+
+    public function testKeepsAnAttributeAndItsOptionsWhileAnotherProfileUsesItAsAConfigurableAxis(): void
+    {
+        $tracker = $this->createStub(EntityTracker::class);
+        $tracker->method('entries')->willReturn([
+            ['entity_type' => EntityTracker::TYPE_ATTRIBUTE, 'entity_id' => 'scent', 'natural_key' => 'scent'],
+            ['entity_type' => EntityTracker::TYPE_ATTRIBUTE_OPTION, 'entity_id' => '7', 'natural_key' => 'colour/Teal'],
+            ['entity_type' => EntityTracker::TYPE_ATTRIBUTE, 'entity_id' => 'colour', 'natural_key' => 'colour'],
+        ]);
+        $usage = $this->createStub(AttributeUsage::class);
+        $usage->method('configurableAxisCodes')->willReturn(['colour']);
+        $deleted = [];
+        $attributes = $this->createStub(\Magento\Catalog\Api\ProductAttributeRepositoryInterface::class);
+        $attributes->method('deleteById')->willReturnCallback(function (string $code) use (&$deleted): bool {
+            $deleted[] = $code;
+            return true;
+        });
+        $options = $this->createMock(ProductAttributeOptionManagementInterface::class);
+        $options->expects(self::never())->method('delete');
+
+        $removed = $this->cleaner([
+            EntityTracker::class => $tracker,
+            AttributeUsage::class => $usage,
+            \Magento\Catalog\Api\ProductAttributeRepositoryInterface::class => $attributes,
+            ProductAttributeOptionManagementInterface::class => $options,
+        ])->clean('pure', null, new NullOutput());
+
+        self::assertSame(['scent'], $deleted);
+        self::assertSame(1, $removed);
+    }
+
+    public function testKeepsTheTrackerRowOfAnAttributeSetItKept(): void
+    {
+        $tracker = $this->createMock(EntityTracker::class);
+        $tracker->method('entries')->willReturn([
+            ['entity_type' => EntityTracker::TYPE_ATTRIBUTE_SET, 'entity_id' => '129', 'natural_key' => 'Cleaning'],
+            ['entity_type' => EntityTracker::TYPE_ATTRIBUTE_SET, 'entity_id' => '130', 'natural_key' => 'Soap'],
+        ]);
+        $usage = $this->createStub(AttributeUsage::class);
+        $usage->method('productCountInSet')->willReturnCallback(fn (int $id): int => $id === 129 ? 3 : 0);
+        $tracker->expects(self::once())->method('delete')
+            ->with('pure', null, [EntityTracker::TYPE_ATTRIBUTE_SET => ['129']]);
+
+        $this->cleaner([
+            EntityTracker::class => $tracker,
+            AttributeUsage::class => $usage,
+        ])->clean('pure', null, new NullOutput());
+    }
+
+    public function testRemovesTheOwnAxisAttributeEvenWhenAnOptionRowWasRecordedAfterTheProducts(): void
+    {
+        $tracker = $this->createStub(EntityTracker::class);
+        $tracker->method('entries')->willReturn([
+            ['entity_type' => EntityTracker::TYPE_ATTRIBUTE_OPTION, 'entity_id' => '7', 'natural_key' => 'colour/Teal'],
+            ['entity_type' => EntityTracker::TYPE_PRODUCT, 'entity_id' => '9', 'natural_key' => 'PURE-1'],
+            ['entity_type' => EntityTracker::TYPE_ATTRIBUTE, 'entity_id' => 'colour', 'natural_key' => 'colour'],
+        ]);
+        $productsDeleted = false;
+        $products = $this->createStub(\Magento\Catalog\Api\ProductRepositoryInterface::class);
+        $products->method('deleteById')->willReturnCallback(function () use (&$productsDeleted): bool {
+            $productsDeleted = true;
+            return true;
+        });
+        $usage = $this->createStub(AttributeUsage::class);
+        $usage->method('configurableAxisCodes')->willReturnCallback(
+            function () use (&$productsDeleted): array {
+                return $productsDeleted ? [] : ['colour'];
+            }
+        );
+        $deleted = [];
+        $attributes = $this->createStub(\Magento\Catalog\Api\ProductAttributeRepositoryInterface::class);
+        $attributes->method('deleteById')->willReturnCallback(function (string $code) use (&$deleted): bool {
+            $deleted[] = $code;
+            return true;
+        });
+
+        $this->cleaner([
+            EntityTracker::class => $tracker,
+            AttributeUsage::class => $usage,
+            \Magento\Catalog\Api\ProductRepositoryInterface::class => $products,
+            \Magento\Catalog\Api\ProductAttributeRepositoryInterface::class => $attributes,
+        ])->clean('pure', null, new NullOutput());
+
+        self::assertSame(['colour'], $deleted);
     }
 
     public function testSkipsTheAssetLookupWhileDeletingCmsContent(): void

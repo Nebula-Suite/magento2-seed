@@ -28,6 +28,7 @@ use Magento\Store\Model\WebsiteFactory;
 use Magento\Tax\Api\TaxClassRepositoryInterface;
 use Magento\Tax\Api\TaxRateRepositoryInterface;
 use Magento\Tax\Api\TaxRuleRepositoryInterface;
+use Siteation\Seed\Model\Catalog\AttributeUsage;
 use Siteation\Seed\Model\Media\ContentAssetLookupGuard;
 use Siteation\Seed\Model\Media\ProductImageRemover;
 use Siteation\Seed\Model\Store\ValetEnvWriter;
@@ -68,7 +69,8 @@ class Cleaner
         private readonly ResidueCleaner $residueCleaner,
         private readonly ContentAssetLookupGuard $assetLookupGuard,
         private readonly ProductAttributeOptionManagementInterface $optionManagement,
-        private readonly AttributeGroupRepositoryInterface $attributeGroupRepository
+        private readonly AttributeGroupRepositoryInterface $attributeGroupRepository,
+        private readonly AttributeUsage $attributeUsage
     ) {
     }
 
@@ -82,6 +84,9 @@ class Cleaner
         $productImages = [];
         $productSkus = [];
         $productIds = [];
+        $attributeSets = [];
+        $attributeEntries = [];
+        $keptSetIds = [];
         foreach ($this->tracker->entries($profile, $runId) as $entry) {
             if ($entry['entity_type'] === EntityTracker::TYPE_MEDIA_FILE) {
                 // Only removable once no product links them, so after the product deletes.
@@ -91,6 +96,17 @@ class Cleaner
             if ($entry['entity_type'] === EntityTracker::TYPE_BULK_ORDER) {
                 // Batched cascade delete below — far faster than per-order repository deletes.
                 $bulkOrderIds[] = (int) $entry['entity_id'];
+                continue;
+            }
+            if ($entry['entity_type'] === EntityTracker::TYPE_ATTRIBUTE_SET) {
+                // Deleting a set takes its products with it, so only once every product is gone.
+                $attributeSets[] = $entry;
+                continue;
+            }
+            if ($this->attributeCode($entry) !== null) {
+                // Whether others use an attribute as a configurable axis is only known once
+                // every product of the profile is gone, whatever order the rows were recorded in.
+                $attributeEntries[] = $entry;
                 continue;
             }
             if ($entry['entity_type'] === EntityTracker::TYPE_PRODUCT) {
@@ -107,12 +123,43 @@ class Cleaner
             }
         }
 
+        $keptAxisCodes = null;
+        foreach ($attributeEntries as $entry) {
+            $keptAxisCodes ??= $this->attributeUsage->configurableAxisCodes();
+            if (in_array($this->attributeCode($entry), $keptAxisCodes, true)) {
+                $output->writeln(sprintf(
+                    '  <comment>Kept %s "%s": other products still use it as a configurable axis.</comment>',
+                    $entry['entity_type'],
+                    $entry['natural_key']
+                ));
+                continue;
+            }
+            if ($this->remove($entry['entity_type'], $entry['entity_id'], $entry['natural_key'])) {
+                $removed++;
+            }
+        }
+
+        foreach ($attributeSets as $entry) {
+            if ($this->attributeUsage->productCountInSet((int) $entry['entity_id']) > 0) {
+                $keptSetIds[] = $entry['entity_id'];
+                $output->writeln(sprintf(
+                    '  <comment>Kept attribute set "%s": products outside this profile still use it.</comment>',
+                    $entry['natural_key']
+                ));
+                continue;
+            }
+            if ($this->remove($entry['entity_type'], $entry['entity_id'], $entry['natural_key'])) {
+                $removed++;
+            }
+        }
+
         $removed += $this->deleteBulkOrders($bulkOrderIds);
         $removed += $this->productImageRemover->remove($productImages);
         $this->residueCleaner->removeProductStock($productSkus, $productIds);
         $this->residueCleaner->removeEmptyImageCacheDirs();
 
-        $this->tracker->delete($profile, $runId);
+        // A kept set stays tracked so a later seed reuses it instead of creating a duplicate name.
+        $this->tracker->delete($profile, $runId, [EntityTracker::TYPE_ATTRIBUTE_SET => $keptSetIds]);
 
         if ($touchedStores) {
             // Refresh the in-memory store list so a following generate (--fresh) sees a clean slate,
@@ -124,6 +171,21 @@ class Cleaner
         $output->writeln(sprintf('<info>Removed %d entities.</info>', $removed));
 
         return $removed;
+    }
+
+    /**
+     * The attribute code an attribute, option or swatch row belongs to, null for any other row.
+     *
+     * @param array{entity_type:string, entity_id:string, natural_key:string} $entry
+     * @return string|null
+     */
+    private function attributeCode(array $entry): ?string
+    {
+        return match ($entry['entity_type']) {
+            EntityTracker::TYPE_ATTRIBUTE, EntityTracker::TYPE_ATTRIBUTE_SWATCH => $entry['natural_key'],
+            EntityTracker::TYPE_ATTRIBUTE_OPTION => strstr($entry['natural_key'], '/', true) ?: $entry['natural_key'],
+            default => null,
+        };
     }
 
     private function remove(string $type, string $entityId, string $naturalKey): bool
