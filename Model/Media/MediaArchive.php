@@ -167,7 +167,6 @@ class MediaArchive
         ]);
         $ok = curl_exec($curl);
         $error = curl_error($curl);
-        curl_close($curl);
         fclose($handle);
 
         if ($ok !== true) {

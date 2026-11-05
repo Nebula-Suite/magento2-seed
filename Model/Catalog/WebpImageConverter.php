@@ -129,7 +129,6 @@ class WebpImageConverter
         } else {
             $written = imagejpeg($image, $target, self::JPEG_QUALITY);
         }
-        imagedestroy($image);
 
         if (!$written) {
             throw new \RuntimeException(sprintf('Cannot write converted image %s.', $target));
