@@ -68,7 +68,6 @@ class PlaceholderProvider implements ImageProviderInterface
         $this->centerString($image, 3, 'sample-data placeholder', $size, $size - 130, $ink);
 
         imagepng($image, $path);
-        imagedestroy($image);
     }
 
     private function centerString($image, int $font, string $text, int $width, int $y, int $color): void
