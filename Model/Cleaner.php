@@ -28,6 +28,7 @@ use Magento\Store\Model\WebsiteFactory;
 use Magento\Tax\Api\TaxClassRepositoryInterface;
 use Magento\Tax\Api\TaxRateRepositoryInterface;
 use Magento\Tax\Api\TaxRuleRepositoryInterface;
+use Siteation\Seed\Model\Catalog\AttributeUsage;
 use Siteation\Seed\Model\Media\ContentAssetLookupGuard;
 use Siteation\Seed\Model\Media\ProductImageRemover;
 use Siteation\Seed\Model\Store\ValetEnvWriter;
@@ -68,7 +69,8 @@ class Cleaner
         private readonly ResidueCleaner $residueCleaner,
         private readonly ContentAssetLookupGuard $assetLookupGuard,
         private readonly ProductAttributeOptionManagementInterface $optionManagement,
-        private readonly AttributeGroupRepositoryInterface $attributeGroupRepository
+        private readonly AttributeGroupRepositoryInterface $attributeGroupRepository,
+        private readonly AttributeUsage $attributeUsage
     ) {
     }
 
@@ -82,6 +84,8 @@ class Cleaner
         $productImages = [];
         $productSkus = [];
         $productIds = [];
+        $attributeSets = [];
+        $keptAxisCodes = null;
         foreach ($this->tracker->entries($profile, $runId) as $entry) {
             if ($entry['entity_type'] === EntityTracker::TYPE_MEDIA_FILE) {
                 // Only removable once no product links them, so after the product deletes.
@@ -93,6 +97,19 @@ class Cleaner
                 $bulkOrderIds[] = (int) $entry['entity_id'];
                 continue;
             }
+            if ($entry['entity_type'] === EntityTracker::TYPE_ATTRIBUTE_SET) {
+                // Deleting a set takes its products with it, so only once every product is gone.
+                $attributeSets[] = $entry;
+                continue;
+            }
+            if ($this->isSharedAxisEntry($entry, $keptAxisCodes)) {
+                $output->writeln(sprintf(
+                    '  <comment>Kept %s "%s": other products still use it as a configurable axis.</comment>',
+                    $entry['entity_type'],
+                    $entry['natural_key']
+                ));
+                continue;
+            }
             if ($entry['entity_type'] === EntityTracker::TYPE_PRODUCT) {
                 $productSkus[] = $entry['natural_key'];
                 if ($entry['entity_id'] !== '') {
@@ -101,6 +118,19 @@ class Cleaner
             }
             if (in_array($entry['entity_type'], [EntityTracker::TYPE_STORE_VIEW, EntityTracker::TYPE_STORE_GROUP, EntityTracker::TYPE_WEBSITE], true)) {
                 $touchedStores = true;
+            }
+            if ($this->remove($entry['entity_type'], $entry['entity_id'], $entry['natural_key'])) {
+                $removed++;
+            }
+        }
+
+        foreach ($attributeSets as $entry) {
+            if ($this->attributeUsage->productCountInSet((int) $entry['entity_id']) > 0) {
+                $output->writeln(sprintf(
+                    '  <comment>Kept attribute set "%s": products outside this profile still use it.</comment>',
+                    $entry['natural_key']
+                ));
+                continue;
             }
             if ($this->remove($entry['entity_type'], $entry['entity_id'], $entry['natural_key'])) {
                 $removed++;
@@ -124,6 +154,29 @@ class Cleaner
         $output->writeln(sprintf('<info>Removed %d entities.</info>', $removed));
 
         return $removed;
+    }
+
+    /**
+     * An attribute (and its options and swatch conversion) that remaining products still use as a
+     * configurable axis belongs to those products now. Removing it would fail the whole clean.
+     * Every product of the profile is newer than its attributes, so the lookup runs after they are gone.
+     *
+     * @param array{entity_type:string, entity_id:string, natural_key:string} $entry
+     * @param string[]|null $axisCodes memoised lookup
+     */
+    private function isSharedAxisEntry(array $entry, ?array &$axisCodes): bool
+    {
+        $code = match ($entry['entity_type']) {
+            EntityTracker::TYPE_ATTRIBUTE, EntityTracker::TYPE_ATTRIBUTE_SWATCH => $entry['natural_key'],
+            EntityTracker::TYPE_ATTRIBUTE_OPTION => strstr($entry['natural_key'], '/', true) ?: $entry['natural_key'],
+            default => null,
+        };
+        if ($code === null) {
+            return false;
+        }
+        $axisCodes ??= $this->attributeUsage->configurableAxisCodes();
+
+        return in_array($code, $axisCodes, true);
     }
 
     private function remove(string $type, string $entityId, string $naturalKey): bool
