@@ -34,8 +34,8 @@ use Symfony\Component\Console\Output\OutputInterface;
  */
 class MenuGenerator implements GeneratorInterface
 {
-    private const MENU_TABLE = 'siteation_nebula_menu';
-    private const MENU_STORE_TABLE = 'siteation_nebula_menu_store';
+    private const MENU_TABLE = 'nebula_menu';
+    private const MENU_STORE_TABLE = 'nebula_menu_store';
     private const DEFAULT_IDENTIFIER = 'main_menu';
     private const IMAGE_DIR = 'menu';
     private const TYPES = ['category', 'cms_page', 'static_block', 'custom_url', 'label'];
@@ -98,7 +98,7 @@ class MenuGenerator implements GeneratorInterface
             ));
         }
 
-        $this->cache->clean(['siteation_nebula_menu']);
+        $this->cache->clean(['nebula_menu']);
     }
 
     /**

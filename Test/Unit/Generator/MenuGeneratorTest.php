@@ -58,7 +58,7 @@ class MenuGeneratorTest extends TestCase
         $this->generator()->generate($context, new NullOutput());
 
         [$table, $menu] = $this->inserts[0];
-        self::assertSame('siteation_nebula_menu', $table);
+        self::assertSame('nebula_menu', $table);
         self::assertSame('main_menu', $menu['identifier']);
         self::assertSame('Beauty Navigation', $menu['title']);
         $tree = json_decode($menu['json_structure'], true);
@@ -70,7 +70,7 @@ class MenuGeneratorTest extends TestCase
         self::assertSame('47', $tree[1]['children'][2]['block_id']);
         self::assertSame([], $tree[1]['children'][2]['children']);
         self::assertSame(
-            ['siteation_nebula_menu_store', [['entity_id' => 17, 'store_id' => 38]]],
+            ['nebula_menu_store', [['entity_id' => 17, 'store_id' => 38]]],
             $this->inserts[1]
         );
         self::assertSame([[EntityTracker::TYPE_MENU, 'main_menu']], $this->tracked);
@@ -102,7 +102,7 @@ class MenuGeneratorTest extends TestCase
 
         $pageIds = [];
         foreach ($this->inserts as [$table, $row]) {
-            if ($table === 'siteation_nebula_menu') {
+            if ($table === 'nebula_menu') {
                 $pageIds[] = json_decode($row['json_structure'], true)[0]['page_id'];
             }
         }
