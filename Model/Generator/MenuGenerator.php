@@ -7,7 +7,9 @@ namespace Siteation\Seed\Model\Generator;
 use Magento\Catalog\Model\Product;
 use Magento\Eav\Model\Config as EavConfig;
 use Magento\Framework\App\CacheInterface;
+use Magento\Framework\App\Filesystem\DirectoryList;
 use Magento\Framework\App\ResourceConnection;
+use Magento\Framework\Filesystem;
 use Magento\Framework\Serialize\Serializer\Json;
 use Siteation\Seed\Model\Run\RunContext;
 use Siteation\Seed\Model\Tracking\EntityTracker;
@@ -23,6 +25,9 @@ use Symfony\Component\Console\Output\OutputInterface;
  *       { "type": "custom_url", "title": "Dry Skin", "url": "/skincare.html", "filter": { "skin_type": "Dry" } },
  *       { "type": "label", "title": "Shop by routine", "children": [...] } ] }
  *
+ * A node may also carry `header_text`, `layout` (dropdown, mega or cards, top level only) and
+ * `image`, a path inside the profile's media archive that is copied to pub/media/menu.
+ *
  * Categories, pages and blocks must be ones this profile created. One menu per locale, so a
  * translated view links its own page and block variants. Writes straight to the Menu Manager
  * tables because that module ships with Nebula Pro and the seed must not depend on it.
@@ -32,6 +37,7 @@ class MenuGenerator implements GeneratorInterface
     private const MENU_TABLE = 'siteation_nebula_menu';
     private const MENU_STORE_TABLE = 'siteation_nebula_menu_store';
     private const DEFAULT_IDENTIFIER = 'main_menu';
+    private const IMAGE_DIR = 'menu';
     private const TYPES = ['category', 'cms_page', 'static_block', 'custom_url', 'label'];
 
     private int $nextId = 0;
@@ -41,7 +47,8 @@ class MenuGenerator implements GeneratorInterface
         private readonly EntityTracker $tracker,
         private readonly EavConfig $eavConfig,
         private readonly Json $json,
-        private readonly CacheInterface $cache
+        private readonly CacheInterface $cache,
+        private readonly Filesystem $filesystem
     ) {
     }
 
@@ -80,7 +87,7 @@ class MenuGenerator implements GeneratorInterface
 
         foreach ($viewsByLocale as $locale => $viewIds) {
             $this->nextId = 0;
-            $tree = $this->buildNodes($context->profile->getCode(), $items, (string) $locale);
+            $tree = $this->buildNodes($context, $items, (string) $locale);
             $menuId = $this->save($context, $identifier, $title, $tree, $viewIds, (string) $locale);
             $output->writeln(sprintf(
                 '  %s (menu %d, %d nodes) for store view(s) %s',
@@ -97,13 +104,14 @@ class MenuGenerator implements GeneratorInterface
     /**
      * Resolves authored nodes into the shape the Menu Manager builder saves.
      *
-     * @param string $profileCode
+     * @param RunContext $context
      * @param array<int, array<string, mixed>> $nodes
      * @param string $locale
      * @return array<int, array<string, mixed>>
      */
-    private function buildNodes(string $profileCode, array $nodes, string $locale): array
+    private function buildNodes(RunContext $context, array $nodes, string $locale): array
     {
+        $profileCode = $context->profile->getCode();
         $built = [];
         foreach ($nodes as $node) {
             $type = (string) ($node['type'] ?? '');
@@ -111,7 +119,17 @@ class MenuGenerator implements GeneratorInterface
                 throw new \RuntimeException(sprintf('Menu node "%s" has unknown type "%s".', $node['title'] ?? '', $type));
             }
 
-            $built[] = [
+            $extras = [];
+            foreach (['header_text', 'layout'] as $field) {
+                if ((string) ($node[$field] ?? '') !== '') {
+                    $extras[$field] = (string) $node[$field];
+                }
+            }
+            if ((string) ($node['image'] ?? '') !== '') {
+                $extras['image'] = $this->copyImage($context, (string) $node['image']);
+            }
+
+            $built[] = $extras + [
                 'id' => (string) ++$this->nextId,
                 'type' => $type,
                 'label' => (string) ($node['title'] ?? ''),
@@ -129,11 +147,54 @@ class MenuGenerator implements GeneratorInterface
                 'css_class' => (string) ($node['css_class'] ?? ''),
                 'new_window' => (bool) ($node['new_window'] ?? false),
                 'open' => false,
-                'children' => $this->buildNodes($profileCode, (array) ($node['children'] ?? []), $locale),
+                'children' => $this->buildNodes($context, (array) ($node['children'] ?? []), $locale),
             ];
         }
 
         return $built;
+    }
+
+    /**
+     * Copies a profile media image into pub/media/menu. A file already there is kept and left
+     * untracked, so clean never removes an image the seed did not put there.
+     *
+     * @param RunContext $context
+     * @param string $image path inside the profile's media archive
+     * @return string root relative URL path, the form the Menu Manager accepts for an image
+     */
+    private function copyImage(RunContext $context, string $image): string
+    {
+        $image = trim($image, '/');
+        if (in_array('..', explode('/', $image), true)) {
+            throw new \InvalidArgumentException(sprintf('Menu image "%s" climbs out of the profile media.', $image));
+        }
+
+        $code = $context->profile->getCode();
+        $mediaRoot = rtrim($this->filesystem->getDirectoryWrite(DirectoryList::MEDIA)->getAbsolutePath(), '/');
+        $source = $mediaRoot . '/' . MediaGenerator::IMPORT_LINK_PREFIX . $code . '/' . $image;
+        if (!is_file($source)) {
+            throw new \RuntimeException(sprintf(
+                'Menu image "%s" is not in the profile media (pub/media/%s%s).',
+                $image,
+                MediaGenerator::IMPORT_LINK_PREFIX,
+                $code
+            ));
+        }
+
+        $relative = self::IMAGE_DIR . '/' . basename($image);
+        $target = $mediaRoot . '/' . $relative;
+        if (!file_exists($target)) {
+            $dir = dirname($target);
+            if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+                throw new \RuntimeException(sprintf('Cannot create %s.', $dir));
+            }
+            if (!copy($source, $target)) {
+                throw new \RuntimeException(sprintf('Cannot copy menu image to pub/media/%s.', $relative));
+            }
+            $this->tracker->record($context->runId, $code, EntityTracker::TYPE_CATEGORY_IMAGE, $relative, $relative);
+        }
+
+        return '/media/' . $relative;
     }
 
     /**

@@ -9,6 +9,7 @@ use Magento\Eav\Model\Entity\Attribute\AbstractAttribute;
 use Magento\Eav\Model\Entity\Attribute\Source\AbstractSource;
 use Magento\Framework\App\CacheInterface;
 use Magento\Framework\App\ResourceConnection;
+use Magento\Framework\Filesystem;
 use Magento\Framework\DB\Adapter\Pdo\Mysql;
 use Magento\Framework\DB\Select;
 use Magento\Framework\Serialize\Serializer\Json;
@@ -73,6 +74,23 @@ class MenuGeneratorTest extends TestCase
             $this->inserts[1]
         );
         self::assertSame([[EntityTracker::TYPE_MENU, 'main_menu']], $this->tracked);
+    }
+
+    public function testPassesHeaderTextAndLayoutThroughAndOmitsThemWhenAbsent(): void
+    {
+        $context = $this->context(['items' => [
+            ['type' => 'category', 'title' => 'Skincare', 'category' => 'skincare', 'header_text' => 'Shop skincare', 'layout' => 'mega'],
+            ['type' => 'cms_page', 'title' => 'Journal', 'page' => 'beauty-journal'],
+        ]]);
+        $context->setStore(new StoreContext(1, 4, 38, 50));
+
+        $this->generator()->generate($context, new NullOutput());
+
+        $tree = json_decode($this->inserts[0][1]['json_structure'], true);
+        self::assertSame(['Shop skincare', 'mega'], [$tree[0]['header_text'], $tree[0]['layout']]);
+        self::assertArrayNotHasKey('image', $tree[0]);
+        self::assertArrayNotHasKey('header_text', $tree[1]);
+        self::assertArrayNotHasKey('layout', $tree[1]);
     }
 
     public function testBuildsOneMenuPerLocaleWithTheLocalePageVariant(): void
@@ -150,7 +168,7 @@ class MenuGeneratorTest extends TestCase
         $eav = $this->createStub(EavConfig::class);
         $eav->method('getAttribute')->willReturn($attribute);
 
-        return new MenuGenerator($resource, $tracker, $eav, new Json(), $this->createStub(CacheInterface::class));
+        return new MenuGenerator($resource, $tracker, $eav, new Json(), $this->createStub(CacheInterface::class), $this->createStub(Filesystem::class));
     }
 
     /** @param array<string, mixed> $menu */
