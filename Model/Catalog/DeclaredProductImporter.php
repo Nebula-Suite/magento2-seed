@@ -48,6 +48,7 @@ class DeclaredProductImporter
     private const SKU_BATCH = 500;
     private const CATEGORY_SEPARATOR = ',';
     private const WORK_DIR_PREFIX = 'seed-import-';
+    private const DEFAULT_ROOT = 'Default Category';
 
     /** Columns of Magento's stock import (core defaults plus MSI), left out of a reimport. */
     private const STOCK_COLUMNS = [
@@ -117,7 +118,8 @@ class DeclaredProductImporter
         ['skus' => $declared, 'categories' => $categoryPaths, 'hashes' => $hashes] = $this->readCsv($file);
         $existing = array_keys($this->productIds($declared));
         $this->guardForeignSkus($code, $existing);
-        $this->guardCategoryRoot($store->rootCategoryId, $categoryPaths);
+        $rootName = (string) $this->categoryRepository->get($store->rootCategoryId, 0)->getName();
+        $this->guardCategoryRoot($rootName, $this->withRoot($categoryPaths, $rootName));
 
         $skus = array_values(array_diff($declared, $existing));
         $reimport = $this->changedSkus($code, $existing, $hashes);
@@ -148,8 +150,9 @@ class DeclaredProductImporter
         $imagesDir = $this->imagesDir($context, $config);
         $workDir = $this->directoryList->getPath(DirectoryList::VAR_DIR) . '/' . self::WORK_DIR_PREFIX . $context->runId;
         try {
+            $file = $this->rewriteRoot($file, $rootName, $workDir . '/root');
             if ($skus !== []) {
-                $newFile = $existing === []
+                $newFile = $existing === [] && !str_starts_with($file, $workDir)
                     ? $file
                     : $this->copyRows($file, $workDir . '/new', array_flip($skus), [], [], array_flip($reimported), $skus);
                 $this->runImport($newFile, $imagesDir, $workDir);
@@ -556,16 +559,11 @@ class DeclaredProductImporter
      * Refuses category paths outside the profile's root: the import would create them under another
      * root, where nothing tracks them.
      *
-     * @param int $rootCategoryId
+     * @param string $rootName
      * @param string[] $paths
      */
-    private function guardCategoryRoot(int $rootCategoryId, array $paths): void
+    private function guardCategoryRoot(string $rootName, array $paths): void
     {
-        if ($paths === []) {
-            return;
-        }
-
-        $rootName = (string) $this->categoryRepository->get($rootCategoryId, 0)->getName();
         $outside = array_filter(
             $paths,
             static fn (string $path): bool => trim(explode('/', $path, 2)[0]) !== $rootName
@@ -578,6 +576,86 @@ class DeclaredProductImporter
                 implode(', ', array_slice($outside, 0, 3))
             ));
         }
+    }
+
+    /**
+     * Swaps a leading "Default Category" for the profile's root, so shared CSVs stay root-agnostic.
+     *
+     * @param string[] $paths
+     * @param string $rootName
+     * @return string[]
+     */
+    private function withRoot(array $paths, string $rootName): array
+    {
+        return array_map(fn (string $path): string => $this->replaceRoot($path, $rootName), $paths);
+    }
+
+    /**
+     * @param string $path
+     * @param string $rootName
+     * @return string
+     */
+    private function replaceRoot(string $path, string $rootName): string
+    {
+        $parts = explode('/', $path, 2);
+        if (trim($parts[0]) !== self::DEFAULT_ROOT) {
+            return $path;
+        }
+
+        return $rootName . (isset($parts[1]) ? '/' . $parts[1] : '');
+    }
+
+    /**
+     * Copies the CSV with its category paths rewritten to the profile's root.
+     *
+     * @param string $file
+     * @param string $rootName
+     * @param string $dir where the copy goes
+     * @return string the copy, or $file itself when no path needs rewriting
+     */
+    private function rewriteRoot(string $file, string $rootName, string $dir): string
+    {
+        if ($rootName === self::DEFAULT_ROOT) {
+            return $file;
+        }
+        $in = fopen($file, 'rb');
+        if ($in === false) {
+            throw new \RuntimeException(sprintf('Cannot read %s.', $file));
+        }
+        $header = (array) fgetcsv($in, null, ',', '"', '\\');
+        $column = array_search('categories', $header, true);
+        $rows = [];
+        $changed = false;
+        while (($row = fgetcsv($in, null, ',', '"', '\\')) !== false) {
+            if ($column !== false && isset($row[$column])) {
+                $cell = implode(self::CATEGORY_SEPARATOR, array_map(
+                    fn (string $path): string => $this->replaceRoot($path, $rootName),
+                    explode(self::CATEGORY_SEPARATOR, $row[$column])
+                ));
+                $changed = $changed || $cell !== $row[$column];
+                $row[$column] = $cell;
+            }
+            $rows[] = $row;
+        }
+        fclose($in);
+        if (!$changed) {
+            return $file;
+        }
+
+        if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+            throw new \RuntimeException(sprintf('Cannot create %s.', $dir));
+        }
+        $target = $dir . '/' . basename($file);
+        $out = fopen($target, 'wb');
+        if ($out === false) {
+            throw new \RuntimeException(sprintf('Cannot write %s.', $target));
+        }
+        foreach ([$header, ...$rows] as $row) {
+            fputcsv($out, $row, ',', '"', '\\');
+        }
+        fclose($out);
+
+        return $target;
     }
 
     /**

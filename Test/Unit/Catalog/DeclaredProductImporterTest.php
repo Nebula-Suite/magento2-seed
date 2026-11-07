@@ -282,9 +282,41 @@ class DeclaredProductImporterTest extends TestCase
         self::assertSame(0, $this->positionWrites);
     }
 
+    public function testRewritesDefaultCategoryToACodedViewRoot(): void
+    {
+        $this->rootName = 'Nebula Track';
+        $this->writeCsv(['FX-1,"Default Category/Tops,Default Category/Sale/Shoes"', 'FX-2,Default Category']);
+
+        $csv = $this->importProducts(1)[0];
+
+        self::assertStringContainsString('"Nebula Track/Tops,Nebula Track/Sale/Shoes"', $csv);
+        self::assertStringContainsString('FX-2,"Nebula Track"', $csv);
+        self::assertStringNotContainsString('Default Category', $csv);
+    }
+
+    public function testLeavesDefaultCategoryOnACleanShop(): void
+    {
+        $this->rootName = 'Default Category';
+        $this->writeCsv(['FX-1,"Default Category/Tops"']);
+
+        $csv = $this->importProducts(1)[0];
+
+        self::assertStringContainsString('Default Category/Tops', $csv);
+    }
+
+    public function testKeepsPathsThatAlreadyStartWithTheRoot(): void
+    {
+        $this->rootName = 'Nebula Track';
+        $this->writeCsv(['FX-1,"Nebula Track/Tops,Default Category/Sale"']);
+
+        $csv = $this->importProducts(1)[0];
+
+        self::assertStringContainsString('"Nebula Track/Tops,Nebula Track/Sale"', $csv);
+    }
+
     public function testRefusesCategoryPathsOutsideTheProfileRoot(): void
     {
-        $this->writeCsv(['FX-1,"Fixture Root/Tops,Default Category/Sale"']);
+        $this->writeCsv(['FX-1,"Fixture Root/Tops,Other Root/Sale"']);
         $import = $this->createMock(Import::class);
         $import->expects(self::never())->method('importSource');
 
@@ -633,6 +665,8 @@ class DeclaredProductImporterTest extends TestCase
     /**
      * @param string[] $rows sku,categories lines
      */
+    private string $rootName = 'Fixture Root';
+
     private function writeCsv(array $rows): void
     {
         $this->writeFile($this->profileDir . '/products.csv', "sku,categories\n" . implode("\n", $rows) . "\n");
@@ -727,7 +761,7 @@ class DeclaredProductImporterTest extends TestCase
         $resource->method('getTableName')->willReturnArgument(0);
 
         $root = $this->createStub(CategoryInterface::class);
-        $root->method('getName')->willReturn('Fixture Root');
+        $root->method('getName')->willReturn($this->rootName);
         $categories = $this->createStub(CategoryRepositoryInterface::class);
         $categories->method('get')->willReturn($root);
 
