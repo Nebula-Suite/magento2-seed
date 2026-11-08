@@ -62,7 +62,7 @@ class StoreSwitcherInjector
             }
             $name = $this->escaper->escapeHtml((string) $store->getName());
             if ((int) $store->getId() === $currentId) {
-                $links[] = '<span style="padding:4px 10px;border-radius:999px;background:#c8693f;color:#fff;font-weight:700">'
+                $links[] = '<span style="padding:4px 10px;border-radius:999px;background:#b05a30;color:#fff;font-weight:700">'
                     . $name . '</span>';
             } else {
                 $url = $this->escaper->escapeUrl((string) $store->getBaseUrl());
