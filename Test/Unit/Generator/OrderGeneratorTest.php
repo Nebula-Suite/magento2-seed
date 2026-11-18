@@ -148,10 +148,27 @@ class OrderGeneratorTest extends TestCase
         self::assertSame(['stock-registry-clean', 'add'], array_slice($this->events, 0, 2));
     }
 
+    public function testPerCustomerCountSupersedesCountAndIsDeterministic(): void
+    {
+        $this->addOutcomes = array_fill(0, 10, ['kind' => 'ok']);
+        $first = new BufferedOutput();
+        $this->generator()->generate($this->context(99, [1, 1], ['min' => 2, 'max' => 4]), $first);
+        $placed = $this->placedOrders;
+
+        self::assertGreaterThanOrEqual(2, $placed);
+        self::assertLessThanOrEqual(4, $placed);
+        self::assertStringContainsString(sprintf('%d/%d orders created', $placed, $placed), $first->fetch());
+
+        $this->placedOrders = 0;
+        $this->generator()->generate($this->context(99, [1, 1], ['min' => 2, 'max' => 4]), new BufferedOutput());
+        self::assertSame($placed, $this->placedOrders);
+    }
+
     /**
      * @param int[] $itemsRange
+     * @param array{min: int, max: int}|null $perCustomer
      */
-    private function context(int $count, array $itemsRange): RunContext
+    private function context(int $count, array $itemsRange, ?array $perCustomer = null): RunContext
     {
         $context = new RunContext(
             'run-1',
@@ -162,7 +179,7 @@ class OrderGeneratorTest extends TestCase
                     'count' => $count,
                     'items_per_order' => $itemsRange,
                     'status_mix' => ['pending' => 1],
-                ],
+                ] + ($perCustomer === null ? [] : ['per_customer' => $perCustomer]),
             ], '/srv/seed/track'),
             '2026-01-01',
             new SeededRandom(1)

@@ -118,6 +118,27 @@ class ProfileValidatorTest extends TestCase
         ]));
     }
 
+    public function testValidatesPerCustomerOrders(): void
+    {
+        self::assertSame([], $this->validateOrders(['per_customer' => ['min' => 1, 'max' => 3]]));
+        self::assertCount(1, $this->validateOrders(['per_customer' => ['min' => 4, 'max' => 3]]));
+        self::assertCount(1, $this->validateOrders(['per_customer' => ['min' => '1', 'max' => 3]]));
+        self::assertCount(1, $this->validateOrders(['per_customer' => ['min' => 1]]));
+    }
+
+    /**
+     * @param array<string, mixed> $orders
+     * @return string[]
+     */
+    private function validateOrders(array $orders): array
+    {
+        return (new ProfileValidator())->validate(new Profile([
+            'code' => 'beauty',
+            'categories' => [['name' => 'Face', 'url_key' => 'face']],
+            'orders' => $orders,
+        ]));
+    }
+
     /**
      * @param mixed $whitelist
      * @param array<int, array<string, mixed>> $categories
