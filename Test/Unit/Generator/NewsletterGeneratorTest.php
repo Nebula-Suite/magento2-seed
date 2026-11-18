@@ -64,6 +64,20 @@ class NewsletterGeneratorTest extends TestCase
         self::assertNull($hashes['sample-newsletter']);
     }
 
+    public function testRerunAdoptsHashWhenTemplateAlreadyMatches(): void
+    {
+        $template = $this->template('News from Brandt Supply');
+        $template->expects(self::never())->method('setData');
+
+        $hashes = ['sample-newsletter' => null];
+        $this->ensure($template, $hashes, 'News from Brandt Supply', false);
+
+        self::assertSame(
+            ContentHash::of(['subject' => 'News from Brandt Supply', 'text' => self::TEXT]),
+            $hashes['sample-newsletter']
+        );
+    }
+
     /**
      * @param string $subject the subject the template holds in the database
      * @return Template&MockObject
