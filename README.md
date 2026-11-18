@@ -82,7 +82,7 @@ sibling section files merged by `ProfileLoader`:
 | `products.json` | see below |
 | `images.json` | `{ tags: { <tag>: {provider, query, count} } }` |
 | `customers.json` | `{ count, group_id, country? }`, see below |
-| `orders.json` | `{ count, items_per_order:[min,max], date_spread_days, payment_methods:[...], status_mix:{...}, bulk?:{count, items_per_order, status_mix} }` |
+| `orders.json` | `{ count, items_per_order:[min,max], date_spread_days, payment_methods:[...], status_mix:{...}, per_customer?:{min, max}, bulk?:{count, items_per_order, status_mix} }`. `per_customer` gives every seeded customer a seeded number of orders between `min` and `max` (integers, `0 <= min <= max`). The total is the sum of those counts and `count` is ignored when it is set. Without it, each order picks a random customer. |
 | `store.json` | default view `{ default: true, locale? }` (creates nothing, theme goes in `activation.json`), single store `{ group_name, root_category_name, view_code, view_name, theme, locale, host }` or a topology `{ websites: [{code, name, currency?, groups: [{code, name, root_category_name?, views: [{code, name, locale, currency?, theme?, host?}]}]}], root_category_name, primary_view?, language_packs? }`. A group without its own `root_category_name` shares the profile root category (same catalog); one with it gets its own tree. `primary_view` is where customers, orders and CMS attach. See `profiles/nebula-qa/store.json`. |
 | `config.json` | `{ values: {<config/path>: value}, currency: {base?, default?, allow:[...], rates:{FROM:{TO:rate}}} }` |
 | `tax.json` | `{ rates:[{code,country,rate,class}], reduced_product_class?, reduced_product_share?, standard_rule?, reduced_rule? }` |

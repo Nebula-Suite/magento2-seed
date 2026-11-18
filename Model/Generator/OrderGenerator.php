@@ -99,8 +99,9 @@ class OrderGenerator implements GeneratorInterface
     public function generate(RunContext $context, OutputInterface $output): void
     {
         $config = $context->profile->get('orders', []);
-        $count = (int) ($config['count'] ?? 0);
-        if ($count < 1) {
+        $perCustomer = (array) ($config['per_customer'] ?? []);
+        $count = $perCustomer === [] ? (int) ($config['count'] ?? 0) : 0;
+        if ($count < 1 && $perCustomer === []) {
             $output->writeln('  <comment>No order config; skipping orders.</comment>');
             return;
         }
@@ -132,6 +133,16 @@ class OrderGenerator implements GeneratorInterface
         $referenceTs = strtotime($context->referenceDate) ?: strtotime('2026-01-01');
 
         $random = $context->sub('orders');
+        $plan = [];
+        if ($perCustomer !== []) {
+            $planRandom = $context->sub('orders.per_customer');
+            foreach ($customerIds as $customerId) {
+                for ($n = $planRandom->range((int) $perCustomer['min'], (int) $perCustomer['max']); $n > 0; $n--) {
+                    $plan[] = $customerId;
+                }
+            }
+            $count = count($plan);
+        }
         $created = 0;
         $failures = [];
         $lineSkips = [];
@@ -145,7 +156,7 @@ class OrderGenerator implements GeneratorInterface
                 $order = $this->placeOrder(
                     $context,
                     $productIds,
-                    $customerIds,
+                    $plan === [] ? $customerIds : [$plan[$i - 1]],
                     $itemsRange,
                     $paymentMethods[$random->range(0, count($paymentMethods) - 1)],
                     $random,

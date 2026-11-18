@@ -83,6 +83,15 @@ class ProfileValidator
             $errors[] = 'activation needs a store section: it only writes at the profile\'s own store view.';
         }
 
+        $perCustomer = ((array) $profile->get('orders', []))['per_customer'] ?? null;
+        if ($perCustomer !== null) {
+            $min = is_array($perCustomer) ? ($perCustomer['min'] ?? null) : null;
+            $max = is_array($perCustomer) ? ($perCustomer['max'] ?? null) : null;
+            if (!is_int($min) || !is_int($max) || $min < 0 || $min > $max) {
+                $errors[] = 'orders.json "per_customer" needs integer "min" and "max", 0 <= min <= max.';
+            }
+        }
+
         $menu = $profile->get('menu');
         if ($menu !== null && $store === []) {
             $errors[] = 'menu needs a store section: it only links the menu to the profile\'s own store view.';
