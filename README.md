@@ -25,6 +25,7 @@ bin/magento seed:profiles:list
 bin/magento seed:profile:validate --profile=<code>
 bin/magento seed:generate --profile=<code> [--seed=N] [--fresh] [--products=N]
 bin/magento seed:clean    --profile=<code>   |   --run=<id>
+bin/magento seed:clean    --orphans [--apply]
 bin/magento seed:verify   [--all] [--profile=<code>]
 ```
 
@@ -335,3 +336,7 @@ that ships a profile adds the profile code to the `profiles` argument in its `et
     </arguments>
 </type>
 ```
+
+### Orphan sweep
+
+When tracking rows are gone (cleaned on an older engine), `seed:clean --profile` and `--run` find nothing. `seed:clean --orphans` reports, and with `--apply` deletes, inventory reservations whose order increment id has no order, and quotes that belong to a deleted customer, have no order and no remote IP. A seed run leaves no marker on a quote, so that is the safe inference: a storefront visit always records an IP, and quotes of existing customers or guests are never matched.

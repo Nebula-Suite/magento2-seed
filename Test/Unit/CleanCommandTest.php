@@ -10,6 +10,7 @@ use PHPUnit\Framework\TestCase;
 use Siteation\Seed\Console\Command\Clean;
 use Siteation\Seed\Model\Cleaner;
 use Siteation\Seed\Model\Media\MediaArchive;
+use Siteation\Seed\Model\OrphanSweeper;
 use Siteation\Seed\Model\Run\ProfileLock;
 use Siteation\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Command\Command;
@@ -53,12 +54,66 @@ class CleanCommandTest extends TestCase
         self::assertSame([], $held);
     }
 
+    public function testOrphansIsADryRunByDefault(): void
+    {
+        $sweeper = $this->createMock(OrphanSweeper::class);
+        $sweeper->method('count')->willReturn(['reservations' => 7, 'quotes' => 3]);
+        $sweeper->expects(self::never())->method('sweep');
+        $cleaner = $this->createMock(Cleaner::class);
+        $cleaner->expects(self::never())->method('clean');
+        $output = new BufferedOutput();
+
+        $held = [];
+        $status = $this->command($cleaner, [], [], $held, $sweeper)->run(new ArrayInput(['--orphans' => true]), $output);
+
+        self::assertSame(Command::SUCCESS, $status);
+        self::assertStringContainsString('7 orphan reservation(s), 3 orphan quote(s)', $output->fetch());
+    }
+
+    public function testOrphansApplyDeletes(): void
+    {
+        $sweeper = $this->createMock(OrphanSweeper::class);
+        $sweeper->expects(self::never())->method('count');
+        $sweeper->expects(self::once())->method('sweep')->willReturn(['reservations' => 7, 'quotes' => 3]);
+        $output = new BufferedOutput();
+
+        $held = [];
+        $this->command($this->createStub(Cleaner::class), [], [], $held, $sweeper)
+            ->run(new ArrayInput(['--orphans' => true, '--apply' => true]), $output);
+
+        self::assertStringContainsString('Deleted 7 orphan reservation(s), 3 orphan quote(s)', $output->fetch());
+    }
+
+    public function testApplyWithoutOrphansIsRefused(): void
+    {
+        $sweeper = $this->createMock(OrphanSweeper::class);
+        $sweeper->expects(self::never())->method('sweep');
+
+        $held = [];
+        $status = $this->command($this->createStub(Cleaner::class), [], [], $held, $sweeper)
+            ->run(new ArrayInput(['--apply' => true]), new BufferedOutput());
+
+        self::assertSame(Command::FAILURE, $status);
+    }
+
+    public function testOrphansCannotBeCombinedWithAProfile(): void
+    {
+        $sweeper = $this->createMock(OrphanSweeper::class);
+        $sweeper->expects(self::never())->method('sweep');
+
+        $held = [];
+        $status = $this->command($this->createStub(Cleaner::class), [], [], $held, $sweeper)
+            ->run(new ArrayInput(['--orphans' => true, '--profile' => 'beauty']), new BufferedOutput());
+
+        self::assertSame(Command::FAILURE, $status);
+    }
+
     /**
      * @param string[] $runProfiles Profiles the tracker reports for the run.
      * @param string[] $heldLocks Lock names another process already holds.
      * @param string[] $held Receives the lock names held at the end.
      */
-    private function command(Cleaner $cleaner, array $runProfiles, array $heldLocks, array &$held = []): Clean
+    private function command(Cleaner $cleaner, array $runProfiles, array $heldLocks, array &$held = [], ?OrphanSweeper $sweeper = null): Clean
     {
         $held = $heldLocks;
         $locks = $this->createStub(LockManagerInterface::class);
@@ -82,7 +137,8 @@ class CleanCommandTest extends TestCase
             $this->createStub(State::class),
             $this->createStub(MediaArchive::class),
             new ProfileLock($locks),
-            $tracker
+            $tracker,
+            $sweeper ?? $this->createStub(OrphanSweeper::class)
         );
     }
 }
