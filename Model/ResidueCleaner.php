@@ -9,9 +9,10 @@ use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Filesystem;
 
 /**
- * Removes what entity deletion leaves behind: stock rows of deleted products, store view feed and
- * grid rows, and the empty resize cache directories. Every delete is keyed to an id or SKU the
- * run tracked, so nothing belonging to anyone else is touched.
+ * Removes what entity deletion leaves behind: stock rows of deleted products, sales grid, tax,
+ * shipment source, reservation and quote rows of deleted orders, bestseller and review aggregates of
+ * deleted products, store view feed and grid rows, and the empty resize cache directories. Every
+ * delete is keyed to an id or SKU the run tracked, so nothing belonging to anyone else is touched.
  */
 class ResidueCleaner
 {
@@ -57,6 +58,118 @@ class ResidueCleaner
                     ['sku IN (?)' => array_values($gone)]
                 );
             }
+        }
+    }
+
+    /**
+     * Reads what still links a tracked order to rows that do not cascade with it. Must run before
+     * the orders are deleted.
+     *
+     * @param int[] $orderIds
+     * @return array{quotes: int[], shipments: int[], increments: string[]}
+     */
+    public function salesReferences(array $orderIds): array
+    {
+        $references = ['quotes' => [], 'shipments' => [], 'increments' => []];
+        if ($orderIds === []) {
+            return $references;
+        }
+
+        $connection = $this->resource->getConnection();
+        foreach (array_chunk($orderIds, 1000) as $batch) {
+            $orders = $connection->fetchAll(
+                $connection->select()
+                    ->from($this->resource->getTableName('sales_order'), ['quote_id', 'increment_id'])
+                    ->where('entity_id IN (?)', $batch)
+            );
+            foreach ($orders as $order) {
+                if ((int) ($order['quote_id'] ?? 0) > 0) {
+                    $references['quotes'][] = (int) $order['quote_id'];
+                }
+                if ((string) ($order['increment_id'] ?? '') !== '') {
+                    $references['increments'][] = (string) $order['increment_id'];
+                }
+            }
+            $shipments = $connection->fetchCol(
+                $connection->select()
+                    ->from($this->resource->getTableName('sales_shipment'), 'entity_id')
+                    ->where('order_id IN (?)', $batch)
+            );
+            array_push($references['shipments'], ...array_map('intval', $shipments));
+        }
+
+        return $references;
+    }
+
+    /**
+     * Deletes the grid, tax, shipment source, reservation and quote rows of orders that are gone.
+     * Order ids are never reused, so the grid and tax rows are matched on them directly; the rest
+     * is matched on what salesReferences() read before the delete.
+     *
+     * @param int[] $orderIds
+     * @param array{quotes: int[], shipments: int[], increments: string[]} $references
+     */
+    public function removeSalesResidue(array $orderIds, array $references): void
+    {
+        $connection = $this->resource->getConnection();
+        foreach (array_chunk($orderIds, 1000) as $batch) {
+            foreach (['sales_invoice_grid', 'sales_shipment_grid', 'sales_creditmemo_grid', 'sales_order_tax'] as $table) {
+                $connection->delete($this->resource->getTableName($table), ['order_id IN (?)' => $batch]);
+            }
+        }
+        foreach (array_chunk(array_values(array_unique($references['shipments'])), 1000) as $batch) {
+            $connection->delete($this->resource->getTableName('inventory_shipment_source'), ['shipment_id IN (?)' => $batch]);
+        }
+        foreach (array_chunk(array_values(array_unique($references['increments'])), 1000) as $batch) {
+            $connection->delete(
+                $this->resource->getTableName('inventory_reservation'),
+                ['JSON_UNQUOTE(JSON_EXTRACT(metadata, \'$.object_increment_id\')) IN (?)' => $batch]
+            );
+        }
+        foreach (array_chunk(array_values(array_unique($references['quotes'])), 1000) as $batch) {
+            $connection->delete($this->resource->getTableName('quote'), ['entity_id IN (?)' => $batch]);
+        }
+    }
+
+    /**
+     * Bestseller and review summary rows carry no foreign key to the product, so those of deleted
+     * products stay behind.
+     *
+     * @param int[] $productIds
+     */
+    public function removeProductAggregates(array $productIds): void
+    {
+        if ($productIds === []) {
+            return;
+        }
+
+        $connection = $this->resource->getConnection();
+        $existing = $connection->fetchCol(
+            $connection->select()
+                ->from($this->resource->getTableName('catalog_product_entity'), 'entity_id')
+                ->where('entity_id IN (?)', $productIds)
+        );
+        $gone = array_values(array_diff($productIds, array_map('intval', $existing)));
+        if ($gone === []) {
+            return;
+        }
+
+        foreach (['daily', 'monthly', 'yearly'] as $period) {
+            $connection->delete(
+                $this->resource->getTableName('sales_bestsellers_aggregated_' . $period),
+                ['product_id IN (?)' => $gone]
+            );
+        }
+        $productEntityType = $connection->fetchOne(
+            $connection->select()
+                ->from($this->resource->getTableName('review_entity'), 'entity_id')
+                ->where('entity_code = ?', 'product')
+        );
+        if ($productEntityType !== false && $productEntityType !== null) {
+            $connection->delete(
+                $this->resource->getTableName('review_entity_summary'),
+                ['entity_type = ?' => (int) $productEntityType, 'entity_pk_value IN (?)' => $gone]
+            );
         }
     }
 

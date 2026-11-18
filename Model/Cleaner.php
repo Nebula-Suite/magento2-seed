@@ -81,6 +81,8 @@ class Cleaner
         $removed = 0;
         $touchedStores = false;
         $bulkOrderIds = [];
+        $orderIds = [];
+        $salesReferences = ['quotes' => [], 'shipments' => [], 'increments' => []];
         $productImages = [];
         $productSkus = [];
         $productIds = [];
@@ -102,6 +104,13 @@ class Cleaner
                 // Deleting a set takes its products with it, so only once every product is gone.
                 $attributeSets[] = $entry;
                 continue;
+            }
+            if ($entry['entity_type'] === EntityTracker::TYPE_ORDER) {
+                $orderIds[] = (int) $entry['entity_id'];
+                $salesReferences = $this->mergeReferences(
+                    $salesReferences,
+                    $this->residueCleaner->salesReferences([(int) $entry['entity_id']])
+                );
             }
             if ($this->attributeCode($entry) !== null) {
                 // Whether others use an attribute as a configurable axis is only known once
@@ -153,9 +162,12 @@ class Cleaner
             }
         }
 
+        $salesReferences = $this->mergeReferences($salesReferences, $this->residueCleaner->salesReferences($bulkOrderIds));
         $removed += $this->deleteBulkOrders($bulkOrderIds);
+        $this->residueCleaner->removeSalesResidue(array_merge($orderIds, $bulkOrderIds), $salesReferences);
         $removed += $this->productImageRemover->remove($productImages);
         $this->residueCleaner->removeProductStock($productSkus, $productIds);
+        $this->residueCleaner->removeProductAggregates($productIds);
         $this->residueCleaner->removeEmptyImageCacheDirs();
 
         // A kept set stays tracked so a later seed reuses it instead of creating a duplicate name.
@@ -257,6 +269,20 @@ class Cleaner
         } catch (NoSuchEntityException) {
             return false; // already gone (e.g. parent category removed its children)
         }
+    }
+
+    /**
+     * @param array{quotes: int[], shipments: int[], increments: string[]} $left
+     * @param array{quotes: int[], shipments: int[], increments: string[]} $right
+     * @return array{quotes: int[], shipments: int[], increments: string[]}
+     */
+    private function mergeReferences(array $left, array $right): array
+    {
+        return [
+            'quotes' => array_merge($left['quotes'], $right['quotes']),
+            'shipments' => array_merge($left['shipments'], $right['shipments']),
+            'increments' => array_merge($left['increments'], $right['increments']),
+        ];
     }
 
     /**

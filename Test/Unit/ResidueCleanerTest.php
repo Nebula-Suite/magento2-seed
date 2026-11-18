@@ -83,6 +83,118 @@ class ResidueCleanerTest extends TestCase
         self::assertArrayNotHasKey('inventory_source_item', $deleted);
     }
 
+    public function testReadsQuoteShipmentAndIncrementReferencesOfTheGivenOrders(): void
+    {
+        $select = $this->selectStub();
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('fetchAll')->willReturn([
+            ['quote_id' => '7', 'increment_id' => '000000001'],
+            ['quote_id' => null, 'increment_id' => '000000002'],
+        ]);
+        $connection->method('fetchCol')->willReturn(['11', '12']);
+
+        $references = $this->cleaner($this->tempDir(), $connection)->salesReferences([1, 2]);
+
+        self::assertSame([7], $references['quotes']);
+        self::assertSame([11, 12], $references['shipments']);
+        self::assertSame(['000000001', '000000002'], $references['increments']);
+    }
+
+    public function testSalesResidueIsKeyedToTheGivenOrdersOnly(): void
+    {
+        $deleted = [];
+        $connection = $this->recordingConnection($deleted);
+
+        $this->cleaner($this->tempDir(), $connection)->removeSalesResidue(
+            [1, 2],
+            ['quotes' => [7, 7], 'shipments' => [11], 'increments' => ['000000001']]
+        );
+
+        foreach (['sales_invoice_grid', 'sales_shipment_grid', 'sales_creditmemo_grid', 'sales_order_tax'] as $table) {
+            self::assertSame(['order_id IN (?)' => [1, 2]], $deleted[$table], $table);
+        }
+        self::assertSame(['shipment_id IN (?)' => [11]], $deleted['inventory_shipment_source']);
+        self::assertSame(['entity_id IN (?)' => [7]], $deleted['quote']);
+        self::assertSame(
+            ['000000001'],
+            array_values($deleted['inventory_reservation'])[0]
+        );
+        self::assertStringContainsString('object_increment_id', (string) array_key_first($deleted['inventory_reservation']));
+    }
+
+    public function testNoReferencesMeansNoDeletes(): void
+    {
+        $deleted = [];
+        $connection = $this->recordingConnection($deleted);
+
+        $this->cleaner($this->tempDir(), $connection)
+            ->removeSalesResidue([], ['quotes' => [], 'shipments' => [], 'increments' => []]);
+
+        self::assertSame([], $deleted);
+    }
+
+    public function testAggregatesOfDeletedProductsOnly(): void
+    {
+        $deleted = [];
+        $select = $this->selectStub();
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('fetchCol')->willReturn(['5']);
+        $connection->method('fetchOne')->willReturn('1');
+        $connection->method('delete')->willReturnCallback(function (string $table, array $where) use (&$deleted): int {
+            $deleted[$table] = $where;
+            return 1;
+        });
+
+        $this->cleaner($this->tempDir(), $connection)->removeProductAggregates([4, 5]);
+
+        foreach (['daily', 'monthly', 'yearly'] as $period) {
+            self::assertSame(['product_id IN (?)' => [4]], $deleted['sales_bestsellers_aggregated_' . $period]);
+        }
+        self::assertSame(
+            ['entity_type = ?' => 1, 'entity_pk_value IN (?)' => [4]],
+            $deleted['review_entity_summary']
+        );
+    }
+
+    public function testAggregatesUntouchedWhenEveryProductSurvives(): void
+    {
+        $deleted = [];
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('select')->willReturn($this->selectStub());
+        $connection->method('fetchCol')->willReturn(['4']);
+        $connection->method('delete')->willReturnCallback(function (string $table, array $where) use (&$deleted): int {
+            $deleted[$table] = $where;
+            return 1;
+        });
+
+        $this->cleaner($this->tempDir(), $connection)->removeProductAggregates([4]);
+
+        self::assertSame([], $deleted);
+    }
+
+    private function selectStub(): \Magento\Framework\DB\Select
+    {
+        $select = $this->createStub(\Magento\Framework\DB\Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('where')->willReturnSelf();
+
+        return $select;
+    }
+
+    /** @param array<string, array<string, mixed>> $deleted */
+    private function recordingConnection(array &$deleted): AdapterInterface
+    {
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('delete')->willReturnCallback(function (string $table, array $where) use (&$deleted): int {
+            $deleted[$table] = $where;
+            return 1;
+        });
+
+        return $connection;
+    }
+
     private function cleaner(string $mediaRoot, ?AdapterInterface $connection = null): ResidueCleaner
     {
         $resource = $this->createStub(ResourceConnection::class);

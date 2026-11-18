@@ -12,6 +12,7 @@ use Magento\Eav\Api\AttributeSetRepositoryInterface;
 use PHPUnit\Framework\TestCase;
 use Siteation\Seed\Model\Catalog\AttributeUsage;
 use Siteation\Seed\Model\Cleaner;
+use Siteation\Seed\Model\ResidueCleaner;
 use Siteation\Seed\Model\Media\ContentAssetLookupGuard;
 use Siteation\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\NullOutput;
@@ -284,13 +285,52 @@ class CleanerTest extends TestCase
         self::assertFalse($guard->isActive());
     }
 
+    public function testSalesResidueIsCleanedForTrackedAndBulkOrdersAndDeletedProducts(): void
+    {
+        $tracker = $this->createStub(EntityTracker::class);
+        $tracker->method('entries')->willReturn([
+            ['entity_type' => EntityTracker::TYPE_PRODUCT, 'entity_id' => '4', 'natural_key' => 'SKU-A'],
+            ['entity_type' => EntityTracker::TYPE_ORDER, 'entity_id' => '9', 'natural_key' => '000000009'],
+            ['entity_type' => EntityTracker::TYPE_BULK_ORDER, 'entity_id' => '10', 'natural_key' => '000000010'],
+        ]);
+        $orders = $this->createStub(\Magento\Sales\Api\OrderRepositoryInterface::class);
+        $orders->method('get')->willReturn($this->createStub(\Magento\Sales\Api\Data\OrderInterface::class));
+        $resource = $this->createStub(\Magento\Framework\App\ResourceConnection::class);
+        $resource->method('getConnection')->willReturn($this->createStub(\Magento\Framework\DB\Adapter\AdapterInterface::class));
+        $residue = $this->createMock(ResidueCleaner::class);
+        $residue->method('salesReferences')->willReturnOnConsecutiveCalls(
+            ['quotes' => [3], 'shipments' => [], 'increments' => ['000000009']],
+            ['quotes' => [], 'shipments' => [5], 'increments' => []]
+        );
+        $residue->expects(self::once())->method('removeSalesResidue')->with(
+            [9, 10],
+            ['quotes' => [3], 'shipments' => [5], 'increments' => ['000000009']]
+        );
+        $residue->expects(self::once())->method('removeProductAggregates')->with([4]);
+
+        $this->cleaner([
+            EntityTracker::class => $tracker,
+            ResidueCleaner::class => $residue,
+            \Magento\Sales\Api\OrderRepositoryInterface::class => $orders,
+            \Magento\Framework\App\ResourceConnection::class => $resource,
+        ])->clean('beauty', null, new NullOutput());
+    }
+
+    private function residueStub(): ResidueCleaner
+    {
+        $residue = $this->createStub(ResidueCleaner::class);
+        $residue->method('salesReferences')->willReturn(['quotes' => [], 'shipments' => [], 'increments' => []]);
+
+        return $residue;
+    }
+
     /** @param array<class-string, object> $overrides */
     private function cleaner(array $overrides): Cleaner
     {
         $arguments = [];
         foreach ((new \ReflectionClass(Cleaner::class))->getConstructor()->getParameters() as $parameter) {
             $type = (string) $parameter->getType();
-            $arguments[] = $overrides[$type] ?? $this->createStub($type);
+            $arguments[] = $overrides[$type] ?? ($type === ResidueCleaner::class ? $this->residueStub() : $this->createStub($type));
         }
 
         return new Cleaner(...$arguments);
