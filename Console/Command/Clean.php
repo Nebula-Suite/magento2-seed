@@ -8,6 +8,7 @@ use Magento\Framework\App\Area;
 use Magento\Framework\App\State;
 use Siteation\Seed\Model\Cleaner;
 use Siteation\Seed\Model\Media\MediaArchive;
+use Siteation\Seed\Model\OrphanSweeper;
 use Siteation\Seed\Model\Run\ProfileLock;
 use Siteation\Seed\Model\Run\ProfileLockedException;
 use Siteation\Seed\Model\Tracking\EntityTracker;
@@ -27,6 +28,7 @@ class Clean extends Command
         private readonly MediaArchive $mediaArchive,
         private readonly ProfileLock $profileLock,
         private readonly EntityTracker $tracker,
+        private readonly OrphanSweeper $orphanSweeper,
         ?string $name = null
     ) {
         parent::__construct($name);
@@ -44,6 +46,13 @@ class Clean extends Command
             InputOption::VALUE_NONE,
             'Also delete the profile\'s downloaded media archives from this machine\'s cache.'
         );
+        $this->addOption(
+            'orphans',
+            null,
+            InputOption::VALUE_NONE,
+            'Report reservations of deleted orders and quotes of deleted customers that no tracking row reaches. Dry run unless --apply.'
+        );
+        $this->addOption('apply', null, InputOption::VALUE_NONE, 'With --orphans: delete what the dry run reports.');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -52,6 +61,18 @@ class Clean extends Command
 
         $profile = $input->getOption('profile');
         $runId = $input->getOption('run');
+
+        if ($input->getOption('orphans')) {
+            if ($profile !== null || $runId !== null) {
+                $output->writeln('<error>--orphans cannot be combined with --profile or --run.</error>');
+                return Command::FAILURE;
+            }
+            return $this->sweepOrphans((bool) $input->getOption('apply'), $output);
+        }
+        if ($input->getOption('apply')) {
+            $output->writeln('<error>--apply needs --orphans.</error>');
+            return Command::FAILURE;
+        }
 
         if ($profile === null && $runId === null) {
             $output->writeln('<error>Provide --profile or --run.</error>');
@@ -86,6 +107,28 @@ class Clean extends Command
                 $output->writeln('<info>Media cache removed.</info>');
             }
         }
+
+        return Command::SUCCESS;
+    }
+
+    private function sweepOrphans(bool $apply, OutputInterface $output): int
+    {
+        if (!$apply) {
+            $found = $this->orphanSweeper->count();
+            $output->writeln(sprintf(
+                'Dry run: %d orphan reservation(s), %d orphan quote(s). Run with --apply to delete them.',
+                $found['reservations'],
+                $found['quotes']
+            ));
+            return Command::SUCCESS;
+        }
+
+        $deleted = $this->orphanSweeper->sweep();
+        $output->writeln(sprintf(
+            '<info>Deleted %d orphan reservation(s), %d orphan quote(s).</info>',
+            $deleted['reservations'],
+            $deleted['quotes']
+        ));
 
         return Command::SUCCESS;
     }

@@ -149,7 +149,9 @@ bin/magento seed:clean --profile=nebula-qa     # remove exactly what was built</
 
 <h2>Teardown</h2>
 <pre><code>bin/magento seed:clean --profile=nebula-qa   # everything the profile created
-bin/magento seed:clean --run=&lt;run id&gt;        # one specific generate run</code></pre>
+bin/magento seed:clean --run=&lt;run id&gt;        # one specific generate run
+bin/magento seed:clean --orphans              # dry run: leftover reservations and quotes no run tracks
+bin/magento seed:clean --orphans --apply      # delete them</code></pre>
 <p>Removal is surgical and ordered children before parents: orders, then customers, then products, then categories, then store views, groups and websites, including their configuration rows and any exchange rates the run added. Pre-existing data is never touched; a tax class another catalog still uses is left alone.</p>
 
 <h2>When something goes wrong</h2>
