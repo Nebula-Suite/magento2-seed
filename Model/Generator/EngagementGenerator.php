@@ -99,6 +99,9 @@ class EngagementGenerator implements GeneratorInterface
             }
             $random = $context->sub('wishlist:' . $customerId);
             $wishlist = $this->wishlistFactory->create()->loadByCustomerId($customerId, true);
+            if ($wishlist->getItemCollection()->getSize() > 0) {
+                continue;
+            }
             for ($n = 0; $n < $perCustomer; $n++) {
                 $productId = $products[$random->range(0, count($products) - 1)];
                 try {
