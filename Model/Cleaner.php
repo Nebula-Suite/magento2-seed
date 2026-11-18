@@ -82,7 +82,7 @@ class Cleaner
         $touchedStores = false;
         $bulkOrderIds = [];
         $orderIds = [];
-        $salesReferences = ['quotes' => [], 'shipments' => [], 'increments' => []];
+        $salesReferences = ['quotes' => [], 'shipments' => [], 'reservations' => []];
         $productImages = [];
         $productSkus = [];
         $productIds = [];
@@ -272,16 +272,16 @@ class Cleaner
     }
 
     /**
-     * @param array{quotes: int[], shipments: int[], increments: string[]} $left
-     * @param array{quotes: int[], shipments: int[], increments: string[]} $right
-     * @return array{quotes: int[], shipments: int[], increments: string[]}
+     * @param array{quotes: int[], shipments: int[], reservations: array<int, array{order_id: int, increment_id: string, skus: string[], stock_ids: int[]}>} $left
+     * @param array{quotes: int[], shipments: int[], reservations: array<int, array{order_id: int, increment_id: string, skus: string[], stock_ids: int[]}>} $right
+     * @return array{quotes: int[], shipments: int[], reservations: array<int, array{order_id: int, increment_id: string, skus: string[], stock_ids: int[]}>}
      */
     private function mergeReferences(array $left, array $right): array
     {
         return [
             'quotes' => array_merge($left['quotes'], $right['quotes']),
             'shipments' => array_merge($left['shipments'], $right['shipments']),
-            'increments' => array_merge($left['increments'], $right['increments']),
+            'reservations' => array_merge($left['reservations'], $right['reservations']),
         ];
     }
 

@@ -83,22 +83,69 @@ class ResidueCleanerTest extends TestCase
         self::assertArrayNotHasKey('inventory_source_item', $deleted);
     }
 
-    public function testReadsQuoteShipmentAndIncrementReferencesOfTheGivenOrders(): void
+    public function testReadsQuoteShipmentAndReservationReferencesOfTheGivenOrders(): void
     {
-        $select = $this->selectStub();
         $connection = $this->createStub(AdapterInterface::class);
-        $connection->method('select')->willReturn($select);
-        $connection->method('fetchAll')->willReturn([
-            ['quote_id' => '7', 'increment_id' => '000000001'],
-            ['quote_id' => null, 'increment_id' => '000000002'],
-        ]);
+        $connection->method('select')->willReturn($this->selectStub());
+        $connection->method('fetchAll')->willReturnOnConsecutiveCalls(
+            [
+                ['entity_id' => '1', 'quote_id' => '7', 'increment_id' => '000000001', 'stock_id' => '2'],
+                ['entity_id' => '2', 'quote_id' => null, 'increment_id' => '000000002', 'stock_id' => null],
+            ],
+            [['order_id' => '1', 'sku' => 'A'], ['order_id' => '1', 'sku' => 'A'], ['order_id' => '2', 'sku' => 'B']]
+        );
         $connection->method('fetchCol')->willReturn(['11', '12']);
 
         $references = $this->cleaner($this->tempDir(), $connection)->salesReferences([1, 2]);
 
         self::assertSame([7], $references['quotes']);
         self::assertSame([11, 12], $references['shipments']);
-        self::assertSame(['000000001', '000000002'], $references['increments']);
+        self::assertSame([
+            ['order_id' => 1, 'increment_id' => '000000001', 'skus' => ['A'], 'stock_ids' => [2]],
+            ['order_id' => 2, 'increment_id' => '000000002', 'skus' => ['B'], 'stock_ids' => []],
+        ], $references['reservations']);
+    }
+
+    public function testReservationOfAnotherStoreWithTheSameIncrementIdSurvives(): void
+    {
+        $rows = [
+            'seed placed' => ['sku' => 'A', 'stock_id' => 2, 'object_id' => '', 'inc' => '000000001'],
+            'seed shipped' => ['sku' => 'A', 'stock_id' => 2, 'object_id' => '5', 'inc' => '000000001'],
+            'other store, other stock' => ['sku' => 'A', 'stock_id' => 3, 'object_id' => '', 'inc' => '000000001'],
+            'other store, same stock, other sku' => ['sku' => 'Z', 'stock_id' => 2, 'object_id' => '', 'inc' => '000000001'],
+            'other store shipped' => ['sku' => 'A', 'stock_id' => 3, 'object_id' => '9', 'inc' => '000000001'],
+        ];
+        $connection = $this->createStub(AdapterInterface::class);
+        $connection->method('delete')->willReturnCallback(function (string $table, array $where) use (&$rows): int {
+            foreach ($rows as $name => $row) {
+                $match = true;
+                foreach ($where as $condition => $value) {
+                    $actual = match (true) {
+                        str_contains($condition, 'object_type') => 'order',
+                        str_contains($condition, 'object_increment_id') => $row['inc'],
+                        str_contains($condition, '$.object_id') => $row['object_id'],
+                        str_starts_with($condition, 'sku') => $row['sku'],
+                        str_starts_with($condition, 'stock_id') => $row['stock_id'],
+                    };
+                    $match = $match && (is_array($value) ? in_array($actual, $value, false) : $actual == $value);
+                }
+                if ($match) {
+                    unset($rows[$name]);
+                }
+            }
+            return 1;
+        });
+
+        $this->cleaner($this->tempDir(), $connection)->removeSalesResidue([], [
+            'quotes' => [],
+            'shipments' => [],
+            'reservations' => [['order_id' => 5, 'increment_id' => '000000001', 'skus' => ['A'], 'stock_ids' => [2]]],
+        ]);
+
+        self::assertSame(
+            ['other store, other stock', 'other store, same stock, other sku', 'other store shipped'],
+            array_keys($rows)
+        );
     }
 
     public function testSalesResidueIsKeyedToTheGivenOrdersOnly(): void
@@ -108,7 +155,7 @@ class ResidueCleanerTest extends TestCase
 
         $this->cleaner($this->tempDir(), $connection)->removeSalesResidue(
             [1, 2],
-            ['quotes' => [7, 7], 'shipments' => [11], 'increments' => ['000000001']]
+            ['quotes' => [7, 7], 'shipments' => [11], 'reservations' => []]
         );
 
         foreach (['sales_invoice_grid', 'sales_shipment_grid', 'sales_creditmemo_grid', 'sales_order_tax'] as $table) {
@@ -116,11 +163,7 @@ class ResidueCleanerTest extends TestCase
         }
         self::assertSame(['shipment_id IN (?)' => [11]], $deleted['inventory_shipment_source']);
         self::assertSame(['entity_id IN (?)' => [7]], $deleted['quote']);
-        self::assertSame(
-            ['000000001'],
-            array_values($deleted['inventory_reservation'])[0]
-        );
-        self::assertStringContainsString('object_increment_id', (string) array_key_first($deleted['inventory_reservation']));
+        self::assertArrayNotHasKey('inventory_reservation', $deleted);
     }
 
     public function testNoReferencesMeansNoDeletes(): void
@@ -129,7 +172,7 @@ class ResidueCleanerTest extends TestCase
         $connection = $this->recordingConnection($deleted);
 
         $this->cleaner($this->tempDir(), $connection)
-            ->removeSalesResidue([], ['quotes' => [], 'shipments' => [], 'increments' => []]);
+            ->removeSalesResidue([], ['quotes' => [], 'shipments' => [], 'reservations' => []]);
 
         self::assertSame([], $deleted);
     }
@@ -178,6 +221,7 @@ class ResidueCleanerTest extends TestCase
     {
         $select = $this->createStub(\Magento\Framework\DB\Select::class);
         $select->method('from')->willReturnSelf();
+        $select->method('joinLeft')->willReturnSelf();
         $select->method('where')->willReturnSelf();
 
         return $select;

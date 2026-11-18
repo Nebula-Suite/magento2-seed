@@ -299,12 +299,12 @@ class CleanerTest extends TestCase
         $resource->method('getConnection')->willReturn($this->createStub(\Magento\Framework\DB\Adapter\AdapterInterface::class));
         $residue = $this->createMock(ResidueCleaner::class);
         $residue->method('salesReferences')->willReturnOnConsecutiveCalls(
-            ['quotes' => [3], 'shipments' => [], 'increments' => ['000000009']],
-            ['quotes' => [], 'shipments' => [5], 'increments' => []]
+            ['quotes' => [3], 'shipments' => [], 'reservations' => [['order_id' => 9, 'increment_id' => '000000009', 'skus' => [], 'stock_ids' => []]]],
+            ['quotes' => [], 'shipments' => [5], 'reservations' => []]
         );
         $residue->expects(self::once())->method('removeSalesResidue')->with(
             [9, 10],
-            ['quotes' => [3], 'shipments' => [5], 'increments' => ['000000009']]
+            ['quotes' => [3], 'shipments' => [5], 'reservations' => [['order_id' => 9, 'increment_id' => '000000009', 'skus' => [], 'stock_ids' => []]]]
         );
         $residue->expects(self::once())->method('removeProductAggregates')->with([4]);
 
@@ -319,7 +319,7 @@ class CleanerTest extends TestCase
     private function residueStub(): ResidueCleaner
     {
         $residue = $this->createStub(ResidueCleaner::class);
-        $residue->method('salesReferences')->willReturn(['quotes' => [], 'shipments' => [], 'increments' => []]);
+        $residue->method('salesReferences')->willReturn(['quotes' => [], 'shipments' => [], 'reservations' => []]);
 
         return $residue;
     }
