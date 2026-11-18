@@ -72,11 +72,16 @@ class AbandonedCartGenerator implements GeneratorInterface
                 for ($n = 0; $n < $items; $n++) {
                     $sku = $products[$random->range(0, count($products) - 1)]['natural_key'];
                     try {
-                        $product = $this->productRepository->get($sku);
+                        // Force-reload: the catalog phase cached these instances pre-index, and a stale
+                        // one lands in the cart at price 0 and drops out of the saved totals.
+                        $product = $this->productRepository->get($sku, false, null, true);
                         if ($product->getTypeId() !== 'simple') {
                             continue;
                         }
-                        $quote->addProduct($product, $random->range(1, 2));
+                        // addProduct reports some failures as a returned message instead of throwing.
+                        if (is_string($quote->addProduct($product, $random->range(1, 2)))) {
+                            continue;
+                        }
                         $added++;
                     } catch (\Throwable) {
                         // Not salable here; try the next pick.
