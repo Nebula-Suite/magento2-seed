@@ -19,10 +19,18 @@ class MediaArchive
 {
     private const COMPLETE_MARKER = '.complete';
 
+    private readonly GithubRelease $githubRelease;
+
+    /**
+     * @param string $cacheRoot
+     * @param GithubRelease|null $githubRelease
+     */
     public function __construct(
         private readonly string $cacheRoot = '',
-        private readonly GithubRelease $githubRelease = new GithubRelease()
+        ?GithubRelease $githubRelease = null
     ) {
+        // An object default would be var_exported into compiled DI metadata, which fatals on __set_state.
+        $this->githubRelease = $githubRelease ?? new GithubRelease();
     }
 
     /**
