@@ -22,6 +22,13 @@ class StoreSwitcherInjector
 {
     private const MARKER = '<!--siteation-seed-switcher-->';
 
+    /** Stable hook for scan harnesses to exclude the bar, for example axe `exclude: ['[data-nebula-dev-bar]']`. */
+    public const BAR_ATTRIBUTE = 'data-nebula-dev-bar';
+
+    /** Keeps every link at least 24x24 CSS px (WCAG 2.2 target size). */
+    private const PILL = 'display:inline-flex;align-items:center;box-sizing:border-box;min-height:24px;min-width:24px;'
+        . 'padding:6px 12px;border-radius:999px;';
+
     public function __construct(
         private readonly StoreManagerInterface $storeManager,
         private readonly Escaper $escaper,
@@ -62,11 +69,11 @@ class StoreSwitcherInjector
             }
             $name = $this->escaper->escapeHtml((string) $store->getName());
             if ((int) $store->getId() === $currentId) {
-                $links[] = '<span style="padding:4px 10px;border-radius:999px;background:#b05a30;color:#fff;font-weight:700">'
+                $links[] = '<span style="' . self::PILL . 'background:#b05a30;color:#fff;font-weight:700">'
                     . $name . '</span>';
             } else {
                 $url = $this->escaper->escapeUrl((string) $store->getBaseUrl());
-                $links[] = '<a href="' . $url . '" style="padding:4px 10px;border-radius:999px;'
+                $links[] = '<a href="' . $url . '" style="' . self::PILL
                     . 'background:#2e5d4b;color:#fff;text-decoration:none">' . $name . '</a>';
             }
         }
@@ -75,7 +82,8 @@ class StoreSwitcherInjector
             return '';
         }
 
-        return '<div style="position:fixed;left:0;right:0;bottom:0;z-index:99999;display:flex;flex-wrap:wrap;'
+        return '<div ' . self::BAR_ATTRIBUTE . ' style="position:fixed;left:0;right:0;bottom:0;z-index:99999;'
+            . 'display:flex;flex-wrap:wrap;'
             . "align-items:center;gap:8px;padding:8px 14px;background:#1b2924;color:#f6f3ec;"
             . "font:12px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;"
             . 'box-shadow:0 -6px 18px -12px rgba(0,0,0,.6)">'

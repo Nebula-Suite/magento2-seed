@@ -33,6 +33,26 @@ class StoreSwitcherInjectorTest extends TestCase
         self::assertMatchesRegularExpression('/<a [^>]*>Default<\/a>/', $body);
     }
 
+    public function testBarCarriesTheScanExclusionAttribute(): void
+    {
+        $body = $this->inject(new RenderedStore());
+
+        self::assertMatchesRegularExpression('/<div data-nebula-dev-bar style="position:fixed/', $body);
+    }
+
+    public function testEveryPillIsAtLeast24PixelsHigh(): void
+    {
+        $body = $this->inject(new RenderedStore());
+
+        preg_match_all('/<(?:a|span) [^>]*style="([^"]*)"[^>]*>(?:Default|Track)</', $body, $matches);
+        self::assertCount(2, $matches[1]);
+        foreach ($matches[1] as $style) {
+            self::assertStringContainsString('min-height:24px', $style);
+            self::assertStringContainsString('display:inline-flex', $style);
+            self::assertStringContainsString('padding:6px 12px', $style);
+        }
+    }
+
     private function inject(RenderedStore $rendered): string
     {
         $stores = [1 => $this->store(1, 'Default'), 50 => $this->store(50, 'Track')];
