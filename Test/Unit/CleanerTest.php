@@ -325,6 +325,28 @@ class CleanerTest extends TestCase
     }
 
     /** @param array<class-string, object> $overrides */
+    public function testRemovesTheStoreLabelsTheTranslationsCreated(): void
+    {
+        $tracker = $this->createStub(EntityTracker::class);
+        $tracker->method('entries')->willReturn([
+            ['entity_type' => EntityTracker::TYPE_OPTION_STORE_LABEL, 'entity_id' => '12', 'natural_key' => 'material/Oak@20'],
+            ['entity_type' => EntityTracker::TYPE_ATTRIBUTE_STORE_LABEL, 'entity_id' => '3', 'natural_key' => 'material@20'],
+        ]);
+        $deleted = [];
+        $values = $this->createStub(\Siteation\Seed\Model\Translation\StoreValues::class);
+        $values->method('deleteLabel')->willReturnCallback(function (string $kind, int $id) use (&$deleted): void {
+            $deleted[] = [$kind, $id];
+        });
+
+        $removed = $this->cleaner([
+            EntityTracker::class => $tracker,
+            \Siteation\Seed\Model\Translation\StoreValues::class => $values,
+        ])->clean('qa', null, new NullOutput());
+
+        self::assertSame(2, $removed);
+        self::assertEqualsCanonicalizing([['option', 12], ['attribute', 3]], $deleted);
+    }
+
     private function cleaner(array $overrides): Cleaner
     {
         $arguments = [];
