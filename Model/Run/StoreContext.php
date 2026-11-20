@@ -13,13 +13,16 @@ namespace Siteation\Seed\Model\Run;
  * The four scalar fields are the PRIMARY scope (where customers, orders and CMS attach). A topology
  * profile (store.json with a `websites` list) additionally carries every website it created in
  * $websiteIds, so the catalog can be assigned to all of them, and every view's locale in
- * $viewLocales for per-view content phases.
+ * $viewLocales for per-view content phases. A default view profile with a `views` list carries the
+ * extra views it added to the default group in $extraViews, so config and activation can write at
+ * each of them.
  */
 class StoreContext
 {
     /**
      * @param int[] $websiteIds every website this run targets, primary first
      * @param array<int, string> $viewLocales store view id => locale, primary first
+     * @param array<string, int> $extraViews extra view code => store view id, in profile order
      */
     public function __construct(
         public readonly int $websiteId,
@@ -27,7 +30,8 @@ class StoreContext
         public readonly int $storeViewId,
         public readonly int $rootCategoryId,
         public readonly array $websiteIds = [],
-        public readonly array $viewLocales = []
+        public readonly array $viewLocales = [],
+        public readonly array $extraViews = []
     ) {
     }
 

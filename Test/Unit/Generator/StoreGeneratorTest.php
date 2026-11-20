@@ -16,6 +16,7 @@ use Magento\Store\Model\GroupFactory;
 use Magento\Store\Model\ResourceModel\Group as GroupResource;
 use Magento\Store\Model\ResourceModel\Store as StoreResource;
 use Magento\Store\Model\ResourceModel\Website as WebsiteResource;
+use Magento\Store\Model\Store;
 use Magento\Store\Model\StoreFactory;
 use Magento\Store\Model\StoreManagerInterface;
 use Magento\Store\Model\Website;
@@ -26,6 +27,7 @@ use Siteation\Seed\Model\Profile\Profile;
 use Siteation\Seed\Model\Random\SeededRandom;
 use Siteation\Seed\Model\Run\RunContext;
 use Siteation\Seed\Model\Store\ValetEnvWriter;
+use Siteation\Seed\Model\Store\ViewOwnership;
 use Siteation\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\NullOutput;
 
@@ -149,6 +151,105 @@ class StoreGeneratorTest extends TestCase
         self::assertSame(7, $context->getStore()->storeViewId);
     }
 
+    public function testDefaultShapeAddsExtraViewsToTheDefaultGroup(): void
+    {
+        $nl = $this->newView(20);
+        $de = $this->newView(21);
+        $storeFactory = $this->createStub(StoreFactory::class);
+        $storeFactory->method('create')->willReturnOnConsecutiveCalls($nl, $de);
+        $storeResource = $this->createMock(StoreResource::class);
+        $storeResource->expects(self::exactly(2))->method('save');
+        $writes = [];
+        $writer = $this->createStub(WriterInterface::class);
+        $writer->method('save')->willReturnCallback(
+            static function (string $path, string $value, string $scope, int $id) use (&$writes): void {
+                $writes[] = [$path, $value, $scope, $id];
+            }
+        );
+        $context = $this->extraViewsContext();
+
+        $this->generator(
+            $this->createStub(WebsiteFactory::class),
+            $this->createStub(WebsiteResource::class),
+            untrackedTypes: [EntityTracker::TYPE_STORE_VIEW],
+            writer: $writer,
+            storeFactory: $storeFactory,
+            storeResource: $storeResource
+        )->generate($context, new NullOutput());
+
+        $store = $context->getStore();
+        self::assertSame(7, $store?->storeViewId);
+        self::assertSame(['nl' => 20, 'de' => 21], $store->extraViews);
+        self::assertSame([7 => 'en_IE', 20 => 'nl_NL', 21 => 'de_DE'], $store->viewLocales);
+        foreach ([[$nl, 'nl', 10], [$de, 'de', 20]] as [$view, $code, $sort]) {
+            self::assertSame($code, $view->getData('code'));
+            self::assertSame(9, $view->getData('group_id'));
+            self::assertSame(1, $view->getData('website_id'));
+            self::assertSame($sort, $view->getData('sort_order'));
+        }
+        self::assertContains(['general/locale/code', 'nl_NL', 'stores', 20], $writes);
+        self::assertContains(['general/locale/code', 'de_DE', 'stores', 21], $writes);
+        self::assertNotContains(['general/locale/code', 'nl_NL', 'stores', 7], $writes);
+    }
+
+    public function testDefaultShapeReusesItsOwnExtraViewsOnASecondRun(): void
+    {
+        $storeResource = $this->createMock(StoreResource::class);
+        $storeResource->expects(self::never())->method('save');
+        $context = $this->extraViewsContext();
+
+        $this->generator(
+            $this->createStub(WebsiteFactory::class),
+            $this->createStub(WebsiteResource::class),
+            storeResource: $storeResource
+        )->generate($context, new NullOutput());
+
+        self::assertSame(['nl' => 7, 'de' => 7], $context->getStore()?->extraViews);
+    }
+
+    public function testDefaultShapeRefusesAViewCodeItDidNotCreate(): void
+    {
+        $storeResource = $this->createMock(StoreResource::class);
+        $storeResource->expects(self::never())->method('save');
+        $ownership = $this->createStub(ViewOwnership::class);
+        $ownership->method('foreignCodes')->willReturn(['nl']);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('"nl" already exist on this shop and were not created by profile "beauty"');
+        $this->generator(
+            $this->createStub(WebsiteFactory::class),
+            $this->createStub(WebsiteResource::class),
+            untrackedTypes: [EntityTracker::TYPE_STORE_VIEW],
+            storeResource: $storeResource,
+            ownership: $ownership
+        )->generate($this->extraViewsContext(), new NullOutput());
+    }
+
+    private function newView(int $id): Store
+    {
+        $view = $this->getMockBuilder(Store::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['getId'])
+            ->getMock();
+        $view->expects(self::atLeastOnce())->method('getId')->willReturn($id);
+
+        return $view;
+    }
+
+    private function extraViewsContext(): RunContext
+    {
+        $profile = new Profile(['code' => 'beauty', 'store' => [
+            'default' => true,
+            'locale' => 'en_IE',
+            'views' => [
+                ['code' => 'nl', 'name' => 'Nederlands', 'locale' => 'nl_NL'],
+                ['code' => 'de', 'name' => 'Deutsch', 'locale' => 'de_DE'],
+            ],
+        ]]);
+
+        return new RunContext('run', 1, $profile, '2026-10-01', new SeededRandom(1));
+    }
+
     private function defaultContext(): RunContext
     {
         $profile = new Profile(['code' => 'beauty', 'store' => ['default' => true, 'locale' => 'en_IE']]);
@@ -194,7 +295,10 @@ class StoreGeneratorTest extends TestCase
         array $untrackedTypes = [],
         ?ValetEnvWriter $hostMap = null,
         ?\Closure $getStore = null,
-        ?WriterInterface $writer = null
+        ?WriterInterface $writer = null,
+        ?StoreFactory $storeFactory = null,
+        ?StoreResource $storeResource = null,
+        ?ViewOwnership $ownership = null
     ): StoreGenerator {
         $defaultView = $this->createStub(StoreInterface::class);
         $defaultView->method('getWebsiteId')->willReturn(1);
@@ -226,13 +330,14 @@ class StoreGeneratorTest extends TestCase
             $websiteResource,
             $groupFactory ?? $this->createStub(GroupFactory::class),
             $this->createStub(GroupResource::class),
-            $this->createStub(StoreFactory::class),
-            $this->createStub(StoreResource::class),
+            $storeFactory ?? $this->createStub(StoreFactory::class),
+            $storeResource ?? $this->createStub(StoreResource::class),
             $storeManager,
             $writer ?? $this->createStub(WriterInterface::class),
             $this->createStub(ThemeProviderInterface::class),
             $hostMap ?? $this->createStub(ValetEnvWriter::class),
-            $tracker
+            $tracker,
+            $ownership ?? $this->createStub(ViewOwnership::class)
         );
     }
 }

@@ -9,6 +9,7 @@ use Magento\Framework\App\ResourceConnection;
 use Magento\Store\Model\ScopeInterface;
 use Psr\Log\LoggerInterface;
 use Siteation\Seed\Model\Profile\ProfileLoader;
+use Siteation\Seed\Model\Store\ViewOwnership;
 use Siteation\Seed\Model\Tracking\EntityTracker;
 
 /**
@@ -70,32 +71,91 @@ class ActivationReapplier
         $shipped = $this->activationValues->resolve($activation) + ActivationValues::fromConfig($config);
         $previous = $this->activationValues->previous($activation);
         $snapshot = $this->snapshot->get($code);
+        $extraViews = $this->extraViewCodes($code, ViewOwnership::declaredCodes((array) $profile->get('store', [])));
         $writes = [];
+        $viewSnapshots = [];
         foreach ($applied as $viewId => $paths) {
             if (!$this->viewExists($viewId)) {
                 continue;
             }
-            $current = $this->currentValues($viewId, array_keys($shipped + $snapshot));
-            $viewWrites = ReapplyPlan::writes(
-                $shipped,
-                $current,
-                $snapshot,
-                $previous,
-                $paths
-            );
-            foreach ($viewWrites as $path => $value) {
-                $this->configWriter->save($path, $value, ScopeInterface::SCOPE_STORES, $viewId);
-                $key = ScopeInterface::SCOPE_STORES . '/' . $viewId . '/' . $path;
-                $this->tracker->record('reapply', $code, EntityTracker::TYPE_CONFIG, $key, $key);
+            $viewCode = $extraViews[$viewId] ?? null;
+            if ($viewCode !== null) {
+                $viewShipped = $this->activationValues->resolveForView($activation, $viewCode)
+                    + ActivationValues::fromConfigForView($config, $viewCode);
+                $viewWrites = $this->reapplyView(
+                    $code,
+                    $viewId,
+                    $paths,
+                    $viewShipped,
+                    $this->snapshot->get(ActivationValues::viewSnapshotKey($code, $viewCode)),
+                    $this->activationValues->previousForView($activation, $viewCode)
+                );
+                $viewSnapshots[ActivationValues::viewSnapshotKey($code, $viewCode)] = $viewShipped;
+                $writes += $viewWrites;
+                continue;
             }
-            foreach (ReapplyPlan::removals($shipped, $current, $snapshot) as $path) {
-                $this->configWriter->delete($path, ScopeInterface::SCOPE_STORES, $viewId);
-            }
+            $viewWrites = $this->reapplyView($code, $viewId, $paths, $shipped, $snapshot, $previous);
             $writes += $viewWrites;
         }
         $this->snapshot->save($code, $shipped);
+        foreach ($viewSnapshots as $key => $values) {
+            $this->snapshot->save($key, $values);
+        }
 
         return $writes;
+    }
+
+    /**
+     * @param string $code profile code
+     * @param int $viewId
+     * @param string[] $paths paths seeded at this view
+     * @param array<string, string> $shipped
+     * @param array<string, string> $snapshot
+     * @param array<string, string[]> $previous
+     * @return array<string, string> path => value written
+     */
+    private function reapplyView(
+        string $code,
+        int $viewId,
+        array $paths,
+        array $shipped,
+        array $snapshot,
+        array $previous
+    ): array {
+        $current = $this->currentValues($viewId, array_keys($shipped + $snapshot));
+        $writes = ReapplyPlan::writes($shipped, $current, $snapshot, $previous, $paths);
+        foreach ($writes as $path => $value) {
+            $this->configWriter->save($path, $value, ScopeInterface::SCOPE_STORES, $viewId);
+            $key = ScopeInterface::SCOPE_STORES . '/' . $viewId . '/' . $path;
+            $this->tracker->record('reapply', $code, EntityTracker::TYPE_CONFIG, $key, $key);
+        }
+        foreach (ReapplyPlan::removals($shipped, $current, $snapshot) as $path) {
+            $this->configWriter->delete($path, ScopeInterface::SCOPE_STORES, $viewId);
+        }
+
+        return $writes;
+    }
+
+    /**
+     * Store view id => code of the extra views this profile created and still declares.
+     *
+     * @param string $code profile code
+     * @param string[] $declared extra view codes in store.json
+     * @return array<int, string>
+     */
+    private function extraViewCodes(string $code, array $declared): array
+    {
+        if ($declared === []) {
+            return [];
+        }
+        $views = [];
+        foreach ($this->tracker->entriesOfType($code, EntityTracker::TYPE_STORE_VIEW) as $entry) {
+            if (in_array($entry['natural_key'], $declared, true)) {
+                $views[(int) $entry['entity_id']] = $entry['natural_key'];
+            }
+        }
+
+        return $views;
     }
 
     /**

@@ -6,19 +6,23 @@ namespace Siteation\Seed\Console\Command;
 
 use Siteation\Seed\Model\Profile\ProfileLoader;
 use Siteation\Seed\Model\Profile\ProfileValidator;
+use Siteation\Seed\Model\Store\ViewOwnership;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * Validate a profile bundle without generating anything. Returns non-zero on invalid input.
+ * Validate a profile bundle without generating anything. Returns non-zero on invalid input. Besides
+ * the file checks it refuses extra store views whose code this shop already uses for a view the
+ * profile did not create.
  */
 class ProfileValidate extends Command
 {
     public function __construct(
         private readonly ProfileLoader $profileLoader,
         private readonly ProfileValidator $profileValidator,
+        private readonly ViewOwnership $viewOwnership,
         ?string $name = null
     ) {
         parent::__construct($name);
@@ -47,6 +51,13 @@ class ProfileValidate extends Command
         }
 
         $errors = $this->profileValidator->validate($profile);
+        $foreign = $this->viewOwnership->foreignCodes(
+            $code,
+            ViewOwnership::declaredCodes((array) $profile->get('store', []))
+        );
+        foreach ($foreign as $viewCode) {
+            $errors[] = sprintf('store.views code "%s" is already used on this shop by a view this profile did not create.', $viewCode);
+        }
         if ($errors !== []) {
             $output->writeln('<error>Profile "' . $code . '" is invalid:</error>');
             foreach ($errors as $error) {

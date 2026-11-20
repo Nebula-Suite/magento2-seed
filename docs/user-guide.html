@@ -140,6 +140,17 @@ bin/magento seed:clean --profile=nebula-qa     # remove exactly what was built</
   <li>The older single-store shape (<code>view_code</code>, <code>group_name</code>, and so on) still works for one-view profiles.</li>
 </ul>
 
+<h2>Extra views beside the default view</h2>
+<p>A profile that targets the default view (<code>{"default": true}</code>) can add views to the same website and group, so they sell the same catalog. List them in <code>store.json</code>:</p>
+<pre><code>{ "default": true, "locale": "en_IE",
+  "views": [ { "code": "nl", "name": "Nederlands", "locale": "nl_NL" } ] }</code></pre>
+<ul>
+  <li>Each view gets the profile's theme, skin and config at its own scope. Give a view its own skin or settings with a <code>views</code> block keyed by view code: <code>activation.json</code> takes <code>skin</code>, <code>theme</code>, <code>config</code> and <code>previous</code>, <code>config.json</code> takes a flat map of config paths.</li>
+  <li>A second run creates nothing. <code>seed:clean</code> removes exactly these views and their settings and leaves the default view alone.</li>
+  <li>On <code>setup:upgrade</code> a changed default reaches each view while the view still holds the value the profile shipped; a value set by hand stays.</li>
+  <li>The run stops before writing anything when a view code is already in use on the shop by a view the profile did not create. <code>seed:profile:validate</code> checks this as well.</li>
+</ul>
+
 <h2>The verify gate</h2>
 <p><code>seed:verify</code> walks a manifest of admin grids (<code>etc/seed-verify.json</code>), one line per grid with the minimum row count a fully seeded shop must have, and exits red while any grid is below its minimum. Use it two ways:</p>
 <ul>

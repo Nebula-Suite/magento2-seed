@@ -59,6 +59,43 @@ class ConfigGeneratorTest extends TestCase
         ]], $merged);
     }
 
+    public function testWritesEachExtraViewWithItsOwnOverridesAndLeavesThePrimaryAlone(): void
+    {
+        $saved = [];
+        $writer = $this->createStub(WriterInterface::class);
+        $writer->method('save')->willReturnCallback(
+            function (string $path, string $value, string $scope, int $scopeId) use (&$saved): void {
+                $saved[$scopeId][$path] = $value;
+            }
+        );
+        $tracked = [];
+        $tracker = $this->createStub(EntityTracker::class);
+        $tracker->method('record')->willReturnCallback(
+            function (string $run, string $profile, string $type, string $id, string $key) use (&$tracked): void {
+                $tracked[] = $key;
+            }
+        );
+        $merged = [];
+        $snapshot = $this->createStub(AppliedSnapshot::class);
+        $snapshot->method('merge')->willReturnCallback(
+            function (string $key, array $values) use (&$merged): void {
+                $merged[$key] = $values;
+            }
+        );
+
+        $context = $this->context(self::CONFIG + ['views' => ['nl' => ['general/store_information/name' => 'Winkel']]]);
+        $context->setStore(new StoreContext(1, 1, 1, 2, [1], [1 => 'en_IE', 20 => 'nl_NL'], ['nl' => 20]));
+        (new ConfigGenerator($writer, $this->createStub(ResourceConnection::class), $tracker, $snapshot))
+            ->generate($context, new NullOutput());
+
+        self::assertArrayNotHasKey('general/store_information/name', $saved[1]);
+        self::assertSame('Winkel', $saved[20]['general/store_information/name']);
+        self::assertSame('NL,BE', $saved[20]['general/country/allow']);
+        self::assertContains('stores/20/general/store_information/name', $tracked);
+        self::assertSame('Winkel', $merged['beauty@nl']['general/store_information/name']);
+        self::assertArrayNotHasKey('general/store_information/name', $merged['beauty']);
+    }
+
     public function testTracksNothingWhenWrittenAtDefaultScope(): void
     {
         $tracker = $this->createMock(EntityTracker::class);
