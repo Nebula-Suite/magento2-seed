@@ -23,6 +23,9 @@ use Symfony\Component\Console\Output\OutputInterface;
  * is needed. A profile with no store section falls back to default scope, and that IS global — the
  * command says so when it happens.
  *
+ * Extra views (store.json `views`) get the same rows at their own scope, overlaid with the flat
+ * `views.<code>` path map, so StoreInfo menus and texts can differ per view.
+ *
  * Currency exchange rates are the exception: directory_currency_rate is global with no scope column,
  * so those rows are tracked individually and removed by the cleaner.
  */
@@ -73,6 +76,17 @@ class ConfigGenerator implements GeneratorInterface
             $this->snapshot->merge($context->profile->getCode(), $values);
         }
         $written = count($values);
+
+        foreach ($store?->extraViews ?? [] as $viewCode => $viewId) {
+            $viewValues = ActivationValues::fromConfigForView($config, $viewCode);
+            foreach ($viewValues as $path => $value) {
+                $this->configWriter->save($path, $value, ScopeInterface::SCOPE_STORES, $viewId);
+                $key = ScopeInterface::SCOPE_STORES . '/' . $viewId . '/' . $path;
+                $this->tracker->record($context->runId, $context->profile->getCode(), EntityTracker::TYPE_CONFIG, $key, $key);
+            }
+            $this->snapshot->merge(ActivationValues::viewSnapshotKey($context->profile->getCode(), $viewCode), $viewValues);
+            $written += count($viewValues);
+        }
 
         $written += $this->applyCurrency(
             (array) ($config['currency'] ?? []),

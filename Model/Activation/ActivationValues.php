@@ -69,6 +69,66 @@ class ActivationValues
     }
 
     /**
+     * What an extra view ships: the profile's own activation values, overlaid with its
+     * `views.<code>` block (theme, skin, config). Store scope inherits from the website, not from
+     * the default view, so the extra view needs the primary values written at its own scope too.
+     *
+     * @param array<string, mixed> $activation
+     * @param string $viewCode
+     * @return array<string, string> config path => value
+     */
+    public function resolveForView(array $activation, string $viewCode): array
+    {
+        $block = (array) (((array) ($activation['views'] ?? []))[$viewCode] ?? []);
+
+        return $this->resolve($block) + $this->resolve($activation);
+    }
+
+    /**
+     * What config.json ships at an extra view: the profile's own rows, overlaid with the flat
+     * `views.<code>` path map.
+     *
+     * @param array<string, mixed> $config
+     * @param string $viewCode
+     * @return array<string, string> config path => value
+     */
+    public static function fromConfigForView(array $config, string $viewCode): array
+    {
+        $values = [];
+        foreach ((array) (((array) ($config['views'] ?? []))[$viewCode] ?? []) as $path => $value) {
+            $values[(string) $path] = self::normalise($value);
+        }
+
+        return $values + self::fromConfig($config);
+    }
+
+    /**
+     * Earlier shipped defaults at an extra view: its own `views.<code>.previous` over the profile's.
+     *
+     * @param array<string, mixed> $activation
+     * @param string $viewCode
+     * @return array<string, string[]>
+     */
+    public function previousForView(array $activation, string $viewCode): array
+    {
+        $block = (array) (((array) ($activation['views'] ?? []))[$viewCode] ?? []);
+
+        return $this->previous($block) + $this->previous($activation);
+    }
+
+    /**
+     * Snapshot key of an extra view, so its shipped values are compared apart from the primary view's.
+     *
+     * @param string $profile
+     * @param string $viewCode
+     * @return string
+     */
+    public static function viewSnapshotKey(string $profile, string $viewCode): string
+    {
+        return $profile . '@' . $viewCode;
+    }
+
+    /**
      * Earlier shipped defaults per path, from the optional `previous` map: `{ "path": ["24"] }`.
      *
      * @param array<string, mixed> $activation

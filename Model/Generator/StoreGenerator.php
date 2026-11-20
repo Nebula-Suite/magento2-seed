@@ -21,6 +21,7 @@ use Magento\Store\Model\WebsiteFactory;
 use Siteation\Seed\Model\Run\RunContext;
 use Siteation\Seed\Model\Run\StoreContext;
 use Siteation\Seed\Model\Store\ValetEnvWriter;
+use Siteation\Seed\Model\Store\ViewOwnership;
 use Siteation\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
 
@@ -44,7 +45,10 @@ use Symfony\Component\Console\Output\OutputInterface;
  *    and that group's root category, so a demo installs into a clean shop's default store view and
  *    the bare host serves it. The locale is written at that view's
  *    scope and tracked, so teardown restores it. Theme and the rest of the view's presentation
- *    belong to the activation section. Teardown never removes the default scope.
+ *    belong to the activation section. Teardown never removes the default scope. An optional
+ *    `views: [{code, name?, locale, sort_order?}]` list adds extra views to that same website and
+ *    group (same catalog and root category), tracked like any created view; their skin and config
+ *    come from the `views` blocks of activation.json and config.json.
  *
  * Runs first; populates the run's StoreContext so later phases target this scope. Idempotent by
  * entity code; everything is tracked for teardown. Profiles without a `store` section fall back to
@@ -68,7 +72,8 @@ class StoreGenerator implements GeneratorInterface
         private readonly WriterInterface $configWriter,
         private readonly ThemeProviderInterface $themeProvider,
         private readonly ValetEnvWriter $hostMap,
-        private readonly EntityTracker $tracker
+        private readonly EntityTracker $tracker,
+        private readonly ViewOwnership $viewOwnership
     ) {
     }
 
@@ -108,6 +113,7 @@ class StoreGenerator implements GeneratorInterface
         $websiteId = (int) $view->getWebsiteId();
         $groupId = (int) $view->getStoreGroupId();
         $locale = (string) ($store['locale'] ?? '');
+        $this->assertOwnsExtraViews($context->profile->getCode(), $store);
 
         if ($locale !== '') {
             $path = 'general/locale/code';
@@ -122,17 +128,103 @@ class StoreGenerator implements GeneratorInterface
             );
         }
 
+        $extraViews = $this->ensureExtraViews($context, $store, $websiteId, $groupId, $output);
+        $viewLocales = [$viewId => $locale];
+        foreach ($extraViews as $code => $extraId) {
+            $viewLocales[$extraId] = $this->extraViewLocale($store, $code, $locale);
+        }
+
         $context->setStore(new StoreContext(
             $websiteId,
             $groupId,
             $viewId,
             (int) $this->storeManager->getGroup($groupId)->getRootCategoryId(),
             [$websiteId],
-            [$viewId => $locale]
+            $viewLocales,
+            $extraViews
         ));
         // A default profile owns no subdomain; drop run codes an earlier profile left for views that are gone.
         $this->hostMap->rebuild();
-        $output->writeln(sprintf('  <info>Default store view %d targeted; nothing created.</info>', $viewId));
+        if ($extraViews === []) {
+            $output->writeln(sprintf('  <info>Default store view %d targeted; nothing created.</info>', $viewId));
+            return;
+        }
+        $output->writeln(sprintf(
+            '  <info>Default store view %d targeted, extra view(s) in its group: %s.</info>',
+            $viewId,
+            implode(', ', array_keys($extraViews))
+        ));
+    }
+
+    /**
+     * Creates the store.json `views` in the default group, or reuses the ones this profile made before.
+     *
+     * @param RunContext $context
+     * @param array<string, mixed> $store
+     * @param int $websiteId
+     * @param int $groupId
+     * @param OutputInterface $output
+     * @return array<string, int> view code => store view id
+     */
+    private function ensureExtraViews(
+        RunContext $context,
+        array $store,
+        int $websiteId,
+        int $groupId,
+        OutputInterface $output
+    ): array {
+        $codes = ViewOwnership::declaredCodes($store);
+        if ($codes === []) {
+            return [];
+        }
+
+        $extraViews = [];
+        foreach (array_values((array) $store['views']) as $i => $viewData) {
+            $viewData = (array) $viewData;
+            $code = (string) $viewData['code'];
+            $viewData['sort_order'] ??= ($i + 1) * 10;
+            $extraViews[$code] = $this->ensureView($context, $code, $viewData, $websiteId, $groupId, $output);
+            $locale = (string) ($viewData['locale'] ?? '');
+            if ($locale !== '') {
+                $this->configWriter->save('general/locale/code', $locale, ScopeInterface::SCOPE_STORES, $extraViews[$code]);
+            }
+        }
+        $this->storeManager->reinitStores();
+
+        return $extraViews;
+    }
+
+    /**
+     * Runs before the default view gets any write, so a refused run leaves nothing to clean.
+     *
+     * @param string $profileCode
+     * @param array<string, mixed> $store
+     * @return void
+     */
+    private function assertOwnsExtraViews(string $profileCode, array $store): void
+    {
+        $foreign = $this->viewOwnership->foreignCodes($profileCode, ViewOwnership::declaredCodes($store));
+        if ($foreign !== []) {
+            throw new \RuntimeException(sprintf(
+                'Store view code(s) "%s" already exist on this shop and were not created by profile "%s". '
+                . 'Nothing created; rename the view(s) in store.json or remove the existing ones first.',
+                implode('", "', $foreign),
+                $profileCode
+            ));
+        }
+    }
+
+    /** @param array<string, mixed> $store */
+    private function extraViewLocale(array $store, string $code, string $fallback): string
+    {
+        foreach ((array) $store['views'] as $viewData) {
+            $viewData = (array) $viewData;
+            if ((string) ($viewData['code'] ?? '') === $code) {
+                return (string) ($viewData['locale'] ?? '') ?: $fallback;
+            }
+        }
+
+        return $fallback;
     }
 
     /**

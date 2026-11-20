@@ -58,6 +58,48 @@ class ActivationGeneratorTest extends TestCase
         self::assertCount(4, $tracked);
     }
 
+    public function testWritesInheritedAndOwnValuesAtEachExtraView(): void
+    {
+        $saved = [];
+        $writer = $this->createStub(WriterInterface::class);
+        $writer->method('save')->willReturnCallback(
+            function (string $path, string $value, string $scope, int $scopeId) use (&$saved): void {
+                $saved[$scopeId][$path] = $value;
+            }
+        );
+        $merged = [];
+        $snapshot = $this->createStub(AppliedSnapshot::class);
+        $snapshot->method('merge')->willReturnCallback(
+            function (string $key, array $values) use (&$merged): void {
+                $merged[$key] = $values;
+            }
+        );
+
+        $context = $this->context([
+            'theme' => 'Nebula/Nft',
+            'skin' => 'sample',
+            'config' => ['nebula_nft/components/header_variant' => 'centered'],
+            'views' => ['harbour' => ['skin' => 'harbour', 'config' => ['nebula_nft/components/header_variant' => 'split']]],
+        ]);
+        $context->setStore(new StoreContext(1, 1, 1, 2, [1], [1 => 'en_IE', 20 => 'nl_NL', 21 => 'en_IE'], ['nl' => 20, 'harbour' => 21]));
+
+        (new ActivationGenerator($writer, new ActivationValues($this->themes(12)), $this->createStub(EntityTracker::class), $this->stores(), $snapshot))
+            ->generate($context, new NullOutput());
+
+        $primary = [
+            'design/theme/theme_id' => '12',
+            ActivationGenerator::SKIN_PATH => 'sample',
+            'nebula_nft/components/header_variant' => 'centered',
+        ];
+        self::assertSame($primary, $saved[1]);
+        self::assertSame($primary, $saved[20]);
+        self::assertSame('harbour', $saved[21][ActivationGenerator::SKIN_PATH]);
+        self::assertSame('split', $saved[21]['nebula_nft/components/header_variant']);
+        self::assertSame('12', $saved[21]['design/theme/theme_id']);
+        self::assertSame(['beauty', 'beauty@nl', 'beauty@harbour'], array_keys($merged));
+        self::assertSame('harbour', $merged['beauty@harbour'][ActivationGenerator::SKIN_PATH]);
+    }
+
     public function testRefusesWithoutOwnStoreView(): void
     {
         $writer = $this->createMock(WriterInterface::class);

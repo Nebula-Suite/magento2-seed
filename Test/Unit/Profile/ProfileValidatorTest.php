@@ -126,6 +126,78 @@ class ProfileValidatorTest extends TestCase
         self::assertCount(1, $this->validateOrders(['per_customer' => ['min' => 1]]));
     }
 
+    public function testAcceptsExtraViewsWithPerViewBlocks(): void
+    {
+        self::assertSame([], $this->validateViews(
+            [['code' => 'nl', 'name' => 'Nederlands', 'locale' => 'nl_NL'], ['code' => 'harbour', 'locale' => 'en_IE', 'sort_order' => 40]],
+            ['skin' => 'sample', 'views' => ['harbour' => ['skin' => 'harbour', 'config' => ['a/b/c' => '1']]]],
+            ['values' => [], 'views' => ['nl' => ['general/store_information/name' => 'Winkel']]]
+        ));
+    }
+
+    public function testRefusesDuplicateReservedAndMalformedViews(): void
+    {
+        $errors = $this->validateViews([
+            ['code' => 'nl', 'locale' => 'nl_NL'],
+            ['code' => 'nl', 'locale' => 'nl_NL'],
+            ['code' => 'admin', 'locale' => 'en_IE'],
+            ['code' => 'default', 'locale' => 'en_IE'],
+            ['code' => 'beauty', 'locale' => 'en_IE'],
+            ['code' => 'De', 'locale' => 'de'],
+            ['code' => 'pl', 'locale' => 'pl_PL', 'skin' => 'x'],
+        ]);
+
+        self::assertCount(7, $errors);
+        self::assertStringContainsString('"nl" is used more than once', implode("\n", $errors));
+        self::assertStringContainsString('"admin" is reserved', implode("\n", $errors));
+        self::assertStringContainsString('"default" is reserved', implode("\n", $errors));
+        self::assertStringContainsString('"beauty" is the profile code', implode("\n", $errors));
+        self::assertStringContainsString('unknown key "skin"', implode("\n", $errors));
+    }
+
+    public function testRefusesPerViewBlocksForUndeclaredViews(): void
+    {
+        $errors = $this->validateViews(
+            [['code' => 'nl', 'locale' => 'nl_NL']],
+            ['views' => ['de' => ['skin' => 'sample'], 'nl' => ['skin' => '']]],
+            ['views' => ['pl' => ['a/b/c' => '1']]]
+        );
+
+        self::assertSame([
+            'activation.json views.de names no view declared in store.json "views".',
+            'activation.json views.nl "skin" must be a non-empty skin key.',
+            'config.json views.pl names no view declared in store.json "views".',
+        ], $errors);
+    }
+
+    public function testRefusesViewsOutsideTheDefaultShape(): void
+    {
+        $errors = (new ProfileValidator())->validate(new Profile([
+            'code' => 'beauty',
+            'categories' => [['name' => 'Face', 'url_key' => 'face']],
+            'store' => ['view_code' => 'beauty', 'views' => [['code' => 'nl', 'locale' => 'nl_NL']]],
+        ]));
+
+        self::assertSame(['store.views needs "default": true; a topology lists its views under each group.'], $errors);
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $views
+     * @param array<string, mixed>|null $activation
+     * @param array<string, mixed>|null $config
+     * @return string[]
+     */
+    private function validateViews(array $views, ?array $activation = null, ?array $config = null): array
+    {
+        return (new ProfileValidator())->validate(new Profile(array_filter([
+            'code' => 'beauty',
+            'categories' => [['name' => 'Face', 'url_key' => 'face']],
+            'store' => ['default' => true, 'locale' => 'en_IE', 'views' => $views],
+            'activation' => $activation,
+            'config' => $config,
+        ], static fn (mixed $value): bool => $value !== null)));
+    }
+
     /**
      * @param array<string, mixed> $orders
      * @return string[]

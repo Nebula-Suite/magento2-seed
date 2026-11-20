@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Siteation\Seed\Model\Profile;
 
+use Siteation\Seed\Model\Store\ViewOwnership;
+
 /**
  * Validates a loaded profile and returns a list of human-readable error strings (empty = valid).
  * Covers structural essentials plus cross-reference checks that catch real authoring mistakes:
@@ -16,6 +18,8 @@ class ProfileValidator
         'name', 'url_key', 'children', 'include_in_menu', 'is_anchor', 'image', 'available_sort_by',
         'default_sort_by', 'description', 'short_description', 'meta_title', 'meta_description', 'display_mode',
     ];
+
+    private const RESERVED_VIEW_CODES = ['admin', 'default'];
 
     /** @return string[] */
     public function validate(Profile $profile): array
@@ -71,6 +75,10 @@ class ProfileValidator
         if (isset($store['websites'])) {
             $this->validateTopology($store, $errors);
         }
+        if (isset($store['views'])) {
+            $this->validateExtraViews($profile->getCode(), $store, $errors);
+        }
+        $this->validateViewBlocks($profile, $store, $errors);
 
         $media = $profile->get('media');
         if ($media !== null && (!is_array($media) || ($media['url'] ?? '') === ''
@@ -101,6 +109,115 @@ class ProfileValidator
         }
 
         return $errors;
+    }
+
+    /**
+     * Extra views of a default view profile: `views: [{code, name?, locale, sort_order?}]`.
+     *
+     * @param string $profileCode
+     * @param array<string, mixed> $store
+     * @param string[] $errors
+     */
+    private function validateExtraViews(string $profileCode, array $store, array &$errors): void
+    {
+        if (($store['default'] ?? false) !== true) {
+            $errors[] = 'store.views needs "default": true; a topology lists its views under each group.';
+            return;
+        }
+        $views = $store['views'];
+        if (!is_array($views) || $views === [] || !array_is_list($views)) {
+            $errors[] = 'store.views must be a non-empty list of views.';
+            return;
+        }
+
+        $codes = [];
+        foreach ($views as $i => $view) {
+            $view = (array) $view;
+            $where = sprintf('store.views[%d]', $i);
+            $code = (string) ($view['code'] ?? '');
+            if (!preg_match('/^[a-z][a-z0-9_]*$/', $code)) {
+                $errors[] = sprintf('%s needs a "code" of lowercase letters, digits and underscores, starting with a letter.', $where);
+            } elseif (in_array($code, self::RESERVED_VIEW_CODES, true)) {
+                $errors[] = sprintf('%s code "%s" is reserved by Magento.', $where, $code);
+            } elseif ($code === $profileCode) {
+                $errors[] = sprintf('%s code "%s" is the profile code, which already names the profile\'s own view.', $where, $code);
+            } elseif (in_array($code, $codes, true)) {
+                $errors[] = sprintf('%s code "%s" is used more than once.', $where, $code);
+            }
+            $codes[] = $code;
+
+            if (!preg_match('/^[a-z]{2}_[A-Z]{2}$/', (string) ($view['locale'] ?? ''))) {
+                $errors[] = sprintf('%s needs a "locale" in ll_CC form.', $where);
+            }
+            if (isset($view['sort_order']) && !is_int($view['sort_order'])) {
+                $errors[] = sprintf('%s "sort_order" must be an integer.', $where);
+            }
+            foreach (array_diff(array_keys($view), ['code', 'name', 'locale', 'sort_order']) as $key) {
+                $errors[] = sprintf(
+                    '%s has unknown key "%s"; theme, skin and config belong in the views block of activation.json or config.json.',
+                    $where,
+                    $key
+                );
+            }
+        }
+    }
+
+    /**
+     * The `views.<code>` blocks of activation.json and config.json may only name declared extra views.
+     *
+     * @param Profile $profile
+     * @param array<string, mixed> $store
+     * @param string[] $errors
+     */
+    private function validateViewBlocks(Profile $profile, array $store, array &$errors): void
+    {
+        $declared = ViewOwnership::declaredCodes($store);
+        foreach (['activation', 'config'] as $file) {
+            $blocks = ((array) $profile->get($file, []))['views'] ?? null;
+            if ($blocks === null) {
+                continue;
+            }
+            if (!is_array($blocks) || ($blocks !== [] && array_is_list($blocks))) {
+                $errors[] = sprintf('%s.json "views" must be an object keyed by store view code.', $file);
+                continue;
+            }
+            foreach ($blocks as $code => $block) {
+                $where = sprintf('%s.json views.%s', $file, $code);
+                if (!in_array((string) $code, $declared, true)) {
+                    $errors[] = sprintf('%s names no view declared in store.json "views".', $where);
+                }
+                if (!is_array($block)) {
+                    $errors[] = sprintf('%s must be an object.', $where);
+                    continue;
+                }
+                if ($file === 'activation') {
+                    $this->validateActivationViewBlock($where, $block, $errors);
+                }
+            }
+        }
+    }
+
+    /**
+     * @param string $where
+     * @param array<string, mixed> $block
+     * @param string[] $errors
+     */
+    private function validateActivationViewBlock(string $where, array $block, array &$errors): void
+    {
+        if (array_key_exists('skin', $block) && (!is_string($block['skin']) || trim($block['skin']) === '')) {
+            $errors[] = sprintf('%s "skin" must be a non-empty skin key.', $where);
+        }
+        if (array_key_exists('theme', $block) && (!is_string($block['theme']) || $block['theme'] === '')) {
+            $errors[] = sprintf('%s "theme" must be a theme path such as Nebula/Nft.', $where);
+        }
+        foreach (['config', 'previous'] as $key) {
+            if (array_key_exists($key, $block) && !is_array($block[$key])) {
+                $errors[] = sprintf('%s "%s" must be an object of config paths.', $where, $key);
+            }
+        }
+        foreach (array_diff(array_keys($block), ['theme', 'skin', 'config', 'previous']) as $key) {
+            $errors[] = sprintf('%s has unknown key "%s".', $where, $key);
+        }
     }
 
     /**

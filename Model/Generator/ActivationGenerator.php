@@ -20,7 +20,8 @@ use Symfony\Component\Console\Output\OutputInterface;
  *   { "theme": "Nebula/Nft", "skin": "beauty", "config": { "nebula_nft/components/header_variant": "centered" } }
  *
  * Writes only at the profile's own store view, never wider, and tracks each row so clean removes it
- * even before the view itself goes. Runs last so no earlier phase overrides the theme it sets.
+ * even before the view itself goes. Extra views (store.json `views`) get the same values at their own
+ * scope, overlaid with `views.<code>: {theme?, skin?, config?}`. Runs last so no earlier phase overrides the theme it sets.
  */
 class ActivationGenerator implements GeneratorInterface
 {
@@ -63,6 +64,18 @@ class ActivationGenerator implements GeneratorInterface
             $output->writeln(sprintf('  %s = %s', $path, $value));
         }
         $this->snapshot->merge($context->profile->getCode(), $values);
+
+        foreach ($store->extraViews as $viewCode => $viewId) {
+            $this->assertViewExists($viewId);
+            $viewValues = $this->activationValues->resolveForView($activation, $viewCode);
+            foreach ($viewValues as $path => $value) {
+                $this->configWriter->save($path, $value, ScopeInterface::SCOPE_STORES, $viewId);
+                $key = ScopeInterface::SCOPE_STORES . '/' . $viewId . '/' . $path;
+                $this->tracker->record($context->runId, $context->profile->getCode(), EntityTracker::TYPE_CONFIG, $key, $key);
+                $output->writeln(sprintf('  [%s] %s = %s', $viewCode, $path, $value));
+            }
+            $this->snapshot->merge(ActivationValues::viewSnapshotKey($context->profile->getCode(), $viewCode), $viewValues);
+        }
     }
 
     /** Config written at a view id that is gone survives as orphan rows and breaks every later boot. */

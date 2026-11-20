@@ -84,7 +84,7 @@ sibling section files merged by `ProfileLoader`:
 | `images.json` | `{ tags: { <tag>: {provider, query, count} } }` |
 | `customers.json` | `{ count, group_id, country? }`, see below |
 | `orders.json` | `{ count, items_per_order:[min,max], date_spread_days, payment_methods:[...], status_mix:{...}, per_customer?:{min, max}, bulk?:{count, items_per_order, status_mix} }`. `per_customer` gives every seeded customer a seeded number of orders between `min` and `max` (integers, `0 <= min <= max`). The total is the sum of those counts and `count` is ignored when it is set. Without it, each order picks a random customer. |
-| `store.json` | default view `{ default: true, locale? }` (creates nothing, theme goes in `activation.json`), single store `{ group_name, root_category_name, view_code, view_name, theme, locale, host }` or a topology `{ websites: [{code, name, currency?, groups: [{code, name, root_category_name?, views: [{code, name, locale, currency?, theme?, host?}]}]}], root_category_name, primary_view?, language_packs? }`. A group without its own `root_category_name` shares the profile root category (same catalog); one with it gets its own tree. `primary_view` is where customers, orders and CMS attach. See `profiles/nebula-qa/store.json`. |
+| `store.json` | default view `{ default: true, locale?, views?: [{code, name?, locale, sort_order?}] }` (creates nothing but the optional extra views, theme goes in `activation.json`), single store `{ group_name, root_category_name, view_code, view_name, theme, locale, host }` or a topology `{ websites: [{code, name, currency?, groups: [{code, name, root_category_name?, views: [{code, name, locale, currency?, theme?, host?}]}]}], root_category_name, primary_view?, language_packs? }`. A group without its own `root_category_name` shares the profile root category (same catalog); one with it gets its own tree. `primary_view` is where customers, orders and CMS attach. See `profiles/nebula-qa/store.json`. |
 | `config.json` | `{ values: {<config/path>: value}, currency: {base?, default?, allow:[...], rates:{FROM:{TO:rate}}} }` |
 | `tax.json` | `{ rates:[{code,country,rate,class}], reduced_product_class?, reduced_product_share?, standard_rule?, reduced_rule? }` |
 | `cms.json` | `{ pages:[{identifier,title,content,content_heading?,layout?,meta_title?,meta_description?,meta_keywords?,translations?}], blocks:[{identifier,title,content,translations?}] }`. `translations` maps a locale to overriding fields; views are grouped by locale and each translated locale gets its own row. |
@@ -102,6 +102,31 @@ profile shipped before: the value the last seed or re-apply wrote, or one listed
 Anything else was set by hand and stays. A path new to the profile is written; a row removed in the
 admin stays removed. When you change a default, add the old value to `previous` so shops seeded
 before this re-apply existed also pick it up.
+
+### Extra views in the default group
+
+A default view profile can add store views beside the default view, in the same website and group, so
+they share its catalog and root category. Each view has its own locale; its theme, skin and config
+start as the profile's own values and differ only where a `views` block says so:
+
+```json
+store.json       { "default": true, "locale": "en_IE",
+                   "views": [ { "code": "nl", "name": "Nederlands", "locale": "nl_NL" },
+                              { "code": "harbour", "name": "Harbour", "locale": "en_IE" } ] }
+activation.json  { "theme": "Nebula/Nft", "skin": "sample",
+                   "views": { "harbour": { "skin": "harbour", "config": { "<config/path>": "value" } } } }
+config.json      { "values": { ... }, "views": { "nl": { "general/store_information/name": "Winkel" } } }
+```
+
+The codes and locales above are examples; which views exist comes from the profile. Views get sort
+order 10, 20 and so on after the default view unless `sort_order` says otherwise. They are tracked, so
+a second run creates nothing and `seed:clean` removes exactly those views and their config rows, never
+the default view. Their rows follow the same `setup:upgrade` re-apply as the primary view, compared
+per view, and `views.<code>.previous` lists earlier values for that view. A view code the shop already
+uses for a view this profile did not create stops the run before anything is written;
+`seed:profile:validate` reports it too, together with duplicate or reserved codes (`admin`, `default`,
+the profile code) and `views` blocks naming an undeclared view. The CMS, menu and translation phases
+see the extra views through their locales.
 
 ### config.json
 
