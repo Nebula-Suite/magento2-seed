@@ -213,6 +213,8 @@ class StoreGeneratorTest extends TestCase
         $storeResource->expects(self::never())->method('save');
         $ownership = $this->createStub(ViewOwnership::class);
         $ownership->method('foreignCodes')->willReturn(['nl']);
+        $writer = $this->createMock(WriterInterface::class);
+        $writer->expects(self::never())->method('save');
 
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('"nl" already exist on this shop and were not created by profile "beauty"');
@@ -220,6 +222,7 @@ class StoreGeneratorTest extends TestCase
             $this->createStub(WebsiteFactory::class),
             $this->createStub(WebsiteResource::class),
             untrackedTypes: [EntityTracker::TYPE_STORE_VIEW],
+            writer: $writer,
             storeResource: $storeResource,
             ownership: $ownership
         )->generate($this->extraViewsContext(), new NullOutput());

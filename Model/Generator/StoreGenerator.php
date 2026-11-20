@@ -113,6 +113,7 @@ class StoreGenerator implements GeneratorInterface
         $websiteId = (int) $view->getWebsiteId();
         $groupId = (int) $view->getStoreGroupId();
         $locale = (string) ($store['locale'] ?? '');
+        $this->assertOwnsExtraViews($context->profile->getCode(), $store);
 
         if ($locale !== '') {
             $path = 'general/locale/code';
@@ -177,17 +178,6 @@ class StoreGenerator implements GeneratorInterface
             return [];
         }
 
-        $profileCode = $context->profile->getCode();
-        $foreign = $this->viewOwnership->foreignCodes($profileCode, $codes);
-        if ($foreign !== []) {
-            throw new \RuntimeException(sprintf(
-                'Store view code(s) "%s" already exist on this shop and were not created by profile "%s". '
-                . 'Nothing created; rename the view(s) in store.json or remove the existing ones first.',
-                implode('", "', $foreign),
-                $profileCode
-            ));
-        }
-
         $extraViews = [];
         foreach (array_values((array) $store['views']) as $i => $viewData) {
             $viewData = (array) $viewData;
@@ -202,6 +192,26 @@ class StoreGenerator implements GeneratorInterface
         $this->storeManager->reinitStores();
 
         return $extraViews;
+    }
+
+    /**
+     * Runs before the default view gets any write, so a refused run leaves nothing to clean.
+     *
+     * @param string $profileCode
+     * @param array<string, mixed> $store
+     * @return void
+     */
+    private function assertOwnsExtraViews(string $profileCode, array $store): void
+    {
+        $foreign = $this->viewOwnership->foreignCodes($profileCode, ViewOwnership::declaredCodes($store));
+        if ($foreign !== []) {
+            throw new \RuntimeException(sprintf(
+                'Store view code(s) "%s" already exist on this shop and were not created by profile "%s". '
+                . 'Nothing created; rename the view(s) in store.json or remove the existing ones first.',
+                implode('", "', $foreign),
+                $profileCode
+            ));
+        }
     }
 
     /** @param array<string, mixed> $store */
