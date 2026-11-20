@@ -196,7 +196,10 @@ class CmsGenerator implements GeneratorInterface
             }
             if ($page !== null) {
                 $current = self::pageHash($page);
-                if ($this->decide($profileCode, EntityTracker::TYPE_CMS_PAGE, $naturalKey, $current, $shipped) !== ContentHash::UPDATE) {
+                $decision = $this->decide($profileCode, EntityTracker::TYPE_CMS_PAGE, $naturalKey, $current, $shipped);
+                if ($decision !== ContentHash::UPDATE) {
+                    $this->reportEdited($decision, 'page', $naturalKey, $output);
+
                     return 'kept';
                 }
                 $this->fillPage($page, $fields, true);
@@ -294,6 +297,21 @@ class CmsGenerator implements GeneratorInterface
     }
 
     /**
+     * Names a page or block that stays as it is because it differs from what the seed wrote.
+     *
+     * @param string $decision a ContentHash constant
+     * @param string $kind page or block
+     * @param string $naturalKey
+     * @param OutputInterface $output
+     */
+    private function reportEdited(string $decision, string $kind, string $naturalKey, OutputInterface $output): void
+    {
+        if ($decision === ContentHash::MERCHANT) {
+            $output->writeln(sprintf('  <comment>CMS %s %s kept: edited since the seed wrote it.</comment>', $kind, $naturalKey));
+        }
+    }
+
+    /**
      * Applies the ContentHash decision's bookkeeping and returns it.
      *
      * @param string $profileCode
@@ -341,7 +359,10 @@ class CmsGenerator implements GeneratorInterface
         }
         if ($block !== null) {
             $current = self::blockHash($block);
-            if ($this->decide($profileCode, EntityTracker::TYPE_CMS_BLOCK, $naturalKey, $current, $shipped) !== ContentHash::UPDATE) {
+            $decision = $this->decide($profileCode, EntityTracker::TYPE_CMS_BLOCK, $naturalKey, $current, $shipped);
+            if ($decision !== ContentHash::UPDATE) {
+                $this->reportEdited($decision, 'block', $naturalKey, $output);
+
                 return 'kept';
             }
             $create = false;

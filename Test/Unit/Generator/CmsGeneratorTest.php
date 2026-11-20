@@ -19,6 +19,7 @@ use Siteation\Seed\Model\Profile\Profile;
 use Siteation\Seed\Model\Random\SeededRandom;
 use Siteation\Seed\Model\Run\RunContext;
 use Siteation\Seed\Model\Tracking\EntityTracker;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\NullOutput;
 
 class CmsGeneratorTest extends TestCase
@@ -189,6 +190,36 @@ class CmsGeneratorTest extends TestCase
         ]), new NullOutput());
 
         self::assertSame($before, $hashes);
+    }
+
+    public function testRerunNamesTheEditedPageItKept(): void
+    {
+        $hashes = $this->seedPage(['identifier' => 'guide', 'title' => 'Guide', 'content' => 'old']);
+        $existing = $this->page(['title' => 'Guide', 'content' => 'merchant text', 'content_heading' => 'Guide']);
+        $pageRepository = $this->createMock(PageRepositoryInterface::class);
+        $pageRepository->method('getById')->willReturn($existing);
+        $output = new BufferedOutput();
+
+        $this->generator(null, $pageRepository, null, null, $this->memoryTracker($hashes))->generate($this->context([
+            'pages' => [['identifier' => 'guide', 'title' => 'Guide', 'content' => 'new']],
+        ]), $output);
+
+        self::assertStringContainsString('CMS page guide kept: edited since the seed wrote it.', $output->fetch());
+    }
+
+    public function testRerunNamesTheUnhashedBlockThatDiffers(): void
+    {
+        $hashes = ['promo' => null];
+        $existing = $this->block(['title' => 'Promo', 'content' => 'merchant text']);
+        $blockRepository = $this->createMock(BlockRepositoryInterface::class);
+        $blockRepository->method('getById')->willReturn($existing);
+        $output = new BufferedOutput();
+
+        $this->generator(null, null, null, $blockRepository, $this->memoryTracker($hashes, '47'))->generate($this->context([
+            'blocks' => [['identifier' => 'promo', 'title' => 'Promo', 'content' => 'new']],
+        ]), $output);
+
+        self::assertStringContainsString('CMS block promo kept: edited since the seed wrote it.', $output->fetch());
     }
 
     public function testRerunRecordsHashOfAnUnhashedPageThatAlreadyMatches(): void
