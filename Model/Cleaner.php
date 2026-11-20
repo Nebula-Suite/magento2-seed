@@ -127,6 +127,15 @@ class Cleaner
             if (in_array($entry['entity_type'], [EntityTracker::TYPE_STORE_VIEW, EntityTracker::TYPE_STORE_GROUP, EntityTracker::TYPE_WEBSITE], true)) {
                 $touchedStores = true;
             }
+            if ($entry['entity_type'] === EntityTracker::TYPE_CONFIG
+                && $this->tracker->isTrackedElsewhere($profile, $runId, EntityTracker::TYPE_CONFIG, $entry['natural_key'])
+            ) {
+                $output->writeln(sprintf(
+                    '  <comment>Kept config "%s": another profile still tracks it.</comment>',
+                    $entry['natural_key']
+                ));
+                continue;
+            }
             if ($this->remove($entry['entity_type'], $entry['entity_id'], $entry['natural_key'])) {
                 $removed++;
             }
