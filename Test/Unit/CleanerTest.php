@@ -253,6 +253,27 @@ class CleanerTest extends TestCase
         self::assertSame(['colour'], $deleted);
     }
 
+    public function testKeepsAConfigValueAnotherProfileStillTracks(): void
+    {
+        $shared = 'default/0/general/locale/code';
+        $own = 'stores/5/design/theme/theme_id';
+        $tracker = $this->createStub(EntityTracker::class);
+        $tracker->method('entries')->willReturn([
+            ['entity_type' => EntityTracker::TYPE_CONFIG, 'entity_id' => $own, 'natural_key' => $own],
+            ['entity_type' => EntityTracker::TYPE_CONFIG, 'entity_id' => $shared, 'natural_key' => $shared],
+        ]);
+        $tracker->method('isTrackedElsewhere')->willReturnCallback(
+            fn (?string $profile, ?string $runId, string $type, string $key): bool => $profile === 'beauty' && $key === $shared
+        );
+        $extras = $this->createMock(\Siteation\Seed\Model\ExtrasRemover::class);
+        $extras->expects(self::once())->method('remove')->with(EntityTracker::TYPE_CONFIG, $own, $own)->willReturn(true);
+
+        $removed = $this->cleaner([EntityTracker::class => $tracker, \Siteation\Seed\Model\ExtrasRemover::class => $extras])
+            ->clean('beauty', null, new NullOutput());
+
+        self::assertSame(1, $removed);
+    }
+
     public function testSkipsTheAssetLookupWhileDeletingCmsContent(): void
     {
         $tracker = $this->createStub(EntityTracker::class);

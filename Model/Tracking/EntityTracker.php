@@ -183,6 +183,39 @@ class EntityTracker
     }
 
     /**
+     * Whether a tracked entity is also recorded by a profile or run outside the one being cleaned.
+     *
+     * @param string|null $profile
+     * @param string|null $runId
+     * @param string $entityType
+     * @param string $naturalKey
+     * @return bool
+     */
+    public function isTrackedElsewhere(?string $profile, ?string $runId, string $entityType, string $naturalKey): bool
+    {
+        if ($profile === null && $runId === null) {
+            return false;
+        }
+
+        $connection = $this->resource->getConnection();
+        $select = $connection->select()
+            ->from($this->table(), 'COUNT(*)')
+            ->where('entity_type = ?', $entityType)
+            ->where('natural_key = ?', $naturalKey);
+
+        $inScope = [];
+        if ($profile !== null) {
+            $inScope[] = $connection->quoteInto('profile = ?', $profile);
+        }
+        if ($runId !== null) {
+            $inScope[] = $connection->quoteInto('run_id = ?', $runId);
+        }
+        $select->where('NOT (' . implode(' AND ', $inScope) . ')');
+
+        return (int) $connection->fetchOne($select) > 0;
+    }
+
+    /**
      * @return string[] profile codes that own entries of the run
      */
     public function profilesOfRun(string $runId): array
