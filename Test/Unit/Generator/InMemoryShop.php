@@ -112,7 +112,7 @@ final class InMemoryShop
             return $changed;
         });
 
-        $resource = $this->test->getMockBuilder(ResourceConnection::class)->disableOriginalConstructor()->getMock();
+        $resource = ($this->mock)(ResourceConnection::class);
         $resource->method('getConnection')->willReturn($connection);
         $resource->method('getTableName')->willReturnArgument(0);
 
@@ -122,7 +122,7 @@ final class InMemoryShop
     public function tracker(): EntityTracker
     {
         $shop = $this;
-        $tracker = $this->test->getMockBuilder(EntityTracker::class)->disableOriginalConstructor()->getMock();
+        $tracker = ($this->mock)(EntityTracker::class);
         $tracker->method('record')->willReturnCallback(
             function (string $run, string $profile, string $type, string $id, string $key) use ($shop): void {
                 $shop->tracked[] = ['profile' => $profile, 'type' => $type, 'entity_id' => $id, 'natural_key' => $key];
