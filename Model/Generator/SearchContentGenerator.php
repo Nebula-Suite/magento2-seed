@@ -11,6 +11,7 @@ use Magento\Search\Model\QueryFactory;
 use Magento\Search\Model\ResourceModel\Query as QueryResource;
 use Siteation\Seed\Model\Run\RunContext;
 use Siteation\Seed\Model\Tracking\EntityTracker;
+use Siteation\Seed\Model\Tracking\RowRelocator;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
@@ -25,7 +26,8 @@ class SearchContentGenerator implements GeneratorInterface
         private readonly SynonymGroupInterfaceFactory $synonymGroupFactory,
         private readonly SynonymGroupRepositoryInterface $synonymGroupRepository,
         private readonly ResourceConnection $resource,
-        private readonly EntityTracker $tracker
+        private readonly EntityTracker $tracker,
+        private readonly RowRelocator $relocator
     ) {
     }
 
@@ -91,6 +93,9 @@ class SearchContentGenerator implements GeneratorInterface
         );
         if ($exists) {
             return false; // a live shop's own term; not ours to track or remove
+        }
+        if ($this->relocator->move($profileCode, EntityTracker::TYPE_SEARCH_TERM, $text, $storeId, 'search_query', 'query_id')) {
+            return false;
         }
 
         $query = $this->queryFactory->create();
