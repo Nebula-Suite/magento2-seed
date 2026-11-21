@@ -31,10 +31,10 @@ class ViewGrowthDuplicatesTest extends TestCase
 
     public function testGuestSubscribersMoveInsteadOfDuplicatingWhenViewsGrow(): void
     {
-        $fresh = new InMemoryShop($this);
+        $fresh = $this->shop();
         $this->subscribe($fresh, self::VIEWS);
 
-        $upgraded = new InMemoryShop($this);
+        $upgraded = $this->shop();
         $this->subscribe($upgraded, [10]);
         $this->subscribe($upgraded, self::VIEWS);
 
@@ -48,7 +48,7 @@ class ViewGrowthDuplicatesTest extends TestCase
 
     public function testSubscriberTheProfileDoesNotOwnStaysWhereItIs(): void
     {
-        $shop = new InMemoryShop($this);
+        $shop = $this->shop();
         $shop->insert('newsletter_subscriber', ['subscriber_email' => 'qa-news-1@example.com', 'store_id' => 10], 'subscriber_id');
         $this->subscribe($shop, self::VIEWS);
 
@@ -57,10 +57,10 @@ class ViewGrowthDuplicatesTest extends TestCase
 
     public function testSearchTermsMoveInsteadOfDuplicatingWhenViewsGrow(): void
     {
-        $fresh = new InMemoryShop($this);
+        $fresh = $this->shop();
         $this->searchTerms($fresh, self::VIEWS);
 
-        $upgraded = new InMemoryShop($this);
+        $upgraded = $this->shop();
         $this->searchTerms($upgraded, [10]);
         $this->searchTerms($upgraded, self::VIEWS);
 
@@ -70,6 +70,11 @@ class ViewGrowthDuplicatesTest extends TestCase
             $this->pairs($fresh, 'search_query', 'query_text'),
             $this->pairs($upgraded, 'search_query', 'query_text')
         );
+    }
+
+    private function shop(): InMemoryShop
+    {
+        return new InMemoryShop(fn (string $class): object => $this->createMock($class));
     }
 
     /**

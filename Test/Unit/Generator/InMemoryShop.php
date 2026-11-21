@@ -7,7 +7,6 @@ namespace Siteation\Seed\Test\Unit\Generator;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
-use PHPUnit\Framework\TestCase;
 use Siteation\Seed\Model\Tracking\EntityTracker;
 
 /**
@@ -27,7 +26,10 @@ final class InMemoryShop
 
     private int $nextId = 1;
 
-    public function __construct(private readonly TestCase $test)
+    /**
+     * @param \Closure $mock builds a mock for a class name, handed in by the test case
+     */
+    public function __construct(public readonly \Closure $mock)
     {
         $this->queries = new \SplObjectStorage();
     }
@@ -63,10 +65,10 @@ final class InMemoryShop
     public function resource(): ResourceConnection
     {
         $shop = $this;
-        $connection = $this->test->getMockBuilder(AdapterInterface::class)->getMock();
+        $connection = ($this->mock)(AdapterInterface::class);
         $connection->method('select')->willReturnCallback(function () use ($shop) {
             $query = new \ArrayObject(['table' => '', 'column' => '', 'where' => []]);
-            $select = $shop->test->getMockBuilder(Select::class)->disableOriginalConstructor()->getMock();
+            $select = ($shop->mock)(Select::class);
             $select->method('from')->willReturnCallback(function (string $table, string $column) use ($select, $query) {
                 $query['table'] = $table;
                 $query['column'] = $column;
