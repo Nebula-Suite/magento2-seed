@@ -18,6 +18,7 @@ use Siteation\Seed\Model\Media\ContentAssetLookupGuard;
 use Siteation\Seed\Model\Profile\Profile;
 use Siteation\Seed\Model\Random\SeededRandom;
 use Siteation\Seed\Model\Run\RunContext;
+use Siteation\Seed\Model\Run\StoreContext;
 use Siteation\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\NullOutput;
@@ -80,7 +81,7 @@ class CmsGeneratorTest extends TestCase
 
     public function testRerunKeepsTrackedBlockUntouched(): void
     {
-        $existing = $this->createMock(Block::class);
+        $existing = $this->block([]);
         $existing->expects(self::never())->method('setContent');
 
         $blockFactory = $this->createMock(BlockInterfaceFactory::class);
@@ -155,6 +156,54 @@ class CmsGeneratorTest extends TestCase
         $this->generator($pageFactory, $pageRepository, null, null, $this->tracker([]))->generate($this->context([
             'pages' => [['identifier' => 'guide', 'title' => 'Guide', 'content' => 'x']],
         ]), new NullOutput());
+    }
+
+    public function testRerunWidensTrackedPageToViewsAddedSinceTheFirstRun(): void
+    {
+        $existing = $this->page(['title' => 'Guide', 'content' => 'x'], [1]);
+        $existing->expects(self::once())->method('setData')->with('stores', [1, 20])->willReturnSelf();
+        $pageRepository = $this->createMock(PageRepositoryInterface::class);
+        $pageRepository->method('getById')->with('222')->willReturn($existing);
+        $pageRepository->expects(self::once())->method('save')->with($existing)->willReturn($existing);
+
+        $this->generator(null, $pageRepository, null, null, $this->tracker([EntityTracker::TYPE_CMS_PAGE . '|guide' => '222']))
+            ->generate($this->multiViewContext(['pages' => [['identifier' => 'guide', 'title' => 'Guide', 'content' => 'x']]]), new NullOutput());
+    }
+
+    public function testRerunLeavesAPageAssignedToAllViewsAlone(): void
+    {
+        $existing = $this->page(['title' => 'Guide', 'content' => 'x'], [0]);
+        $pageRepository = $this->createMock(PageRepositoryInterface::class);
+        $pageRepository->method('getById')->with('222')->willReturn($existing);
+        $pageRepository->expects(self::never())->method('save');
+
+        $this->generator(null, $pageRepository, null, null, $this->tracker([EntityTracker::TYPE_CMS_PAGE . '|guide' => '222']))
+            ->generate($this->multiViewContext(['pages' => [['identifier' => 'guide', 'title' => 'Guide', 'content' => 'x']]]), new NullOutput());
+    }
+
+    public function testNewPageIsAssignedToEveryRunView(): void
+    {
+        $page = $this->page([]);
+        $page->expects(self::atLeastOnce())->method('setData')->with('stores', [1, 20])->willReturnSelf();
+        $pageFactory = $this->createMock(PageInterfaceFactory::class);
+        $pageFactory->method('create')->willReturn($page);
+        $pageRepository = $this->createMock(PageRepositoryInterface::class);
+        $pageRepository->method('save')->willReturn($page);
+
+        $this->generator($pageFactory, $pageRepository, null, null, $this->tracker([]))
+            ->generate($this->multiViewContext(['pages' => [['identifier' => 'guide', 'title' => 'Guide', 'content' => 'x']]]), new NullOutput());
+    }
+
+    public function testRerunWidensTrackedBlockToViewsAddedSinceTheFirstRun(): void
+    {
+        $existing = $this->block(['title' => 'B', 'content' => 'x'], [1]);
+        $existing->expects(self::once())->method('setData')->with('stores', [1, 20])->willReturnSelf();
+        $blockRepository = $this->createMock(BlockRepositoryInterface::class);
+        $blockRepository->method('getById')->with('47')->willReturn($existing);
+        $blockRepository->expects(self::once())->method('save')->with($existing)->willReturn($existing);
+
+        $this->generator(null, null, null, $blockRepository, $this->tracker([EntityTracker::TYPE_CMS_BLOCK . '|b' => '47']))
+            ->generate($this->multiViewContext(['blocks' => [['identifier' => 'b', 'title' => 'B', 'content' => 'x']]]), new NullOutput());
     }
 
     public function testRerunUpdatesTrackedPageTheMerchantLeftAlone(): void
@@ -317,11 +366,13 @@ class CmsGeneratorTest extends TestCase
 
     /**
      * @param array<string, string> $values field => value the block holds
+     * @param int[] $storeIds views the block is assigned to
      * @return Block&MockObject
      */
-    private function block(array $values): Block
+    private function block(array $values, array $storeIds = [0]): Block
     {
         $block = $this->createMock(Block::class);
+        $block->method('getData')->with('store_id')->willReturn($storeIds);
         foreach (['setIdentifier', 'setTitle', 'setContent', 'setIsActive', 'setData'] as $setter) {
             $block->method($setter)->willReturnSelf();
         }
@@ -334,11 +385,13 @@ class CmsGeneratorTest extends TestCase
 
     /**
      * @param array<string, string>|null $values field => value the page holds, null to leave getters free
+     * @param int[] $storeIds views the page is assigned to
      * @return Page&MockObject
      */
-    private function page(?array $values = null): Page
+    private function page(?array $values = null, array $storeIds = [0]): Page
     {
         $page = $this->createMock(Page::class);
+        $page->method('getData')->with('store_id')->willReturn($storeIds);
         foreach (['setIdentifier', 'setTitle', 'setContent', 'setContentHeading', 'setPageLayout', 'setIsActive', 'setMetaTitle', 'setMetaDescription', 'setMetaKeywords'] as $setter) {
             $page->method($setter)->willReturnSelf();
         }
@@ -384,6 +437,15 @@ class CmsGeneratorTest extends TestCase
             $tracker,
             $guard ?? new ContentAssetLookupGuard()
         );
+    }
+
+    /** @param array<string, mixed> $cms */
+    private function multiViewContext(array $cms): RunContext
+    {
+        $context = $this->context($cms);
+        $context->setStore(new StoreContext(1, 1, 1, 2, [1], [1 => 'en_IE', 20 => 'en_IE'], ['nl' => 20]));
+
+        return $context;
     }
 
     /** @param array<string, mixed> $cms */

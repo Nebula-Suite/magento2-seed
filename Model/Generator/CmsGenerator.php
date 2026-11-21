@@ -69,8 +69,13 @@ class CmsGenerator implements GeneratorInterface
         }
 
         $storeCtx = $context->getStore();
-        $defaultStores = [$storeCtx !== null ? $storeCtx->storeViewId : (int) Store::DEFAULT_STORE_ID];
         $viewLocales = $storeCtx?->viewLocales ?? [];
+        // Every run view, so a view the seed adds never falls back to Magento's tagless default 404.
+        $defaultStores = match (true) {
+            $storeCtx === null => [(int) Store::DEFAULT_STORE_ID],
+            $viewLocales !== [] => array_map('intval', array_keys($viewLocales)),
+            default => [$storeCtx->storeViewId],
+        };
 
         $pageCounts = ['created' => 0, 'updated' => 0, 'kept' => 0];
         foreach ($pages as $page) {
@@ -129,6 +134,29 @@ class CmsGenerator implements GeneratorInterface
     public static function blockHash(BlockInterface $block): string
     {
         return ContentHash::of(['title' => $block->getTitle(), 'content' => $block->getContent()]);
+    }
+
+    /**
+     * Adds run views a tracked page or block is missing, so views added after the first run get it too.
+     * Never removes a view: an owner may have assigned more.
+     *
+     * @param \Magento\Framework\Model\AbstractModel $entity
+     * @param int[] $storeIds
+     * @param callable $save
+     * @return void
+     */
+    private function widenStores(\Magento\Framework\Model\AbstractModel $entity, array $storeIds, callable $save): void
+    {
+        $current = array_map('intval', (array) $entity->getData('store_id'));
+        if (in_array((int) Store::DEFAULT_STORE_ID, $current, true)) {
+            return;
+        }
+        $missing = array_diff($storeIds, $current);
+        if ($missing === []) {
+            return;
+        }
+        $entity->setData('stores', array_values(array_unique(array_merge($current, $missing))));
+        $this->guard->run($save);
     }
 
     /**
@@ -195,6 +223,7 @@ class CmsGenerator implements GeneratorInterface
                 $page = null;
             }
             if ($page !== null) {
+                $this->widenStores($page, $storeIds, fn () => $this->pageRepository->save($page));
                 $current = self::pageHash($page);
                 $decision = $this->decide($profileCode, EntityTracker::TYPE_CMS_PAGE, $naturalKey, $current, $shipped);
                 if ($decision !== ContentHash::UPDATE) {
@@ -358,6 +387,7 @@ class CmsGenerator implements GeneratorInterface
             }
         }
         if ($block !== null) {
+            $this->widenStores($block, $storeIds, fn () => $this->blockRepository->save($block));
             $current = self::blockHash($block);
             $decision = $this->decide($profileCode, EntityTracker::TYPE_CMS_BLOCK, $naturalKey, $current, $shipped);
             if ($decision !== ContentHash::UPDATE) {
