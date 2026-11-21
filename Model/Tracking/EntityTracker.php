@@ -18,6 +18,8 @@ class EntityTracker
     public const TYPE_ATTRIBUTE = 'attribute';
     public const TYPE_ATTRIBUTE_OPTION = 'attribute_option';
     public const TYPE_ATTRIBUTE_SWATCH = 'attribute_swatch';
+    public const TYPE_OPTION_STORE_LABEL = 'option_store_label';
+    public const TYPE_ATTRIBUTE_STORE_LABEL = 'attribute_store_label';
     public const TYPE_ATTRIBUTE_SET = 'attribute_set';
     public const TYPE_ATTRIBUTE_GROUP = 'attribute_group';
     public const TYPE_CATEGORY = 'category';

@@ -33,6 +33,7 @@ use Siteation\Seed\Model\Media\ContentAssetLookupGuard;
 use Siteation\Seed\Model\Media\ProductImageRemover;
 use Siteation\Seed\Model\Store\ValetEnvWriter;
 use Siteation\Seed\Model\Tracking\EntityTracker;
+use Siteation\Seed\Model\Translation\StoreValues;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
@@ -70,7 +71,8 @@ class Cleaner
         private readonly ContentAssetLookupGuard $assetLookupGuard,
         private readonly ProductAttributeOptionManagementInterface $optionManagement,
         private readonly AttributeGroupRepositoryInterface $attributeGroupRepository,
-        private readonly AttributeUsage $attributeUsage
+        private readonly AttributeUsage $attributeUsage,
+        private readonly StoreValues $storeValues
     ) {
     }
 
@@ -237,6 +239,12 @@ class Cleaner
                 case EntityTracker::TYPE_ATTRIBUTE_OPTION:
                     // natural key is "<attribute code>/<label>"; the attribute itself is not ours
                     $this->optionManagement->delete(strstr($naturalKey, '/', true) ?: $naturalKey, (int) $entityId);
+                    return true;
+                case EntityTracker::TYPE_OPTION_STORE_LABEL:
+                    $this->storeValues->deleteLabel('option', (int) $entityId);
+                    return true;
+                case EntityTracker::TYPE_ATTRIBUTE_STORE_LABEL:
+                    $this->storeValues->deleteLabel('attribute', (int) $entityId);
                     return true;
                 case EntityTracker::TYPE_ORDER:
                     $this->orderRepository->delete($this->orderRepository->get((int) $entityId));

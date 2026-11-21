@@ -108,7 +108,7 @@ class ProfileValidator
             $errors[] = 'menu.json needs an "items" list of menu nodes.';
         }
 
-        return $errors;
+        return [...$errors, ...(new I18nValidator())->validate($profile)];
     }
 
     /**

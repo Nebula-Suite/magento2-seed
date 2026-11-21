@@ -151,6 +151,21 @@ bin/magento seed:clean --profile=nebula-qa     # remove exactly what was built</
   <li>The run stops before writing anything when a view code is already in use on the shop by a view the profile did not create. <code>seed:profile:validate</code> checks this as well.</li>
 </ul>
 
+<h2>Translating products, categories and filters per view</h2>
+<p>A profile with declared products and views of other locales can ship the text for each language. Put one file per locale in the profile's <code>i18n/</code> folder, named after the view locale:</p>
+<pre><code>i18n/nl_NL.json
+{ "products":   { "SKU-1": { "name": "Booglamp", "description": "&lt;p&gt;Hoge booglamp.&lt;/p&gt;" } },
+  "categories": { "lamps": { "name": "Lampen" } },
+  "attributes": { "tone": { "label": "Tint", "options": { "Cool": "Koel" } } } }</code></pre>
+<ul>
+  <li>Products are keyed by SKU (<code>name</code>, <code>short_description</code>, <code>description</code>, <code>meta_title</code>, <code>meta_description</code>), categories by <code>url_key</code> (or <code>parent/child</code> when the key repeats), attributes by code with a filter <code>label</code> and <code>options</code> keyed by the admin label.</li>
+  <li>The text is written at every view of that locale. A field you leave out keeps the default text. The default view is never touched.</li>
+  <li>Product and category URLs keep their keys unless <code>profile.json</code> sets <code>translate_url_keys</code>.</li>
+  <li>A second run writes nothing. A value is rewritten only while the view still holds what the seed wrote, so an edit in the admin survives.</li>
+  <li><code>seed:profile:validate</code> checks that every key exists in the profile, every locale belongs to a view, and that HTML tags, <code>%</code> placeholders and <code>{{...}}</code> directives match the source text.</li>
+  <li><code>seed:clean</code> removes the option and attribute labels the seed created.</li>
+</ul>
+
 <h2>The verify gate</h2>
 <p><code>seed:verify</code> walks a manifest of admin grids (<code>etc/seed-verify.json</code>), one line per grid with the minimum row count a fully seeded shop must have, and exits red while any grid is below its minimum. Use it two ways:</p>
 <ul>

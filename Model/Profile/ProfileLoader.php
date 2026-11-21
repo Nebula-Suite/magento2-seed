@@ -54,6 +54,11 @@ class ProfileLoader
             }
         }
 
+        $i18n = $this->readI18n($dir);
+        if ($i18n !== []) {
+            $data['i18n'] = $i18n;
+        }
+
         // Shallow-merge _base defaults beneath the profile's own values.
         $baseFile = $root . '/_base/profile.json';
         if ($this->file->isExists($baseFile)) {
@@ -146,6 +151,28 @@ class ProfileLoader
         }
 
         return $codes;
+    }
+
+    /**
+     * The per locale translation files in the profile's i18n/ folder.
+     *
+     * @param string $dir profile directory
+     * @return array<string, array<string, mixed>> locale => file contents, sorted by locale
+     */
+    private function readI18n(string $dir): array
+    {
+        if (!$this->file->isDirectory($dir . '/i18n')) {
+            return [];
+        }
+        $files = [];
+        foreach ($this->file->readDirectory($dir . '/i18n') as $path) {
+            if (str_ends_with($path, '.json')) {
+                $files[basename($path, '.json')] = $this->readJson($path);
+            }
+        }
+        ksort($files);
+
+        return $files;
     }
 
     /** @return array<string, mixed> */
