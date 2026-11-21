@@ -17,6 +17,7 @@ use Magento\Newsletter\Model\TemplateFactory;
 use Siteation\Seed\Model\Run\RunContext;
 use Siteation\Seed\Model\Tracking\ContentHash;
 use Siteation\Seed\Model\Tracking\EntityTracker;
+use Siteation\Seed\Model\Tracking\RowRelocator;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
@@ -35,7 +36,8 @@ class NewsletterGenerator implements GeneratorInterface
         private readonly QueueResource $queueResource,
         private readonly CustomerRepositoryInterface $customerRepository,
         private readonly ResourceConnection $resource,
-        private readonly EntityTracker $tracker
+        private readonly EntityTracker $tracker,
+        private readonly RowRelocator $relocator
     ) {
     }
 
@@ -132,6 +134,17 @@ class NewsletterGenerator implements GeneratorInterface
                 ->where('store_id = ?', $storeId)
         );
         if ($exists) {
+            return false;
+        }
+        $moved = $this->relocator->move(
+            $context->profile->getCode(),
+            EntityTracker::TYPE_NEWSLETTER_SUBSCRIBER,
+            $email,
+            $storeId,
+            'newsletter_subscriber',
+            'subscriber_id'
+        );
+        if ($moved) {
             return false;
         }
 

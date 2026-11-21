@@ -21,6 +21,7 @@ use Siteation\Seed\Model\Random\SeededRandom;
 use Siteation\Seed\Model\Run\RunContext;
 use Siteation\Seed\Model\Tracking\ContentHash;
 use Siteation\Seed\Model\Tracking\EntityTracker;
+use Siteation\Seed\Model\Tracking\RowRelocator;
 
 class NewsletterGeneratorTest extends TestCase
 {
@@ -129,7 +130,8 @@ class NewsletterGeneratorTest extends TestCase
             $this->createStub(QueueResource::class),
             $this->createStub(CustomerRepositoryInterface::class),
             $this->createStub(ResourceConnection::class),
-            $tracker
+            $tracker,
+            $this->createStub(RowRelocator::class)
         );
         $profile = new Profile(['code' => 'sample'], '/srv/seed/sample');
         $context = new RunContext('run-1', 1, $profile, '2026-01-01', new SeededRandom(1));

@@ -108,6 +108,24 @@ class EntityTracker
     }
 
     /**
+     * Points a tracked entity at a new natural key, after the seed moved it to another store view.
+     *
+     * @param string $profile
+     * @param string $entityType
+     * @param string $entityId
+     * @param string $naturalKey
+     * @return void
+     */
+    public function rename(string $profile, string $entityType, string $entityId, string $naturalKey): void
+    {
+        $this->resource->getConnection()->update(
+            $this->table(),
+            ['natural_key' => $naturalKey],
+            ['profile = ?' => $profile, 'entity_type = ?' => $entityType, 'entity_id = ?' => $entityId]
+        );
+    }
+
+    /**
      * The hash of the content the seed last wrote to a tracked entity (see ContentHash).
      *
      * @param string $profile
