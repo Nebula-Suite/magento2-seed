@@ -21,6 +21,7 @@ use Magento\Store\Model\WebsiteFactory;
 use Siteation\Seed\Model\Run\RunContext;
 use Siteation\Seed\Model\Run\StoreContext;
 use Siteation\Seed\Model\Store\ValetEnvWriter;
+use Siteation\Seed\Model\Store\ViewLocale;
 use Siteation\Seed\Model\Store\ViewOwnership;
 use Siteation\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -73,7 +74,8 @@ class StoreGenerator implements GeneratorInterface
         private readonly ThemeProviderInterface $themeProvider,
         private readonly ValetEnvWriter $hostMap,
         private readonly EntityTracker $tracker,
-        private readonly ViewOwnership $viewOwnership
+        private readonly ViewOwnership $viewOwnership,
+        private readonly ViewLocale $viewLocale
     ) {
     }
 
@@ -186,7 +188,12 @@ class StoreGenerator implements GeneratorInterface
             $extraViews[$code] = $this->ensureView($context, $code, $viewData, $websiteId, $groupId, $output);
             $locale = (string) ($viewData['locale'] ?? '');
             if ($locale !== '') {
-                $this->configWriter->save('general/locale/code', $locale, ScopeInterface::SCOPE_STORES, $extraViews[$code]);
+                $this->viewLocale->apply(
+                    $context->runId,
+                    $context->profile->getCode(),
+                    $extraViews[$code],
+                    $locale
+                );
             }
         }
         $this->storeManager->reinitStores();
