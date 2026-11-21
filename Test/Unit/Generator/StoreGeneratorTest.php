@@ -27,6 +27,7 @@ use Siteation\Seed\Model\Profile\Profile;
 use Siteation\Seed\Model\Random\SeededRandom;
 use Siteation\Seed\Model\Run\RunContext;
 use Siteation\Seed\Model\Store\ValetEnvWriter;
+use Siteation\Seed\Model\Store\ViewLocale;
 use Siteation\Seed\Model\Store\ViewOwnership;
 use Siteation\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\NullOutput;
@@ -166,6 +167,14 @@ class StoreGeneratorTest extends TestCase
                 $writes[] = [$path, $value, $scope, $id];
             }
         );
+        $applied = [];
+        $viewLocale = $this->createStub(ViewLocale::class);
+        $viewLocale->method('apply')->willReturnCallback(
+            static function (string $runId, string $profile, int $viewId, string $locale) use (&$applied): bool {
+                $applied[] = [$locale, $viewId];
+                return true;
+            }
+        );
         $context = $this->extraViewsContext();
 
         $this->generator(
@@ -174,7 +183,8 @@ class StoreGeneratorTest extends TestCase
             untrackedTypes: [EntityTracker::TYPE_STORE_VIEW],
             writer: $writer,
             storeFactory: $storeFactory,
-            storeResource: $storeResource
+            storeResource: $storeResource,
+            viewLocale: $viewLocale
         )->generate($context, new NullOutput());
 
         $store = $context->getStore();
@@ -187,8 +197,7 @@ class StoreGeneratorTest extends TestCase
             self::assertSame(1, $view->getData('website_id'));
             self::assertSame($sort, $view->getData('sort_order'));
         }
-        self::assertContains(['general/locale/code', 'nl_NL', 'stores', 20], $writes);
-        self::assertContains(['general/locale/code', 'de_DE', 'stores', 21], $writes);
+        self::assertSame([['nl_NL', 20], ['de_DE', 21]], $applied);
         self::assertNotContains(['general/locale/code', 'nl_NL', 'stores', 7], $writes);
     }
 
@@ -301,7 +310,8 @@ class StoreGeneratorTest extends TestCase
         ?WriterInterface $writer = null,
         ?StoreFactory $storeFactory = null,
         ?StoreResource $storeResource = null,
-        ?ViewOwnership $ownership = null
+        ?ViewOwnership $ownership = null,
+        ?ViewLocale $viewLocale = null
     ): StoreGenerator {
         $defaultView = $this->createStub(StoreInterface::class);
         $defaultView->method('getWebsiteId')->willReturn(1);
@@ -340,7 +350,8 @@ class StoreGeneratorTest extends TestCase
             $this->createStub(ThemeProviderInterface::class),
             $hostMap ?? $this->createStub(ValetEnvWriter::class),
             $tracker,
-            $ownership ?? $this->createStub(ViewOwnership::class)
+            $ownership ?? $this->createStub(ViewOwnership::class),
+            $viewLocale ?? $this->createStub(ViewLocale::class)
         );
     }
 }
