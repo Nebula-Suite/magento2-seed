@@ -105,7 +105,7 @@ class ViewUrlRewrites
     private function categoryUrls(int $rootCategoryId, int $storeId): array
     {
         $urls = [];
-        $categories = $this->categoryFactory->create()->getCategories($rootCategoryId, 1, false, true, false);
+        $categories = $this->categoryFactory->create()->getCategories($rootCategoryId, 0, false, true, false);
         $categories->setStoreId($storeId);
         foreach ($categories as $category) {
             /** @var Category $category */
