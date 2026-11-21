@@ -400,7 +400,8 @@ class CmsGenerator implements GeneratorInterface
             $block = $this->blockFactory->create();
             $block->setIdentifier($identifier)
                 ->setIsActive(true)
-                ->setData('stores', $storeIds);
+                ->setData('stores', $storeIds)
+                ->setData('store_id', $storeIds);
         }
         $block->setTitle($title)->setContent($content);
 

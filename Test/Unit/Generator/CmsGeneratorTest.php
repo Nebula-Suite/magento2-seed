@@ -181,6 +181,44 @@ class CmsGeneratorTest extends TestCase
             ->generate($this->multiViewContext(['pages' => [['identifier' => 'guide', 'title' => 'Guide', 'content' => 'x']]]), new NullOutput());
     }
 
+    public function testLocaleBlockVariantsAreSavedWithTheirOwnStoreIds(): void
+    {
+        $storeIdsByBlock = [];
+        $blockFactory = $this->createMock(BlockInterfaceFactory::class);
+        $blockFactory->method('create')->willReturnCallback(function () use (&$storeIdsByBlock): Block {
+            $block = $this->createMock(Block::class);
+            $data = [];
+            foreach (['setIdentifier', 'setTitle', 'setContent', 'setIsActive'] as $setter) {
+                $block->method($setter)->willReturnSelf();
+            }
+            $block->method('setData')->willReturnCallback(function (string $key, $value) use ($block, &$data) {
+                $data[$key] = $value;
+                return $block;
+            });
+            $block->method('getId')->willReturnCallback(function () use (&$storeIdsByBlock, &$data): string {
+                $storeIdsByBlock[] = $data['store_id'] ?? null;
+                return '47';
+            });
+
+            return $block;
+        });
+        $blockRepository = $this->createMock(BlockRepositoryInterface::class);
+        $blockRepository->method('save')->willReturnArgument(0);
+
+        $context = $this->context(['blocks' => [[
+            'identifier' => 'promo',
+            'title' => 'Promo',
+            'content' => 'x',
+            'translations' => ['nl_NL' => ['title' => 'Actie', 'content' => 'y']],
+        ]]]);
+        $context->setStore(new StoreContext(1, 1, 1, 2, [1], [1 => 'en_IE', 20 => 'nl_NL'], ['nl' => 20]));
+
+        $this->generator(null, null, $blockFactory, $blockRepository, $this->tracker([]))
+            ->generate($context, new NullOutput());
+
+        self::assertSame([[1], [20]], $storeIdsByBlock);
+    }
+
     public function testNewPageIsAssignedToEveryRunView(): void
     {
         $page = $this->page([]);
