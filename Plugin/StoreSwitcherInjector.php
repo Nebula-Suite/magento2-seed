@@ -55,7 +55,7 @@ class StoreSwitcherInjector
             return;
         }
 
-        $html = $this->buildHtml();
+        $html = $this->buildHtml($this->pageStoreId($body));
         if ($html !== '') {
             $subject->setBody(str_replace('</body>', self::MARKER . $html . '</body>', $body));
         }
@@ -68,9 +68,24 @@ class StoreSwitcherInjector
         return !$header || str_contains((string) $header->getFieldValue(), 'text/html');
     }
 
-    private function buildHtml(): string
+    /**
+     * The store the HTML was built for: the marker cached with the page, else the store rendered in this request.
+     * Null when neither is known, because the request store (the store cookie) can differ from a cached page's.
+     *
+     * @param string $body
+     * @return int|null
+     */
+    private function pageStoreId(string $body): ?int
     {
-        $currentId = $this->renderedStore->get() ?? (int) $this->storeManager->getStore()->getId();
+        if (preg_match(RecordRenderedStore::MARKER_PATTERN, $body, $match)) {
+            return (int) $match[1];
+        }
+
+        return $this->renderedStore->get();
+    }
+
+    private function buildHtml(?int $currentId): string
+    {
         $links = [];
         foreach ($this->storeManager->getStores() as $store) {
             if (!$store->getIsActive()) {

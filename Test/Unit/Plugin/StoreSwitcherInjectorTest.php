@@ -15,12 +15,33 @@ use Siteation\Seed\Plugin\StoreSwitcherInjector;
 
 class StoreSwitcherInjectorTest extends TestCase
 {
-    public function testMarksTheRequestStoreWithoutEmulation(): void
+    public function testMarksTheStoreRenderedInThisRequest(): void
     {
-        $body = $this->inject(new RenderedStore());
+        $rendered = new RenderedStore();
+        $rendered->set(1);
+
+        $body = $this->inject($rendered);
 
         self::assertMatchesRegularExpression('/<span[^>]*>Default<\/span>/', $body);
         self::assertMatchesRegularExpression('/<a [^>]*>Track<\/a>/', $body);
+    }
+
+    public function testCachedPageMarksItsOwnStoreNotTheCookieStore(): void
+    {
+        $cached = '<html><body>page<!--siteation-seed-store:1--></body></html>';
+
+        $body = $this->inject(new RenderedStore(), true, $cached, 50);
+
+        self::assertMatchesRegularExpression('/<span[^>]*>Default<\/span>/', $body);
+        self::assertMatchesRegularExpression('/<a [^>]*>Track<\/a>/', $body);
+    }
+
+    public function testMarksNoStoreWhenThePageStoreIsUnknown(): void
+    {
+        $body = $this->inject(new RenderedStore());
+
+        self::assertStringContainsString('data-nebula-dev-bar', $body);
+        self::assertDoesNotMatchRegularExpression('/<span[^>]*>(Default|Track)<\/span>/', $body);
     }
 
     public function testMarksTheEmulatedStoreAfterEmulationEnded(): void
@@ -28,7 +49,7 @@ class StoreSwitcherInjectorTest extends TestCase
         $rendered = new RenderedStore();
         $rendered->set(50);
 
-        $body = $this->inject($rendered);
+        $body = $this->inject($rendered, true, null, 1);
 
         self::assertMatchesRegularExpression('/<span[^>]*>Track<\/span>/', $body);
         self::assertMatchesRegularExpression('/<a [^>]*>Default<\/a>/', $body);
@@ -66,16 +87,21 @@ class StoreSwitcherInjectorTest extends TestCase
         self::assertSame('', $body, 'the response body is never rewritten');
     }
 
-    private function inject(RenderedStore $rendered, bool $barOn = true): string
+    private function inject(
+        RenderedStore $rendered,
+        bool $barOn = true,
+        ?string $page = null,
+        int $requestStoreId = 1
+    ): string
     {
         $stores = [1 => $this->store(1, 'Default'), 50 => $this->store(50, 'Track')];
         $storeManager = $this->createStub(StoreManagerInterface::class);
-        $storeManager->method('getStore')->willReturn($stores[1]);
+        $storeManager->method('getStore')->willReturn($stores[$requestStoreId]);
         $storeManager->method('getStores')->willReturn($stores);
 
         $sent = '';
         $response = $this->createStub(HttpResponse::class);
-        $response->method('getBody')->willReturn('<html><body>page</body></html>');
+        $response->method('getBody')->willReturn($page ?? '<html><body>page</body></html>');
         $response->method('setBody')->willReturnCallback(
             function (string $body) use (&$sent, $response): HttpResponse {
                 $sent = $body;

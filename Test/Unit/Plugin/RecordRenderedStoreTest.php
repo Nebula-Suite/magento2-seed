@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Siteation\Seed\Test\Unit\Plugin;
 
+use Magento\Framework\App\Response\Http as HttpResponse;
 use Magento\Framework\App\ResponseInterface;
 use Magento\Framework\View\Result\Page;
 use Magento\Store\Model\Store;
@@ -24,6 +25,26 @@ class RecordRenderedStoreTest extends TestCase
 
         self::assertSame(50, $rendered->get());
         self::assertSame($page, $result);
+    }
+
+    public function testWritesTheStoreIntoThePageBody(): void
+    {
+        $sent = '';
+        $response = $this->createStub(HttpResponse::class);
+        $response->method('getBody')->willReturn('<html><body>page</body></html>');
+        $response->method('setBody')->willReturnCallback(
+            function (string $body) use (&$sent, $response): HttpResponse {
+                $sent = $body;
+
+                return $response;
+            }
+        );
+        $page = $this->createStub(Page::class);
+
+        (new RecordRenderedStore($this->storeManagerFor(50), new RenderedStore()))
+            ->afterRenderResult($page, $page, $response);
+
+        self::assertSame('<html><body>page<!--siteation-seed-store:50--></body></html>', $sent);
     }
 
     private function storeManagerFor(int $storeId): StoreManagerInterface
