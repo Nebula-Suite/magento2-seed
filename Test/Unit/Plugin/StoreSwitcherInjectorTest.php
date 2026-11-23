@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Siteation\Seed\Test\Unit\Plugin;
 
 use Magento\Framework\App\Response\Http as HttpResponse;
+use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Escaper;
 use Magento\Store\Model\Store;
 use Magento\Store\Model\StoreManagerInterface;
@@ -53,7 +54,19 @@ class StoreSwitcherInjectorTest extends TestCase
         }
     }
 
-    private function inject(RenderedStore $rendered): string
+    public function testBarIsOnByDefaultFlag(): void
+    {
+        self::assertStringContainsString('data-nebula-dev-bar', $this->inject(new RenderedStore(), true));
+    }
+
+    public function testBarIsLeftOutWhenTheFlagIsOff(): void
+    {
+        $body = $this->inject(new RenderedStore(), false);
+
+        self::assertSame('', $body, 'the response body is never rewritten');
+    }
+
+    private function inject(RenderedStore $rendered, bool $barOn = true): string
     {
         $stores = [1 => $this->store(1, 'Default'), 50 => $this->store(50, 'Track')];
         $storeManager = $this->createStub(StoreManagerInterface::class);
@@ -75,7 +88,12 @@ class StoreSwitcherInjectorTest extends TestCase
         $escaper->method('escapeHtml')->willReturnArgument(0);
         $escaper->method('escapeUrl')->willReturnArgument(0);
 
-        (new StoreSwitcherInjector($storeManager, $escaper, $rendered))->beforeSendResponse($response);
+        $scopeConfig = $this->createStub(ScopeConfigInterface::class);
+        $scopeConfig->method('isSetFlag')->willReturnCallback(
+            static fn (string $path): bool => $path === StoreSwitcherInjector::CONFIG_STORE_BAR && $barOn
+        );
+
+        (new StoreSwitcherInjector($storeManager, $escaper, $rendered, $scopeConfig))->beforeSendResponse($response);
 
         return $sent;
     }

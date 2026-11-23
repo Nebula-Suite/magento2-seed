@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+    <system>
+        <section id="siteation_seed" translate="label" type="text" sortOrder="990" showInDefault="1" showInWebsite="1" showInStore="1">
+            <label>Sample data</label>
+            <tab>advanced</tab>
+            <resource>Magento_Config::config</resource>
+            <group id="dev" translate="label" type="text" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>Developer</label>
+                <field id="store_bar" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Show the "Sample stores" bar</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Fixed bar at the bottom of every storefront page that links the store views. Turn it off to test through the theme's own store switcher.</comment>
+                </field>
+            </group>
+        </section>
+    </system>
+</config>
