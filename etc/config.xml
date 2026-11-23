@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
+    <default>
+        <siteation_seed>
+            <dev>
+                <store_bar>1</store_bar>
+            </dev>
+        </siteation_seed>
+    </default>
+</config>
