@@ -366,3 +366,7 @@ that ships a profile adds the profile code to the `profiles` argument in its `et
 ### Orphan sweep
 
 When tracking rows are gone (cleaned on an older engine), `seed:clean --profile` and `--run` find nothing. `seed:clean --orphans` reports, and with `--apply` deletes, inventory reservations whose order increment id has no order, and quotes that belong to a deleted customer, have no order and no remote IP. A seed run leaves no marker on a quote, so that is the safe inference: a storefront visit always records an IP, and quotes of existing customers or guests are never matched.
+
+## License
+
+Magento 2 Seed is free and open source under the dual [OSL 3.0](https://opensource.org/license/osl-3-0) and [AFL 3.0](https://opensource.org/license/afl-3-0) licenses (see [LICENSE.md](LICENSE.md)). Composer's `license` field is `["OSL-3.0", "AFL-3.0"]`.

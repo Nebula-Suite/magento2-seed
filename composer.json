@@ -3,7 +3,8 @@
     "description": "Profile-driven, deterministic sample data generator for Magento 2: builds and tears down complete themed demo stores from store-type profiles.",
     "type": "magento2-module",
     "license": [
-        "proprietary"
+        "OSL-3.0",
+        "AFL-3.0"
     ],
     "config": {
         "sort-packages": true
