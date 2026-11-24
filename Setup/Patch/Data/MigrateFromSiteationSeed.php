@@ -93,26 +93,26 @@ class MigrateFromSiteationSeed implements DataPatchInterface, NonTransactionable
     /**
      * Gives a renamed table the index names declarative schema expects, else it adds a second set.
      *
+     * The names come from the connection's own resolver, as declarative schema does: a table prefix or
+     * MySQL's 64 character cap changes them, so they cannot be derived by swapping a prefix.
+     *
      * @param AdapterInterface $connection
      * @param string $table
      * @return void
      */
     private function renameIndexes(AdapterInterface $connection, string $table): void
     {
-        $oldPrefix = strtoupper(self::OLD_TABLE) . '_';
-        $newPrefix = strtoupper(EntityTracker::TABLE) . '_';
         foreach ($connection->getIndexList($table) as $index) {
+            if (strtolower((string) $index['INDEX_TYPE']) === AdapterInterface::INDEX_TYPE_PRIMARY) {
+                continue;
+            }
             $name = (string) $index['KEY_NAME'];
-            if (!str_starts_with($name, $oldPrefix)) {
+            $expected = $connection->getIndexName($table, $index['COLUMNS_LIST'], $index['INDEX_TYPE']);
+            if ($name === $expected) {
                 continue;
             }
             $connection->dropIndex($table, $name);
-            $connection->addIndex(
-                $table,
-                $newPrefix . substr($name, strlen($oldPrefix)),
-                $index['COLUMNS_LIST'],
-                $index['INDEX_TYPE']
-            );
+            $connection->addIndex($table, $expected, $index['COLUMNS_LIST'], $index['INDEX_TYPE']);
         }
     }
 
