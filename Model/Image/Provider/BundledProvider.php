@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Image\Provider;
+namespace Nebula\Seed\Model\Image\Provider;
 
 use Magento\Framework\Component\ComponentRegistrar;
-use Siteation\Seed\Model\Image\ImageProviderInterface;
+use Nebula\Seed\Model\Image\ImageProviderInterface;
 
 /**
  * Serves a license-clean, version-controlled local image set bundled with the module under
@@ -64,6 +64,6 @@ class BundledProvider implements ImageProviderInterface
 
     private function bundledRoot(): string
     {
-        return $this->registrar->getPath(ComponentRegistrar::MODULE, 'Siteation_Seed') . '/profiles/_bundled';
+        return $this->registrar->getPath(ComponentRegistrar::MODULE, 'Nebula_Seed') . '/profiles/_bundled';
     }
 }

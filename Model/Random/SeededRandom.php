@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Random;
+namespace Nebula\Seed\Model\Random;
 
 /**
  * Deterministic, platform-independent PRNG.

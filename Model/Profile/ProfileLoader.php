@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Profile;
+namespace Nebula\Seed\Model\Profile;
 
 use Magento\Framework\Component\ComponentRegistrar;
 use Magento\Framework\Filesystem\Driver\File as FileDriver;
@@ -97,7 +97,7 @@ class ProfileLoader
 
         if (in_array($code, $this->bundledCodes(), true)) {
             throw new \InvalidArgumentException(sprintf(
-                'Profile "%s" is both bundled with Siteation_Seed and registered by %s; rename one.',
+                'Profile "%s" is both bundled with Nebula_Seed and registered by %s; rename one.',
                 $code,
                 $this->profileSources[$code]
             ));
@@ -190,7 +190,7 @@ class ProfileLoader
 
     private function profilesRoot(): string
     {
-        $moduleDir = $this->registrar->getPath(ComponentRegistrar::MODULE, 'Siteation_Seed');
+        $moduleDir = $this->registrar->getPath(ComponentRegistrar::MODULE, 'Nebula_Seed');
 
         return $moduleDir . '/profiles';
     }

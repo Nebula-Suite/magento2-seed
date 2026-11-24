@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Generator;
+namespace Nebula\Seed\Test\Unit\Generator;
 
 use Magento\Email\Model\ResourceModel\Template as TemplateResource;
 use Magento\Email\Model\Template;
@@ -10,12 +10,12 @@ use Magento\Email\Model\TemplateFactory;
 use Magento\Framework\App\Config\Storage\WriterInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Generator\EmailTemplateGenerator;
-use Siteation\Seed\Model\Profile\Profile;
-use Siteation\Seed\Model\Random\SeededRandom;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Tracking\ContentHash;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Generator\EmailTemplateGenerator;
+use Nebula\Seed\Model\Profile\Profile;
+use Nebula\Seed\Model\Random\SeededRandom;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Tracking\ContentHash;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\NullOutput;
 
 class EmailTemplateGeneratorTest extends TestCase

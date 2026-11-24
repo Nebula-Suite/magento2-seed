@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Generator;
+namespace Nebula\Seed\Test\Unit\Generator;
 
 use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Magento\Catalog\Api\Data\CategoryInterfaceFactory;
@@ -22,14 +22,14 @@ use Magento\Store\Model\StoreManagerInterface;
 use Magento\Store\Model\Website;
 use Magento\Store\Model\WebsiteFactory;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Generator\StoreGenerator;
-use Siteation\Seed\Model\Profile\Profile;
-use Siteation\Seed\Model\Random\SeededRandom;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Store\ValetEnvWriter;
-use Siteation\Seed\Model\Store\ViewLocale;
-use Siteation\Seed\Model\Store\ViewOwnership;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Generator\StoreGenerator;
+use Nebula\Seed\Model\Profile\Profile;
+use Nebula\Seed\Model\Random\SeededRandom;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Store\ValetEnvWriter;
+use Nebula\Seed\Model\Store\ViewLocale;
+use Nebula\Seed\Model\Store\ViewOwnership;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\NullOutput;
 
 class StoreGeneratorTest extends TestCase

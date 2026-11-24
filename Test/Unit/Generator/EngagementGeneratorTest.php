@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Generator;
+namespace Nebula\Seed\Test\Unit\Generator;
 
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Model\Product;
@@ -15,11 +15,11 @@ use Magento\Wishlist\Model\ResourceModel\Item\Collection;
 use Magento\Wishlist\Model\Wishlist;
 use Magento\Wishlist\Model\WishlistFactory;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Generator\EngagementGenerator;
-use Siteation\Seed\Model\Profile\Profile;
-use Siteation\Seed\Model\Random\SeededRandom;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Generator\EngagementGenerator;
+use Nebula\Seed\Model\Profile\Profile;
+use Nebula\Seed\Model\Random\SeededRandom;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\NullOutput;
 
 class EngagementGeneratorTest extends TestCase

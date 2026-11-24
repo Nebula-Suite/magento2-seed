@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Switcher;
+namespace Nebula\Seed\Model\Switcher;
 
 /**
  * Remembers the store a request was last rendered for under store emulation, because emulation has

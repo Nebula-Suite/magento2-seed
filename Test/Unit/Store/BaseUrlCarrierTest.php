@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Store;
+namespace Nebula\Seed\Test\Unit\Store;
 
 use Magento\Framework\App\Config\Storage\WriterInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\Pdo\Mysql;
 use Magento\Framework\DB\Select;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Store\BaseUrlCarrier;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Store\BaseUrlCarrier;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 
 class BaseUrlCarrierTest extends TestCase
 {

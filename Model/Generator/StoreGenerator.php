@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Generator;
+namespace Nebula\Seed\Model\Generator;
 
 use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Magento\Catalog\Api\Data\CategoryInterfaceFactory;
@@ -18,12 +18,12 @@ use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreFactory;
 use Magento\Store\Model\StoreManagerInterface;
 use Magento\Store\Model\WebsiteFactory;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Run\StoreContext;
-use Siteation\Seed\Model\Store\ValetEnvWriter;
-use Siteation\Seed\Model\Store\ViewLocale;
-use Siteation\Seed\Model\Store\ViewOwnership;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Run\StoreContext;
+use Nebula\Seed\Model\Store\ValetEnvWriter;
+use Nebula\Seed\Model\Store\ViewLocale;
+use Nebula\Seed\Model\Store\ViewOwnership;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit;
+namespace Nebula\Seed\Test\Unit;
 
 use Magento\Catalog\Api\ProductAttributeOptionManagementInterface;
 use Magento\Cms\Api\BlockRepositoryInterface;
@@ -10,11 +10,11 @@ use Magento\Cms\Api\PageRepositoryInterface;
 use Magento\Eav\Api\AttributeGroupRepositoryInterface;
 use Magento\Eav\Api\AttributeSetRepositoryInterface;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Catalog\AttributeUsage;
-use Siteation\Seed\Model\Cleaner;
-use Siteation\Seed\Model\ResidueCleaner;
-use Siteation\Seed\Model\Media\ContentAssetLookupGuard;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Catalog\AttributeUsage;
+use Nebula\Seed\Model\Cleaner;
+use Nebula\Seed\Model\ResidueCleaner;
+use Nebula\Seed\Model\Media\ContentAssetLookupGuard;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\NullOutput;
 
 class CleanerTest extends TestCase
@@ -265,10 +265,10 @@ class CleanerTest extends TestCase
         $tracker->method('isTrackedElsewhere')->willReturnCallback(
             fn (?string $profile, ?string $runId, string $type, string $key): bool => $profile === 'beauty' && $key === $shared
         );
-        $extras = $this->createMock(\Siteation\Seed\Model\ExtrasRemover::class);
+        $extras = $this->createMock(\Nebula\Seed\Model\ExtrasRemover::class);
         $extras->expects(self::once())->method('remove')->with(EntityTracker::TYPE_CONFIG, $own, $own)->willReturn(true);
 
-        $removed = $this->cleaner([EntityTracker::class => $tracker, \Siteation\Seed\Model\ExtrasRemover::class => $extras])
+        $removed = $this->cleaner([EntityTracker::class => $tracker, \Nebula\Seed\Model\ExtrasRemover::class => $extras])
             ->clean('beauty', null, new NullOutput());
 
         self::assertSame(1, $removed);
@@ -354,14 +354,14 @@ class CleanerTest extends TestCase
             ['entity_type' => EntityTracker::TYPE_ATTRIBUTE_STORE_LABEL, 'entity_id' => '3', 'natural_key' => 'material@20'],
         ]);
         $deleted = [];
-        $values = $this->createStub(\Siteation\Seed\Model\Translation\StoreValues::class);
+        $values = $this->createStub(\Nebula\Seed\Model\Translation\StoreValues::class);
         $values->method('deleteLabel')->willReturnCallback(function (string $kind, int $id) use (&$deleted): void {
             $deleted[] = [$kind, $id];
         });
 
         $removed = $this->cleaner([
             EntityTracker::class => $tracker,
-            \Siteation\Seed\Model\Translation\StoreValues::class => $values,
+            \Nebula\Seed\Model\Translation\StoreValues::class => $values,
         ])->clean('qa', null, new NullOutput());
 
         self::assertSame(2, $removed);

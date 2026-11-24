@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Generator;
+namespace Nebula\Seed\Model\Generator;
 
 use Magento\Framework\App\Filesystem\DirectoryList;
 use Magento\Framework\Component\ComponentRegistrar;
@@ -10,8 +10,8 @@ use Magento\Framework\Filesystem;
 use Magento\MediaGalleryApi\Api\Data\AssetInterfaceFactory;
 use Magento\MediaGalleryApi\Api\GetAssetsByPathsInterface;
 use Magento\MediaGalleryApi\Api\SaveAssetsInterface;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
@@ -49,7 +49,7 @@ class MediaAssetGenerator implements GeneratorInterface
         $sourceTag = (string) ($config['source_tag'] ?? 'wine-red');
         $profileCode = $context->profile->getCode();
 
-        $moduleDir = (string) $this->componentRegistrar->getPath(ComponentRegistrar::MODULE, 'Siteation_Seed');
+        $moduleDir = (string) $this->componentRegistrar->getPath(ComponentRegistrar::MODULE, 'Nebula_Seed');
         $sourceDir = $moduleDir . '/profiles/_bundled/' . $sourceTag;
         $sources = is_dir($sourceDir) ? array_values(array_filter(
             scandir($sourceDir) ?: [],

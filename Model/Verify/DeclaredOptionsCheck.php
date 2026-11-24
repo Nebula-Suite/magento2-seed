@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Verify;
+namespace Nebula\Seed\Model\Verify;
 
 use Magento\Catalog\Api\ProductAttributeRepositoryInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
-use Siteation\Seed\Model\Profile\Profile;
+use Nebula\Seed\Model\Profile\Profile;
 
 /**
  * Finds profile attributes that declare options while the shop attribute of that code cannot hold

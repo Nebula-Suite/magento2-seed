@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Generator;
+namespace Nebula\Seed\Model\Generator;
 
 use Magento\Framework\App\ResourceConnection;
 use Magento\Search\Api\Data\SynonymGroupInterfaceFactory;
 use Magento\Search\Api\SynonymGroupRepositoryInterface;
 use Magento\Search\Model\QueryFactory;
 use Magento\Search\Model\ResourceModel\Query as QueryResource;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Tracking\EntityTracker;
-use Siteation\Seed\Model\Tracking\RowRelocator;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Tracking\RowRelocator;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**

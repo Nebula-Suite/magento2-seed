@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Plugin;
+namespace Nebula\Seed\Test\Unit\Plugin;
 
 use Magento\Framework\App\Response\Http as HttpResponse;
 use Magento\Framework\App\Config\ScopeConfigInterface;
@@ -10,8 +10,8 @@ use Magento\Framework\Escaper;
 use Magento\Store\Model\Store;
 use Magento\Store\Model\StoreManagerInterface;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Switcher\RenderedStore;
-use Siteation\Seed\Plugin\StoreSwitcherInjector;
+use Nebula\Seed\Model\Switcher\RenderedStore;
+use Nebula\Seed\Plugin\StoreSwitcherInjector;
 
 class StoreSwitcherInjectorTest extends TestCase
 {
@@ -28,7 +28,7 @@ class StoreSwitcherInjectorTest extends TestCase
 
     public function testCachedPageMarksItsOwnStoreNotTheCookieStore(): void
     {
-        $cached = '<html><body>page<!--siteation-seed-store:1--></body></html>';
+        $cached = '<html><body>page<!--nebula-seed-store:1--></body></html>';
 
         $body = $this->inject(new RenderedStore(), true, $cached, 50);
 

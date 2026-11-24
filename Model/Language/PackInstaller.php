@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Language;
+namespace Nebula\Seed\Model\Language;
 
 use Magento\Framework\App\Cache\TypeListInterface;
 use Magento\Framework\Module\Dir;
@@ -98,7 +98,7 @@ class PackInstaller
             return $this->map;
         }
 
-        $path = $this->moduleDirReader->getModuleDir(Dir::MODULE_ETC_DIR, 'Siteation_Seed') . '/' . self::MAP_FILE;
+        $path = $this->moduleDirReader->getModuleDir(Dir::MODULE_ETC_DIR, 'Nebula_Seed') . '/' . self::MAP_FILE;
         $decoded = json_decode((string) file_get_contents($path), true, 4, JSON_THROW_ON_ERROR);
 
         return $this->map = (array) ($decoded['packs'] ?? []);

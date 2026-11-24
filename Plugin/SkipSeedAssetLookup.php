@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Plugin;
+namespace Nebula\Seed\Plugin;
 
-use Siteation\Seed\Model\Media\ContentAssetLookupGuard;
+use Nebula\Seed\Model\Media\ContentAssetLookupGuard;
 
 /**
  * Stops core (ExtractAssetsFromContentInterface) from looking up content images as gallery assets while the seed saves or deletes CMS content.

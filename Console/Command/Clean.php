@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Console\Command;
+namespace Nebula\Seed\Console\Command;
 
 use Magento\Framework\App\Area;
 use Magento\Framework\App\State;
-use Siteation\Seed\Model\Cleaner;
-use Siteation\Seed\Model\Media\MediaArchive;
-use Siteation\Seed\Model\OrphanSweeper;
-use Siteation\Seed\Model\Run\ProfileLock;
-use Siteation\Seed\Model\Run\ProfileLockedException;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Cleaner;
+use Nebula\Seed\Model\Media\MediaArchive;
+use Nebula\Seed\Model\OrphanSweeper;
+use Nebula\Seed\Model\Run\ProfileLock;
+use Nebula\Seed\Model\Run\ProfileLockedException;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;

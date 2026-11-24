@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Store;
+namespace Nebula\Seed\Test\Unit\Store;
 
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\Pdo\Mysql;
 use Magento\Framework\DB\Select;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Store\ValetEnvWriter;
-use Siteation\Seed\Test\Unit\TempDir;
+use Nebula\Seed\Model\Store\ValetEnvWriter;
+use Nebula\Seed\Test\Unit\TempDir;
 
 class ValetEnvWriterTest extends TestCase
 {

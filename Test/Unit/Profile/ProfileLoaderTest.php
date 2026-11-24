@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Profile;
+namespace Nebula\Seed\Test\Unit\Profile;
 
 use Magento\Framework\Component\ComponentRegistrar;
 use Magento\Framework\Filesystem\Driver\File as FileDriver;
 use Magento\Framework\Serialize\Serializer\Json;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Profile\ProfileLoader;
-use Siteation\Seed\Test\Unit\TempDir;
+use Nebula\Seed\Model\Profile\ProfileLoader;
+use Nebula\Seed\Test\Unit\TempDir;
 
 class ProfileLoaderTest extends TestCase
 {
@@ -77,7 +77,7 @@ class ProfileLoaderTest extends TestCase
     {
         $registrar = $this->createStub(ComponentRegistrar::class);
         $registrar->method('getPath')->willReturnMap([
-            [ComponentRegistrar::MODULE, 'Siteation_Seed', $this->seedModule],
+            [ComponentRegistrar::MODULE, 'Nebula_Seed', $this->seedModule],
             [ComponentRegistrar::MODULE, 'Nebula_DemoDataBeauty', $this->demoModule],
             [ComponentRegistrar::MODULE, 'Nebula_Absent', null],
         ]);

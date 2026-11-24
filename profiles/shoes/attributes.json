@@ -26,7 +26,7 @@
         }
     ],
     "set": {
-        "name": "Siteation Shoes",
+        "name": "Nebula Shoes",
         "based_on": "Default",
         "attributes": ["shoe_gender", "shoe_size", "color", "shoe_material"]
     }

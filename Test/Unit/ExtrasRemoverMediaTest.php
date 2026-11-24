@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit;
+namespace Nebula\Seed\Test\Unit;
 
 use Magento\Customer\Api\GroupRepositoryInterface;
 use Magento\CatalogRule\Api\CatalogRuleRepositoryInterface;
@@ -13,8 +13,8 @@ use Magento\Integration\Api\IntegrationServiceInterface;
 use Magento\MediaGalleryApi\Api\DeleteAssetsByPathsInterface;
 use Magento\SalesRule\Api\RuleRepositoryInterface as SalesRuleRepositoryInterface;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\ExtrasRemover;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\ExtrasRemover;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 
 class ExtrasRemoverMediaTest extends TestCase
 {

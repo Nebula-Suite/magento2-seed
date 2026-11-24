@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit;
+namespace Nebula\Seed\Test\Unit;
 
 use Magento\Framework\App\State;
 use Magento\Framework\Lock\LockManagerInterface;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Console\Command\Clean;
-use Siteation\Seed\Model\Cleaner;
-use Siteation\Seed\Model\Media\MediaArchive;
-use Siteation\Seed\Model\OrphanSweeper;
-use Siteation\Seed\Model\Run\ProfileLock;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Console\Command\Clean;
+use Nebula\Seed\Model\Cleaner;
+use Nebula\Seed\Model\Media\MediaArchive;
+use Nebula\Seed\Model\OrphanSweeper;
+use Nebula\Seed\Model\Run\ProfileLock;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -25,7 +25,7 @@ class CleanCommandTest extends TestCase
         $cleaner->expects(self::never())->method('clean');
         $output = new BufferedOutput();
 
-        $status = $this->command($cleaner, ['beauty'], ['siteation_seed_profile_beauty'])
+        $status = $this->command($cleaner, ['beauty'], ['nebula_seed_profile_beauty'])
             ->run(new ArrayInput(['--run' => 'abc123']), $output);
 
         self::assertSame(Command::FAILURE, $status);

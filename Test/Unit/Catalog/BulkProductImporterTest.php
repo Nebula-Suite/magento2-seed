@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Catalog;
+namespace Nebula\Seed\Test\Unit\Catalog;
 
 use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Magento\Framework\App\Filesystem\DirectoryList;
 use Magento\Framework\Event\ManagerInterface;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Catalog\BulkProductImporter;
-use Siteation\Seed\Model\Catalog\DeclaredProductImporter;
-use Siteation\Seed\Model\Profile\Profile;
-use Siteation\Seed\Model\Profile\ProfileValidator;
-use Siteation\Seed\Model\Random\SeededRandom;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Catalog\BulkProductImporter;
+use Nebula\Seed\Model\Catalog\DeclaredProductImporter;
+use Nebula\Seed\Model\Profile\Profile;
+use Nebula\Seed\Model\Profile\ProfileValidator;
+use Nebula\Seed\Model\Random\SeededRandom;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 
 class BulkProductImporterTest extends TestCase
 {

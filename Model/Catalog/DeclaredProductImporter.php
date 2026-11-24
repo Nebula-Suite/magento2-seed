@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Catalog;
+namespace Nebula\Seed\Model\Catalog;
 
 use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Magento\Framework\App\Filesystem\DirectoryList;
@@ -12,10 +12,10 @@ use Magento\ImportExport\Model\Import;
 use Magento\ImportExport\Model\Import\ErrorProcessing\ProcessingErrorAggregatorInterface;
 use Magento\ImportExport\Model\Import\Source\CsvFactory;
 use Magento\ImportExport\Model\ImportFactory;
-use Siteation\Seed\Model\Generator\MediaGenerator;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Tracking\ContentHash;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Generator\MediaGenerator;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Tracking\ContentHash;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**

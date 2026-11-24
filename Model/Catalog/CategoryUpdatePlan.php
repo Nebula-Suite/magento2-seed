@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Catalog;
+namespace Nebula\Seed\Model\Catalog;
 
 /**
  * Decides which seeded values a re-seed may write on a tracked category. A value is the seed's to

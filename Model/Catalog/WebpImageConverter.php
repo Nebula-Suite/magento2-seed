@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Catalog;
+namespace Nebula\Seed\Model\Catalog;
 
 /**
  * Makes WebP product images importable. Magento's import uploader accepts jpg, jpeg, gif and png only,

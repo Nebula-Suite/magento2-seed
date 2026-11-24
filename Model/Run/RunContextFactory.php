@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Run;
+namespace Nebula\Seed\Model\Run;
 
-use Siteation\Seed\Model\Profile\Profile;
-use Siteation\Seed\Model\Random\SeededRandomFactory;
+use Nebula\Seed\Model\Profile\Profile;
+use Nebula\Seed\Model\Random\SeededRandomFactory;
 
 /**
  * Builds a {@see RunContext} for a profile + seed. The run id is deterministic — hash(code:seed) —

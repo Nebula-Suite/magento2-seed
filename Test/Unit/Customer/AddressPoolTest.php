@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Customer;
+namespace Nebula\Seed\Test\Unit\Customer;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Customer\AddressPool;
-use Siteation\Seed\Model\Random\SeededRandom;
+use Nebula\Seed\Model\Customer\AddressPool;
+use Nebula\Seed\Model\Random\SeededRandom;
 
 class AddressPoolTest extends TestCase
 {

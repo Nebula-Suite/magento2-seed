@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Translation;
+namespace Nebula\Seed\Model\Translation;
 
 use Magento\Framework\FlagManager;
 
@@ -12,7 +12,7 @@ use Magento\Framework\FlagManager;
  */
 class TranslationSnapshot
 {
-    private const FLAG = 'siteation_seed_view_translations';
+    private const FLAG = 'nebula_seed_view_translations';
 
     public function __construct(private readonly FlagManager $flagManager)
     {

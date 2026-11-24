@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Run;
+namespace Nebula\Seed\Model\Run;
 
-use Siteation\Seed\Model\Profile\Profile;
-use Siteation\Seed\Model\Random\SeededRandom;
+use Nebula\Seed\Model\Profile\Profile;
+use Nebula\Seed\Model\Random\SeededRandom;
 
 /**
  * Carries everything a generation phase needs: the deterministic run id, the seed, the loaded

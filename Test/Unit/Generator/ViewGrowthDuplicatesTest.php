@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Generator;
+namespace Nebula\Seed\Test\Unit\Generator;
 
 use Magento\Framework\Model\AbstractModel;
 use Magento\Newsletter\Model\ResourceModel\Subscriber as SubscriberResource;
@@ -12,13 +12,13 @@ use Magento\Search\Model\Query;
 use Magento\Search\Model\QueryFactory;
 use Magento\Search\Model\ResourceModel\Query as QueryResource;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Generator\NewsletterGenerator;
-use Siteation\Seed\Model\Generator\SearchContentGenerator;
-use Siteation\Seed\Model\Profile\Profile;
-use Siteation\Seed\Model\Random\SeededRandom;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Run\StoreContext;
-use Siteation\Seed\Model\Tracking\RowRelocator;
+use Nebula\Seed\Model\Generator\NewsletterGenerator;
+use Nebula\Seed\Model\Generator\SearchContentGenerator;
+use Nebula\Seed\Model\Profile\Profile;
+use Nebula\Seed\Model\Random\SeededRandom;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Run\StoreContext;
+use Nebula\Seed\Model\Tracking\RowRelocator;
 use Symfony\Component\Console\Output\BufferedOutput;
 
 /**

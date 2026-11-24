@@ -1,4 +1,4 @@
-# Siteation_Seed
+# Nebula_Seed
 
 Profile-driven, deterministic sample-data generator for Magento 2. One CLI command builds a complete,
 believable, reproducible demo store from a **store-type profile** plus a seed; another removes exactly
@@ -40,7 +40,7 @@ bin/magento seed:verify   [--all] [--profile=<code>]
 - `--products=N` sets the product count of a profile whose products mode is `bulk` (see below). It is refused for any other mode.
 - The command rebuilds the catalog, price, stock, catalog rule and search indexers at the end; `--no-reindex` skips that (run `indexer:reindex` yourself). It also cleans the config, layout, block_html and full_page caches plus the CMS tags, so no `cache:flush` is needed. Never `s:s:d -f`.
 - A run without `--fresh` creates the missing CMS pages and blocks (matched by identifier) and brings the ones it created up to `cms.json`, but only while nobody edited them. The tracker keeps a hash of the fields the seed last wrote (title, content, content heading, layout and meta fields; title and content for blocks). A page or block whose fields no longer match that hash is the merchant's and stays as it is. Status and store assignment are never rewritten. Pages and blocks it did not create are left alone. `seed:generate --fresh` recreates everything.
-- Pages and blocks seeded before hashes were kept have none. A re-seed adopts the ones that already match `cms.json` and leaves the others alone, because an older seeded version cannot be told from an edit. `--fresh` resets them. The hash lives in a new `content_hash` column of `siteation_seed_entity`, so run `setup:upgrade` after updating the module.
+- Pages and blocks seeded before hashes were kept have none. A re-seed adopts the ones that already match `cms.json` and leaves the others alone, because an older seeded version cannot be told from an edit. `--fresh` resets them. The hash lives in a new `content_hash` column of `nebula_seed_entity`, so run `setup:upgrade` after updating the module.
 - Pages and blocks that use `ResolveCmsReferences` are rewritten and resolved again on every re-seed while untouched, so they count as updated each run.
 - `db_schema.xml` / `module.xml` sequence changes require `setup:upgrade`.
 
@@ -57,7 +57,7 @@ currency, EU + UK VAT, translated catalog and CMS content per view, and the full
 ## How it works
 
 Phased pipeline (etc/di.xml order), each phase idempotent and tracked for exact teardown via the
-`siteation_seed_entity` table:
+`nebula_seed_entity` table:
 
 `StoreGenerator` → `ConfigGenerator` → `SchemaGenerator` → `MediaGenerator` → `CategoryGenerator` → `ImageGenerator` →
 `ProductGenerator` → `TaxGenerator` → `CustomerGenerator` → `OrderGenerator` → `CmsGenerator`
@@ -286,7 +286,7 @@ whose options `attributes.json` declares; each product gets one value, or 1 to `
 distinct values, default 3), `second_category_share` (fraction of products also placed in a second
 leaf category) and `large_category` (`{url_key, share}`: one leaf category receives that share of all
 products, the rest spread evenly). Output is deterministic for a profile, seed and count. When the
-catalogue is in, the event `siteation_seed_bulk_products_imported` (`context`, `count`) fires, the
+catalogue is in, the event `nebula_seed_bulk_products_imported` (`context`, `count`) fires, the
 hook for phases that need the grown catalogue. Measured on a dev
 install with the query log off: about 400 products per second to import, so 100k takes roughly five
 minutes. With `db_logger` on in `app/etc/env.php` (`include_stacktrace`, `log_everything`) the same
@@ -299,7 +299,7 @@ Category scale: a category in `categories.json` may carry `"match": {"<attribute
 category takes no share of the spread. A product joins it when it carries every listed value, so membership
 is a pure function of the product's attributes, the same set a rule on that category would select. The
 `bench` profile declares 200 of them under "Scale" (30 brands, 12 materials, 40 features and 118 brand and
-material pairs). Once the catalogue is in, the event `siteation_seed_category_scale_imported` (`context`,
+material pairs). Once the catalogue is in, the event `nebula_seed_category_scale_imported` (`context`,
 `categories`: url_key to match) fires, the hook for writing rules onto them.
 
 Magento's import accepts jpg, jpeg, gif and png only. When the CSV references `.webp` images, the seed
@@ -310,7 +310,7 @@ stays WebP. This needs PHP GD with WebP support.
 ### media.json
 
 `url` and `sha256` name a media archive that is downloaded once per machine, checked against the
-checksum and cached under `$SEED_MEDIA_CACHE` (default `~/.cache/siteation-seed`). A GitHub release
+checksum and cached under `$SEED_MEDIA_CACHE` (default `~/.cache/nebula-seed`). A GitHub release
 url (`github.com/<owner>/<repo>/releases/download/<tag>/<file>`, draft releases included) downloads
 through the GitHub API with the token in `GITHUB_TOKEN`, so archives on private repos work. Without a
 token that can read the repo, the media phase stops with an error naming the variable.
@@ -354,7 +354,7 @@ that ships a profile adds the profile code to the `profiles` argument in its `et
   gallery, so `{{media url}}` saves stay quiet.
 
 ```xml
-<type name="Siteation\Seed\Plugin\ResolveCmsReferences">
+<type name="Nebula\Seed\Plugin\ResolveCmsReferences">
     <arguments>
         <argument name="profiles" xsi:type="array">
             <item name="<code>" xsi:type="string"><code></item>
@@ -372,10 +372,23 @@ When tracking rows are gone (cleaned on an older engine), `seed:clean --profile`
 On a multi store install the module adds a fixed "Sample stores" bar to every storefront page. It is on by default. Turn it off, for example to test through the theme's own store switcher, under Stores > Configuration > Advanced > Sample data > Developer, or with:
 
 ```
-bin/magento config:set siteation_seed/dev/store_bar 0 && bin/magento cache:clean config
+bin/magento config:set nebula_seed/dev/store_bar 0 && bin/magento cache:clean config
 ```
 
 The flag is read when the response is sent, so it applies to full page cache hits and misses alike.
+
+## Upgrading from siteation/magento2-seed
+
+The module was published as `siteation/magento2-seed` (`Siteation_Seed`, namespace `Siteation\Seed`) before it moved to the Nebula name. Swap the package and run `setup:upgrade`:
+
+```
+composer remove siteation/magento2-seed --no-update
+composer require nebula/magento2-seed
+bin/magento setup:upgrade
+bin/magento cache:clean
+```
+
+The data patch `MigrateFromSiteationSeed` copies the rows of `siteation_seed_entity` into `nebula_seed_entity` and drops the old table, renames the `siteation_seed_*` flags and config paths to `nebula_seed_*`, renames the `setup_module` row, and renames the attribute sets the bundled profiles created as "Siteation &lt;Type&gt;" to "Nebula &lt;Type&gt;". `seed:clean` then removes everything the old module created. Listeners of the events `siteation_seed_bulk_products_imported` and `siteation_seed_category_scale_imported` must move to the `nebula_seed_*` names.
 
 ## License
 

@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Console\Command;
+namespace Nebula\Seed\Console\Command;
 
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Module\Dir;
 use Magento\Framework\Module\Dir\Reader as ModuleDirReader;
-use Siteation\Seed\Model\Profile\ProfileLoader;
-use Siteation\Seed\Model\Verify\DeclaredOptionsCheck;
+use Nebula\Seed\Model\Profile\ProfileLoader;
+use Nebula\Seed\Model\Verify\DeclaredOptionsCheck;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -110,7 +110,7 @@ class Verify extends Command
      */
     private function loadManifest(): array
     {
-        $path = $this->moduleDirReader->getModuleDir(Dir::MODULE_ETC_DIR, 'Siteation_Seed')
+        $path = $this->moduleDirReader->getModuleDir(Dir::MODULE_ETC_DIR, 'Nebula_Seed')
             . '/' . self::MANIFEST;
         $raw = file_get_contents($path);
         if ($raw === false) {

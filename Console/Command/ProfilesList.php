@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Console\Command;
+namespace Nebula\Seed\Console\Command;
 
-use Siteation\Seed\Model\Profile\ProfileLoader;
+use Nebula\Seed\Model\Profile\ProfileLoader;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;

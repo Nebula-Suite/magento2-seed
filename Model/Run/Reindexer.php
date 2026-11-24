@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Run;
+namespace Nebula\Seed\Model\Run;
 
 use Magento\Framework\Indexer\IndexerRegistry;
 use Symfony\Component\Console\Output\OutputInterface;

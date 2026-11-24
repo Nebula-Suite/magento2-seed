@@ -1,5 +1,5 @@
 {
-    "name": "siteation/magento2-seed",
+    "name": "nebula/magento2-seed",
     "description": "Profile-driven, deterministic sample data generator for Magento 2: builds and tears down complete themed demo stores from store-type profiles.",
     "type": "magento2-module",
     "license": [
@@ -62,7 +62,7 @@
             "registration.php"
         ],
         "psr-4": {
-            "Siteation\\Seed\\": ""
+            "Nebula\\Seed\\": ""
         }
     }
 }

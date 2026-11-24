@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Generator;
+namespace Nebula\Seed\Test\Unit\Generator;
 
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Generator\ViewTranslationGenerator;
-use Siteation\Seed\Model\Profile\Profile;
-use Siteation\Seed\Model\Random\SeededRandom;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Run\StoreContext;
-use Siteation\Seed\Model\Tracking\EntityTracker;
-use Siteation\Seed\Model\Translation\StoreValues;
-use Siteation\Seed\Model\Translation\TranslationSnapshot;
+use Nebula\Seed\Model\Generator\ViewTranslationGenerator;
+use Nebula\Seed\Model\Profile\Profile;
+use Nebula\Seed\Model\Random\SeededRandom;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Run\StoreContext;
+use Nebula\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Translation\StoreValues;
+use Nebula\Seed\Model\Translation\TranslationSnapshot;
 use Symfony\Component\Console\Output\BufferedOutput;
 
 class ViewTranslationGeneratorTest extends TestCase

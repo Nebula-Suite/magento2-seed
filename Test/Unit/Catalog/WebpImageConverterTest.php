@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Catalog;
+namespace Nebula\Seed\Test\Unit\Catalog;
 
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Catalog\WebpImageConverter;
-use Siteation\Seed\Test\Unit\TempDir;
+use Nebula\Seed\Model\Catalog\WebpImageConverter;
+use Nebula\Seed\Test\Unit\TempDir;
 
 class WebpImageConverterTest extends TestCase
 {

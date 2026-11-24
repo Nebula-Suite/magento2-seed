@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Profile;
+namespace Nebula\Seed\Model\Profile;
 
-use Siteation\Seed\Model\Generator\ViewTranslationGenerator;
+use Nebula\Seed\Model\Generator\ViewTranslationGenerator;
 
 /**
  * Checks the profile's i18n/<locale>.json files and the translations on cms.json entries: every key

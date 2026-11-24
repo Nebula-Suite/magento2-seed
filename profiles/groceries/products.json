@@ -1,6 +1,6 @@
 {
     "mode": "simple",
-    "attribute_set": "Siteation Groceries",
+    "attribute_set": "Nebula Groceries",
     "per_category": 10,
     "price": [1, 9],
     "image_tag": "grocery",

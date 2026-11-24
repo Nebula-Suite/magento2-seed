@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Plugin;
+namespace Nebula\Seed\Plugin;
 
 use Magento\Framework\App\Response\Http as HttpResponse;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Escaper;
 use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreManagerInterface;
-use Siteation\Seed\Model\Switcher\RenderedStore;
+use Nebula\Seed\Model\Switcher\RenderedStore;
 
 /**
  * Injects a dev "super sample site" switcher bar before </body> on every rendered storefront page.
@@ -22,12 +22,12 @@ use Siteation\Seed\Model\Switcher\RenderedStore;
  */
 class StoreSwitcherInjector
 {
-    private const MARKER = '<!--siteation-seed-switcher-->';
+    private const MARKER = '<!--nebula-seed-switcher-->';
 
     /** Stable hook for scan harnesses to exclude the bar, for example axe `exclude: ['[data-nebula-dev-bar]']`. */
     public const BAR_ATTRIBUTE = 'data-nebula-dev-bar';
 
-    public const CONFIG_STORE_BAR = 'siteation_seed/dev/store_bar';
+    public const CONFIG_STORE_BAR = 'nebula_seed/dev/store_bar';
 
     /** Keeps every link at least 24x24 CSS px (WCAG 2.2 target size). */
     private const PILL = 'display:inline-flex;align-items:center;box-sizing:border-box;min-height:24px;min-width:24px;'

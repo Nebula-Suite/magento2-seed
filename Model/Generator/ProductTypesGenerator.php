@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Generator;
+namespace Nebula\Seed\Model\Generator;
 
 use Magento\Bundle\Api\Data\LinkInterfaceFactory as BundleLinkFactory;
 use Magento\Bundle\Api\Data\OptionInterfaceFactory as BundleOptionFactory;
@@ -16,8 +16,8 @@ use Magento\Catalog\Model\Product\Visibility;
 use Magento\Downloadable\Api\Data\LinkInterfaceFactory as DownloadableLinkFactory;
 use Magento\Eav\Model\Config as EavConfig;
 use Magento\Framework\App\DeploymentConfig;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Media;
+namespace Nebula\Seed\Model\Media;
 
 /**
  * Downloads a GitHub release asset through the API with the token in $GITHUB_TOKEN, so archives
@@ -169,7 +169,7 @@ class GithubRelease
         $options = [
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_CONNECTTIMEOUT => 30,
-            CURLOPT_USERAGENT => 'siteation-seed',
+            CURLOPT_USERAGENT => 'nebula-seed',
             CURLOPT_HTTPHEADER => [
                 'Accept: ' . $accept,
                 'Authorization: Bearer ' . $token,

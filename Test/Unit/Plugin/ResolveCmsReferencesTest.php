@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Plugin;
+namespace Nebula\Seed\Test\Unit\Plugin;
 
 use Magento\Cms\Api\BlockRepositoryInterface;
 use Magento\Cms\Api\Data\BlockInterface;
@@ -11,12 +11,12 @@ use Magento\Cms\Api\PageRepositoryInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Exception\LocalizedException;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Generator\CmsGenerator;
-use Siteation\Seed\Model\Profile\Profile;
-use Siteation\Seed\Model\Random\SeededRandom;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Tracking\EntityTracker;
-use Siteation\Seed\Plugin\ResolveCmsReferences;
+use Nebula\Seed\Model\Generator\CmsGenerator;
+use Nebula\Seed\Model\Profile\Profile;
+use Nebula\Seed\Model\Random\SeededRandom;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Plugin\ResolveCmsReferences;
 use Symfony\Component\Console\Output\BufferedOutput;
 
 class ResolveCmsReferencesTest extends TestCase

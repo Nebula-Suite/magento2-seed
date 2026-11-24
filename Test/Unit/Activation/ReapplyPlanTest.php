@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Activation;
+namespace Nebula\Seed\Test\Unit\Activation;
 
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Activation\ReapplyPlan;
+use Nebula\Seed\Model\Activation\ReapplyPlan;
 
 class ReapplyPlanTest extends TestCase
 {

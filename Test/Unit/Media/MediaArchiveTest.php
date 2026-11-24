@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Media;
+namespace Nebula\Seed\Test\Unit\Media;
 
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Media\MediaArchive;
-use Siteation\Seed\Test\Unit\TempDir;
+use Nebula\Seed\Model\Media\MediaArchive;
+use Nebula\Seed\Test\Unit\TempDir;
 
 class MediaArchiveTest extends TestCase
 {

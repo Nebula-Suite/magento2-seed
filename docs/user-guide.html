@@ -48,7 +48,7 @@ details[open] summary{margin-bottom:.5rem}
 <body>
 <div class="w">
 
-<p class="eyebrow">Siteation_Seed &middot; user guide &middot; written 2026-09-20</p>
+<p class="eyebrow">Nebula_Seed &middot; user guide &middot; written 2026-09-20</p>
 <h1>Filling a Magento shop with trustworthy test data</h1>
 <p class="lede">One command builds a complete, believable store from a profile: catalog, customers, orders in every state, taxes, CMS content, and if the profile asks for it, whole websites with their own languages and currencies. A second command removes exactly what the first created. A third tells you which admin grids still have no data.</p>
 
@@ -61,8 +61,8 @@ details[open] summary{margin-bottom:.5rem}
 </ul>
 
 <h2>Install</h2>
-<pre><code>composer require siteation/magento2-seed:1.0.x-dev --dev
-bin/magento module:enable Siteation_Seed
+<pre><code>composer require nebula/magento2-seed:1.0.x-dev --dev
+bin/magento module:enable Nebula_Seed
 bin/magento setup:upgrade</code></pre>
 <p>Needs PHP 8.3 or 8.4 on Magento Open Source or Mage-OS. It is a development tool: install it with <code>--dev</code> and keep it out of production builds. <code>seed:generate</code> refuses to run on a production-mode install unless you pass <code>--force</code>.</p>
 
@@ -120,7 +120,7 @@ bin/magento seed:clean --profile=nebula-qa     # remove exactly what was built</
                 {
                     "code": "eu_shop", "name": "EU Shop",
                     "views": [
-                        { "code": "eu_nl", "name": "EU (Nederlands)", "locale": "nl_NL", "theme": "Siteation/Nft" },
+                        { "code": "eu_nl", "name": "EU (Nederlands)", "locale": "nl_NL", "theme": "Nebula/Nft" },
                         { "code": "eu_pl", "name": "EU (Polski)", "locale": "pl_PL", "currency": "PLN" }
                     ]
                 },
@@ -195,7 +195,7 @@ bin/magento seed:clean --orphans --apply      # delete them</code></pre>
 <details><summary>The storefront shows no products after generating.</summary>
 <p>The generate command cleans the config, layout, block_html and full_page caches itself, and overwrites the CMS pages and blocks it owns on a re-run. It reindexes the catalog, price, stock, catalog rule and search indexers itself, unless you passed <code>--no-reindex</code>; then run <code>bin/magento indexer:reindex</code> first.</p></details>
 
-<p class="foot">docs/user-guide.html &middot; Siteation/magento2-seed &middot; written 2026-09-20, describing the module as of that date. The README covers the full profile format; etc/seed-verify.json and etc/language-packs.json are the two manifests a user may want to extend.</p>
+<p class="foot">docs/user-guide.html &middot; Nebula-Suite/magento2-seed &middot; written 2026-09-20, describing the module as of that date. The README covers the full profile format; etc/seed-verify.json and etc/language-packs.json are the two manifests a user may want to extend.</p>
 
 </div>
 </body>

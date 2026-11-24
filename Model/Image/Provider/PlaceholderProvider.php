@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Image\Provider;
+namespace Nebula\Seed\Model\Image\Provider;
 
-use Siteation\Seed\Model\Image\ImageProviderInterface;
+use Nebula\Seed\Model\Image\ImageProviderInterface;
 
 /**
  * Generates deterministic placeholder PNGs with GD — no network, no licensing concerns. The default

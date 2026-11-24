@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Generator;
+namespace Nebula\Seed\Model\Generator;
 
-use Siteation\Seed\Model\Catalog\CategoryUpdatePlan;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Tracking\EntityTracker;
-use Siteation\Seed\Model\Translation\StoreValues;
-use Siteation\Seed\Model\Translation\TranslationSnapshot;
+use Nebula\Seed\Model\Catalog\CategoryUpdatePlan;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Translation\StoreValues;
+use Nebula\Seed\Model\Translation\TranslationSnapshot;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**

@@ -20,7 +20,7 @@
         }
     ],
     "set": {
-        "name": "Siteation Furniture",
+        "name": "Nebula Furniture",
         "based_on": "Default",
         "attributes": ["furniture_room", "furniture_material", "color"]
     }

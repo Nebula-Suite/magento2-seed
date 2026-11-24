@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Console\Command;
+namespace Nebula\Seed\Console\Command;
 
-use Siteation\Seed\Model\Profile\ProfileLoader;
-use Siteation\Seed\Model\Profile\ProfileValidator;
-use Siteation\Seed\Model\Store\ViewOwnership;
+use Nebula\Seed\Model\Profile\ProfileLoader;
+use Nebula\Seed\Model\Profile\ProfileValidator;
+use Nebula\Seed\Model\Store\ViewOwnership;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;

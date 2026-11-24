@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Catalog;
+namespace Nebula\Seed\Test\Unit\Catalog;
 
 use Magento\InventoryApi\Api\Data\SourceItemExtensionInterface;
 use Magento\InventoryApi\Api\Data\SourceItemInterface;

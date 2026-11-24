@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Generator;
+namespace Nebula\Seed\Model\Generator;
 
-use Siteation\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Run\RunContext;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Catalog;
+namespace Nebula\Seed\Test\Unit\Catalog;
 
 use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Magento\Catalog\Api\Data\CategoryInterface;
@@ -23,17 +23,17 @@ use Magento\InventoryApi\Api\GetSourceItemsBySkuInterface;
 use Magento\InventoryApi\Api\SourceItemsSaveInterface;
 use Magento\InventoryApi\Api\SourceRepositoryInterface;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Catalog\DeclaredProductImporter;
-use Siteation\Seed\Model\Catalog\StockReseeder;
-use Siteation\Seed\Model\Catalog\WebpImageConverter;
-use Siteation\Seed\Model\Profile\Profile;
-use Siteation\Seed\Model\Profile\ProfileValidator;
-use Siteation\Seed\Model\Random\SeededRandom;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Run\StoreContext;
-use Siteation\Seed\Model\Tracking\ContentHash;
-use Siteation\Seed\Model\Tracking\EntityTracker;
-use Siteation\Seed\Test\Unit\TempDir;
+use Nebula\Seed\Model\Catalog\DeclaredProductImporter;
+use Nebula\Seed\Model\Catalog\StockReseeder;
+use Nebula\Seed\Model\Catalog\WebpImageConverter;
+use Nebula\Seed\Model\Profile\Profile;
+use Nebula\Seed\Model\Profile\ProfileValidator;
+use Nebula\Seed\Model\Random\SeededRandom;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Run\StoreContext;
+use Nebula\Seed\Model\Tracking\ContentHash;
+use Nebula\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Test\Unit\TempDir;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Console\Output\OutputInterface;

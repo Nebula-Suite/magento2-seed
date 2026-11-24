@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit;
+namespace Nebula\Seed\Test\Unit;
 
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use PDO;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\OrphanSweeper;
+use Nebula\Seed\Model\OrphanSweeper;
 
 /**
  * Runs the sweeper's SQL against an in-memory SQLite database so the matching rules are exercised, not
