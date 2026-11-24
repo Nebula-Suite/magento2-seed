@@ -61,10 +61,14 @@ class MigrateFromSiteationSeed implements DataPatchInterface, NonTransactionable
     private function moveTrackingRows(AdapterInterface $connection): void
     {
         $old = $this->setup->getTable(self::OLD_TABLE);
+        $new = $this->setup->getTable(EntityTracker::TABLE);
         if (!$connection->isTableExists($old)) {
+            if ($connection->isTableExists($new)) {
+                // A run that died between rename and index rename leaves the old index names behind.
+                $this->renameIndexes($connection, $new);
+            }
             return;
         }
-        $new = $this->setup->getTable(EntityTracker::TABLE);
         // The first setup:upgrade after the package swap reads the old module list for declarative
         // schema, so the new table often does not exist yet when this patch runs.
         if (!$connection->isTableExists($new)) {
@@ -73,7 +77,9 @@ class MigrateFromSiteationSeed implements DataPatchInterface, NonTransactionable
             return;
         }
         $columns = array_keys($connection->describeTable($new));
-        $shared = array_values(array_intersect($columns, array_keys($connection->describeTable($old))));
+        $oldColumns = array_keys($connection->describeTable($old));
+        // entry_id is left out so old rows get fresh ids instead of colliding with the new table's.
+        $shared = array_values(array_diff(array_intersect($columns, $oldColumns), ['entry_id']));
         // INSERT IGNORE: a row the new module already wrote for the same natural key wins over the old one.
         $connection->query($connection->insertFromSelect(
             $connection->select()->from($old, $shared),
