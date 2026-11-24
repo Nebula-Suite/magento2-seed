@@ -7,14 +7,18 @@ namespace Nebula\Seed\Setup\Patch\Data;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\Setup\ModuleDataSetupInterface;
 use Magento\Framework\Setup\Patch\DataPatchInterface;
+use Magento\Framework\Setup\Patch\NonTransactionableInterface;
 use Nebula\Seed\Model\Tracking\EntityTracker;
 
 /**
  * Carries a shop seeded by the module under its old name (Siteation_Seed) over to Nebula_Seed:
  * tracking rows, snapshot flags, config paths, the setup_module row and the attribute sets the
  * bundled profiles named "Siteation <Type>". Teardown and reseed then find what the old module made.
+ *
+ * Not transactional: it renames or drops a table, and DDL inside the patch transaction waits forever on
+ * its own metadata lock.
  */
-class MigrateFromSiteationSeed implements DataPatchInterface
+class MigrateFromSiteationSeed implements DataPatchInterface, NonTransactionableInterface
 {
     private const OLD_TABLE = 'siteation_seed_entity';
     private const OLD_PREFIX = 'siteation_seed';
@@ -49,7 +53,7 @@ class MigrateFromSiteationSeed implements DataPatchInterface
     }
 
     /**
-     * Copies the old tracking table into the one declarative schema just created, then drops it.
+     * Renames the old tracking table, or merges it into the new one when declarative schema made that.
      *
      * @param AdapterInterface $connection
      * @return void
@@ -61,6 +65,13 @@ class MigrateFromSiteationSeed implements DataPatchInterface
             return;
         }
         $new = $this->setup->getTable(EntityTracker::TABLE);
+        // The first setup:upgrade after the package swap reads the old module list for declarative
+        // schema, so the new table often does not exist yet when this patch runs.
+        if (!$connection->isTableExists($new)) {
+            $connection->renameTable($old, $new);
+            $this->renameIndexes($connection, $new);
+            return;
+        }
         $columns = array_keys($connection->describeTable($new));
         $shared = array_values(array_intersect($columns, array_keys($connection->describeTable($old))));
         // INSERT IGNORE: a row the new module already wrote for the same natural key wins over the old one.
@@ -71,6 +82,32 @@ class MigrateFromSiteationSeed implements DataPatchInterface
             AdapterInterface::INSERT_IGNORE
         ));
         $connection->dropTable($old);
+    }
+
+    /**
+     * Gives a renamed table the index names declarative schema expects, else it adds a second set.
+     *
+     * @param AdapterInterface $connection
+     * @param string $table
+     * @return void
+     */
+    private function renameIndexes(AdapterInterface $connection, string $table): void
+    {
+        $oldPrefix = strtoupper(self::OLD_TABLE) . '_';
+        $newPrefix = strtoupper(EntityTracker::TABLE) . '_';
+        foreach ($connection->getIndexList($table) as $index) {
+            $name = (string) $index['KEY_NAME'];
+            if (!str_starts_with($name, $oldPrefix)) {
+                continue;
+            }
+            $connection->dropIndex($table, $name);
+            $connection->addIndex(
+                $table,
+                $newPrefix . substr($name, strlen($oldPrefix)),
+                $index['COLUMNS_LIST'],
+                $index['INDEX_TYPE']
+            );
+        }
     }
 
     /**
