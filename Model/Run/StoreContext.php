@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Run;
+namespace Nebula\Seed\Model\Run;
 
 /**
  * Resolved scope a generation run targets when a profile defines a `store` section. Populated by

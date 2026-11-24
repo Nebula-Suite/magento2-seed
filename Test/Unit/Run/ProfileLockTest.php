@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Run;
+namespace Nebula\Seed\Test\Unit\Run;
 
 use Magento\Framework\Lock\LockManagerInterface;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Run\ProfileLock;
-use Siteation\Seed\Model\Run\ProfileLockedException;
+use Nebula\Seed\Model\Run\ProfileLock;
+use Nebula\Seed\Model\Run\ProfileLockedException;
 
 class ProfileLockTest extends TestCase
 {
     public function testRunsWorkAndReleasesTheLock(): void
     {
         $locks = $this->createMock(LockManagerInterface::class);
-        $locks->expects(self::once())->method('lock')->with('siteation_seed_profile_beauty', 0)->willReturn(true);
-        $locks->expects(self::once())->method('unlock')->with('siteation_seed_profile_beauty');
+        $locks->expects(self::once())->method('lock')->with('nebula_seed_profile_beauty', 0)->willReturn(true);
+        $locks->expects(self::once())->method('unlock')->with('nebula_seed_profile_beauty');
 
         self::assertSame(5, (new ProfileLock($locks))->run('beauty', fn (): int => 5));
     }

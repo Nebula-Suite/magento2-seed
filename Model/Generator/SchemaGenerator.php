@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Generator;
+namespace Nebula\Seed\Model\Generator;
 
 use Magento\Catalog\Api\Data\ProductAttributeInterfaceFactory;
 use Magento\Catalog\Api\ProductAttributeOptionManagementInterface;
@@ -21,9 +21,9 @@ use Magento\Eav\Model\Entity\Attribute\ScopedAttributeInterface;
 use Magento\Eav\Model\Entity\Attribute\Set;
 use Magento\Eav\Model\Entity\Attribute\SetFactory as AttributeSetFactory;
 use Magento\Framework\Exception\NoSuchEntityException;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Schema\SetLayout;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Schema\SetLayout;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Generator;
+namespace Nebula\Seed\Model\Generator;
 
 use Magento\Catalog\Api\CategoryLinkManagementInterface;
 use Magento\Catalog\Api\Data\ProductInterfaceFactory;
@@ -16,12 +16,12 @@ use Magento\Eav\Api\AttributeSetRepositoryInterface;
 use Magento\Eav\Model\Config as EavConfig;
 use Magento\Framework\Api\SearchCriteriaBuilder;
 use Magento\Store\Model\StoreManagerInterface;
-use Siteation\Seed\Model\Catalog\BulkProductImporter;
-use Siteation\Seed\Model\Catalog\DeclaredProductImporter;
-use Siteation\Seed\Model\Image\ImageAssigner;
-use Siteation\Seed\Model\Random\SeededRandom;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Catalog\BulkProductImporter;
+use Nebula\Seed\Model\Catalog\DeclaredProductImporter;
+use Nebula\Seed\Model\Image\ImageAssigner;
+use Nebula\Seed\Model\Random\SeededRandom;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
@@ -262,7 +262,7 @@ class ProductGenerator implements GeneratorInterface
         array $websiteIds,
         int $categoryId,
         string $tag,
-        \Siteation\Seed\Model\Random\SeededRandom $random
+        \Nebula\Seed\Model\Random\SeededRandom $random
     ): void {
         $profileCode = $context->profile->getCode();
 
@@ -500,7 +500,7 @@ class ProductGenerator implements GeneratorInterface
      * @param array<string, array<int, string>> $fixed
      * @return array<string, int> code => chosen optionId
      */
-    private function pickFixed(array $fixed, \Siteation\Seed\Model\Random\SeededRandom $random): array
+    private function pickFixed(array $fixed, \Nebula\Seed\Model\Random\SeededRandom $random): array
     {
         $chosen = [];
         foreach ($fixed as $code => $optionMap) {
@@ -590,7 +590,7 @@ class ProductGenerator implements GeneratorInterface
         return $slug !== '' ? $slug : 'x';
     }
 
-    private function shortDescription(string $name, \Siteation\Seed\Model\Random\SeededRandom $random): string
+    private function shortDescription(string $name, \Nebula\Seed\Model\Random\SeededRandom $random): string
     {
         $hooks = [
             'Built for everyday comfort and effortless style.',
@@ -603,7 +603,7 @@ class ProductGenerator implements GeneratorInterface
         return sprintf('<p>%s %s</p>', $name . '.', $random->pick($hooks));
     }
 
-    private function description(string $name, \Siteation\Seed\Model\Random\SeededRandom $random): string
+    private function description(string $name, \Nebula\Seed\Model\Random\SeededRandom $random): string
     {
         $bodies = [
             'Crafted from premium materials with attention to every seam, this piece balances comfort and longevity.',

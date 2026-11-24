@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Generator;
+namespace Nebula\Seed\Model\Generator;
 
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Framework\App\ResourceConnection;
@@ -14,10 +14,10 @@ use Magento\Newsletter\Model\ResourceModel\Template as TemplateResource;
 use Magento\Newsletter\Model\Subscriber;
 use Magento\Newsletter\Model\SubscriberFactory;
 use Magento\Newsletter\Model\TemplateFactory;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Tracking\ContentHash;
-use Siteation\Seed\Model\Tracking\EntityTracker;
-use Siteation\Seed\Model\Tracking\RowRelocator;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Tracking\ContentHash;
+use Nebula\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Tracking\RowRelocator;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**

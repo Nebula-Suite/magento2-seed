@@ -2,12 +2,12 @@
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
     <type name="Magento\Framework\App\Response\Http">
-        <plugin name="siteation_seed_store_switcher"
-                type="Siteation\Seed\Plugin\StoreSwitcherInjector"/>
+        <plugin name="nebula_seed_store_switcher"
+                type="Nebula\Seed\Plugin\StoreSwitcherInjector"/>
     </type>
     <type name="Magento\Framework\View\Result\Page">
-        <plugin name="siteation_seed_record_rendered_store"
-                type="Siteation\Seed\Plugin\RecordRenderedStore"
+        <plugin name="nebula_seed_record_rendered_store"
+                type="Nebula\Seed\Plugin\RecordRenderedStore"
                 sortOrder="-100"/>
     </type>
 </config>

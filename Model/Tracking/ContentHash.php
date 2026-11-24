@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Tracking;
+namespace Nebula\Seed\Model\Tracking;
 
 /**
  * Tells a seeded entity the merchant never touched from one they edited, so a re-seed can bring the

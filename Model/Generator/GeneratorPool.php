@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Generator;
+namespace Nebula\Seed\Model\Generator;
 
 /**
  * Ordered collection of generation phases, wired in etc/di.xml. The array order is the run order.

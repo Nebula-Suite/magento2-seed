@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Generator;
+namespace Nebula\Seed\Model\Generator;
 
 use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory as ProductCollectionFactory;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Store\Model\StoreManagerInterface;
-use Siteation\Seed\Model\Random\SeededRandom;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Random\SeededRandom;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**

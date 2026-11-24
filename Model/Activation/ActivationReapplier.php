@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Activation;
+namespace Nebula\Seed\Model\Activation;
 
 use Magento\Framework\App\Config\Storage\WriterInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Store\Model\ScopeInterface;
 use Psr\Log\LoggerInterface;
-use Siteation\Seed\Model\Profile\ProfileLoader;
-use Siteation\Seed\Model\Store\ViewOwnership;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Profile\ProfileLoader;
+use Nebula\Seed\Model\Store\ViewOwnership;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 
 /**
  * Brings every seeded profile's store view up to the activation values its package ships now, so a

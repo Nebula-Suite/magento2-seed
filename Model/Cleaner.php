@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model;
+namespace Nebula\Seed\Model;
 
 use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Magento\Catalog\Api\ProductAttributeOptionManagementInterface;
@@ -28,12 +28,12 @@ use Magento\Store\Model\WebsiteFactory;
 use Magento\Tax\Api\TaxClassRepositoryInterface;
 use Magento\Tax\Api\TaxRateRepositoryInterface;
 use Magento\Tax\Api\TaxRuleRepositoryInterface;
-use Siteation\Seed\Model\Catalog\AttributeUsage;
-use Siteation\Seed\Model\Media\ContentAssetLookupGuard;
-use Siteation\Seed\Model\Media\ProductImageRemover;
-use Siteation\Seed\Model\Store\ValetEnvWriter;
-use Siteation\Seed\Model\Tracking\EntityTracker;
-use Siteation\Seed\Model\Translation\StoreValues;
+use Nebula\Seed\Model\Catalog\AttributeUsage;
+use Nebula\Seed\Model\Media\ContentAssetLookupGuard;
+use Nebula\Seed\Model\Media\ProductImageRemover;
+use Nebula\Seed\Model\Store\ValetEnvWriter;
+use Nebula\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Translation\StoreValues;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**

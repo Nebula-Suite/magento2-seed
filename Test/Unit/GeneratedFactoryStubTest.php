@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit;
+namespace Nebula\Seed\Test\Unit;
 
 use Magento\ImportExport\Model\Import;
 use Magento\ImportExport\Model\ImportFactory;
@@ -24,6 +24,6 @@ class GeneratedFactoryStubTest extends TestCase
 
     public function testNoStubWithoutAProductClass(): void
     {
-        $this->assertFalse(class_exists('Siteation\\Seed\\DoesNotExistFactory'));
+        $this->assertFalse(class_exists('Nebula\\Seed\\DoesNotExistFactory'));
     }
 }

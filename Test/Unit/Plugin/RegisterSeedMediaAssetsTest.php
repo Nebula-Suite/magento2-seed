@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Plugin;
+namespace Nebula\Seed\Test\Unit\Plugin;
 
 use Magento\Framework\Filesystem;
 use Magento\Framework\Filesystem\Directory\ReadInterface;
@@ -11,12 +11,12 @@ use Magento\MediaGalleryApi\Api\Data\AssetInterfaceFactory;
 use Magento\MediaGalleryApi\Api\GetAssetsByPathsInterface;
 use Magento\MediaGalleryApi\Api\SaveAssetsInterface;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Generator\CmsGenerator;
-use Siteation\Seed\Model\Profile\Profile;
-use Siteation\Seed\Model\Random\SeededRandom;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Plugin\RegisterSeedMediaAssets;
-use Siteation\Seed\Test\Unit\TempDir;
+use Nebula\Seed\Model\Generator\CmsGenerator;
+use Nebula\Seed\Model\Profile\Profile;
+use Nebula\Seed\Model\Random\SeededRandom;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Plugin\RegisterSeedMediaAssets;
+use Nebula\Seed\Test\Unit\TempDir;
 use Symfony\Component\Console\Output\BufferedOutput;
 
 class RegisterSeedMediaAssetsTest extends TestCase

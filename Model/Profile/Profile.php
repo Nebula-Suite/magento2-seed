@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Profile;
+namespace Nebula\Seed\Model\Profile;
 
 /**
  * Immutable, read-only view over a merged profile bundle (profile.json + sibling files + _base

@@ -14,7 +14,7 @@
         }
     ],
     "set": {
-        "name": "Siteation Groceries",
+        "name": "Nebula Groceries",
         "based_on": "Default",
         "attributes": ["grocery_unit", "grocery_storage"]
     }

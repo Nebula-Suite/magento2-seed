@@ -14,7 +14,7 @@
         }
     ],
     "set": {
-        "name": "Siteation Wine",
+        "name": "Nebula Wine",
         "based_on": "Default",
         "attributes": ["wine_volume", "wine_closure"]
     }

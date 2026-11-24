@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Generator;
+namespace Nebula\Seed\Test\Unit\Generator;
 
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Customer\Api\Data\AddressInterface;
@@ -18,13 +18,13 @@ use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Customer\AddressPool;
-use Siteation\Seed\Model\Generator\CustomerGenerator;
-use Siteation\Seed\Model\Profile\Profile;
-use Siteation\Seed\Model\Random\SeededRandom;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Run\StoreContext;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Customer\AddressPool;
+use Nebula\Seed\Model\Generator\CustomerGenerator;
+use Nebula\Seed\Model\Profile\Profile;
+use Nebula\Seed\Model\Random\SeededRandom;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Run\StoreContext;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\BufferedOutput;
 
 class CustomerGeneratorTest extends TestCase

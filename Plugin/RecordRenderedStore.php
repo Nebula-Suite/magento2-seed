@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Plugin;
+namespace Nebula\Seed\Plugin;
 
 use Magento\Framework\App\Response\Http as HttpResponse;
 use Magento\Framework\App\ResponseInterface;
 use Magento\Framework\View\Result\Page;
 use Magento\Store\Model\StoreManagerInterface;
-use Siteation\Seed\Model\Switcher\RenderedStore;
+use Nebula\Seed\Model\Switcher\RenderedStore;
 
 /**
  * Records the store each page is rendered for, so the switcher bar marks the store a response was
@@ -21,7 +21,7 @@ use Siteation\Seed\Model\Switcher\RenderedStore;
  */
 class RecordRenderedStore
 {
-    public const MARKER_PATTERN = '/<!--siteation-seed-store:(\d+)-->/';
+    public const MARKER_PATTERN = '/<!--nebula-seed-store:(\d+)-->/';
 
     public function __construct(
         private readonly StoreManagerInterface $storeManager,
@@ -43,7 +43,7 @@ class RecordRenderedStore
         if ($response instanceof HttpResponse) {
             $body = $response->getBody();
             if (is_string($body) && str_contains($body, '</body>') && !preg_match(self::MARKER_PATTERN, $body)) {
-                $response->setBody(str_replace('</body>', '<!--siteation-seed-store:' . $storeId . '-->' . '</body>', $body));
+                $response->setBody(str_replace('</body>', '<!--nebula-seed-store:' . $storeId . '-->' . '</body>', $body));
             }
         }
 

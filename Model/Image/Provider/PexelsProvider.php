@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Image\Provider;
+namespace Nebula\Seed\Model\Image\Provider;
 
-use Siteation\Seed\Model\Image\ImageProviderInterface;
+use Nebula\Seed\Model\Image\ImageProviderInterface;
 
 /**
  * Placeholder for the live stock-photo provider (Pexels/Unsplash). Wired into the pool so profiles can

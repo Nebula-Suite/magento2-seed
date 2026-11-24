@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Media;
+namespace Nebula\Seed\Model\Media;
 
 /**
  * Marks the stretch of a seed run in which core must not resolve content images against the media

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Customer;
+namespace Nebula\Seed\Model\Customer;
 
-use Siteation\Seed\Model\Random\SeededRandom;
+use Nebula\Seed\Model\Random\SeededRandom;
 
 /**
  * Plausible names and postal addresses per country for seeded customers, drawn from a SeededRandom.

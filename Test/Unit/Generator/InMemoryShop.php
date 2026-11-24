@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Generator;
+namespace Nebula\Seed\Test\Unit\Generator;
 
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 
 /**
  * A database and tracker held in arrays, enough for the per view generators' lookups, updates and

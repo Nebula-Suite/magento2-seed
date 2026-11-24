@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Generator;
+namespace Nebula\Seed\Model\Generator;
 
 use Magento\Email\Model\ResourceModel\Template as TemplateResource;
 use Magento\Email\Model\TemplateFactory;
 use Magento\Framework\App\Config\Storage\WriterInterface;
 use Magento\Store\Model\ScopeInterface;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Tracking\ContentHash;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Tracking\ContentHash;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**

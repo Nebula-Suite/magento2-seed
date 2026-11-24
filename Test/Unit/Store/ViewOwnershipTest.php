@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Store;
+namespace Nebula\Seed\Test\Unit\Store;
 
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Store\ViewOwnership;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Store\ViewOwnership;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 
 class ViewOwnershipTest extends TestCase
 {

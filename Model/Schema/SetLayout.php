@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Schema;
+namespace Nebula\Seed\Model\Schema;
 
 use Magento\Framework\App\ResourceConnection;
 

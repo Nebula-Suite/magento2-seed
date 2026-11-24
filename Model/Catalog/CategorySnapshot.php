@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Catalog;
+namespace Nebula\Seed\Model\Catalog;
 
 use Magento\Framework\FlagManager;
 
@@ -12,7 +12,7 @@ use Magento\Framework\FlagManager;
  */
 class CategorySnapshot
 {
-    private const FLAG = 'siteation_seed_categories';
+    private const FLAG = 'nebula_seed_categories';
 
     public function __construct(private readonly FlagManager $flagManager)
     {

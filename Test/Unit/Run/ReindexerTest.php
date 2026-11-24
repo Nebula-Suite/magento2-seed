@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Run;
+namespace Nebula\Seed\Test\Unit\Run;
 
 use Magento\Framework\Indexer\IndexerInterface;
 use Magento\Framework\Indexer\IndexerRegistry;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Run\Reindexer;
+use Nebula\Seed\Model\Run\Reindexer;
 use Symfony\Component\Console\Output\NullOutput;
 
 class ReindexerTest extends TestCase

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Plugin;
+namespace Nebula\Seed\Test\Unit\Plugin;
 
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Media\ContentAssetLookupGuard;
-use Siteation\Seed\Plugin\SkipSeedAssetLookup;
+use Nebula\Seed\Model\Media\ContentAssetLookupGuard;
+use Nebula\Seed\Plugin\SkipSeedAssetLookup;
 
 class SkipSeedAssetLookupTest extends TestCase
 {

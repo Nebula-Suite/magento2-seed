@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit;
+namespace Nebula\Seed\Test\Unit;
 
 /**
  * Creates and removes throwaway directories for tests that need a real filesystem.

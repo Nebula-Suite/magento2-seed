@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Plugin;
+namespace Nebula\Seed\Plugin;
 
 use FilesystemIterator;
 use Magento\Framework\App\Filesystem\DirectoryList;
@@ -13,8 +13,8 @@ use Magento\MediaGalleryApi\Api\GetAssetsByPathsInterface;
 use Magento\MediaGalleryApi\Api\SaveAssetsInterface;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
-use Siteation\Seed\Model\Generator\CmsGenerator;
-use Siteation\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Generator\CmsGenerator;
+use Nebula\Seed\Model\Run\RunContext;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**

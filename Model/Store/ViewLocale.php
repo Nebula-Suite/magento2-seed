@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Store;
+namespace Nebula\Seed\Model\Store;
 
 use Magento\Framework\App\Config\Storage\WriterInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Store\Model\ScopeInterface;
-use Siteation\Seed\Model\Tracking\ContentHash;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Tracking\ContentHash;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 
 /**
  * Writes the locale of an extra store view by the seed's hash rule: a locale the merchant changed in the

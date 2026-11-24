@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Generator;
+namespace Nebula\Seed\Test\Unit\Generator;
 
 use Magento\Framework\Filesystem;
 use Magento\Framework\Filesystem\Directory\WriteInterface;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Generator\MediaGenerator;
-use Siteation\Seed\Model\Media\MediaArchive;
-use Siteation\Seed\Model\Profile\Profile;
-use Siteation\Seed\Model\Random\SeededRandom;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Tracking\EntityTracker;
-use Siteation\Seed\Test\Unit\TempDir;
+use Nebula\Seed\Model\Generator\MediaGenerator;
+use Nebula\Seed\Model\Media\MediaArchive;
+use Nebula\Seed\Model\Profile\Profile;
+use Nebula\Seed\Model\Random\SeededRandom;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Test\Unit\TempDir;
 use Symfony\Component\Console\Output\NullOutput;
 
 class MediaGeneratorTest extends TestCase

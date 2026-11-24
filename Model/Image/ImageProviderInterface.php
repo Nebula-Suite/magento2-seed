@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Image;
+namespace Nebula\Seed\Model\Image;
 
 /**
  * A source of pool images for a tag. Implementations are the "acquire" stage (slow/networked/varied);

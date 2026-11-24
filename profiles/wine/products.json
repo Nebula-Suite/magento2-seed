@@ -1,6 +1,6 @@
 {
     "mode": "simple",
-    "attribute_set": "Siteation Wine",
+    "attribute_set": "Nebula Wine",
     "per_category": 12,
     "price": [8, 95],
     "fixed_attributes": {

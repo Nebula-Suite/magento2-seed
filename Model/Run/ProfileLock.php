@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Run;
+namespace Nebula\Seed\Model\Run;
 
 use Magento\Framework\Lock\LockManagerInterface;
 
@@ -12,7 +12,7 @@ use Magento\Framework\Lock\LockManagerInterface;
  */
 class ProfileLock
 {
-    private const PREFIX = 'siteation_seed_profile_';
+    private const PREFIX = 'nebula_seed_profile_';
 
     public function __construct(private readonly LockManagerInterface $lockManager)
     {

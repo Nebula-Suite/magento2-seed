@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Tracking;
+namespace Nebula\Seed\Model\Tracking;
 
 use Magento\Framework\App\ResourceConnection;
 

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Setup;
+namespace Nebula\Seed\Setup;
 
 use Magento\Framework\Setup\InstallDataInterface;
 use Magento\Framework\Setup\ModuleContextInterface;
 use Magento\Framework\Setup\ModuleDataSetupInterface;
-use Siteation\Seed\Model\Activation\ActivationReapplier;
+use Nebula\Seed\Model\Activation\ActivationReapplier;
 
 /**
  * Runs on every setup:upgrade, so a composer update that changes a profile's shipped activation

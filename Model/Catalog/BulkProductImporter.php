@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Catalog;
+namespace Nebula\Seed\Model\Catalog;
 
 use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Magento\Framework\App\Filesystem\DirectoryList;
 use Magento\Framework\Event\ManagerInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
-use Siteation\Seed\Model\Random\SeededRandom;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Random\SeededRandom;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
@@ -33,15 +33,15 @@ use Symfony\Component\Console\Output\OutputInterface;
  * listed value (a multiselect matches when the value is one of its picks). Membership is therefore a
  * pure function of the product's attributes, which is what a rule on that category would select.
  *
- * Fires `siteation_seed_bulk_products_imported` (context, count) once the catalog is in, the hook for
+ * Fires `nebula_seed_bulk_products_imported` (context, count) once the catalog is in, the hook for
  * phases that hang on the grown catalog. When category-scale categories exist it then fires
- * `siteation_seed_category_scale_imported` (context, categories: url_key => match), the hook for writing
+ * `nebula_seed_category_scale_imported` (context, categories: url_key => match), the hook for writing
  * rules onto them.
  */
 class BulkProductImporter
 {
-    public const EVENT_IMPORTED = 'siteation_seed_bulk_products_imported';
-    public const EVENT_SCALE_IMPORTED = 'siteation_seed_category_scale_imported';
+    public const EVENT_IMPORTED = 'nebula_seed_bulk_products_imported';
+    public const EVENT_SCALE_IMPORTED = 'nebula_seed_category_scale_imported';
 
     private const DEFAULT_CHUNK = 5000;
     private const WORK_DIR_PREFIX = 'seed-bulk-';

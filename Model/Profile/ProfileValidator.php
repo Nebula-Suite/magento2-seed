@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Profile;
+namespace Nebula\Seed\Model\Profile;
 
-use Siteation\Seed\Model\Store\ViewOwnership;
+use Nebula\Seed\Model\Store\ViewOwnership;
 
 /**
  * Validates a loaded profile and returns a list of human-readable error strings (empty = valid).

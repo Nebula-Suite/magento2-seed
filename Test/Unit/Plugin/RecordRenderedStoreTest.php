@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Plugin;
+namespace Nebula\Seed\Test\Unit\Plugin;
 
 use Magento\Framework\App\Response\Http as HttpResponse;
 use Magento\Framework\App\ResponseInterface;
@@ -10,8 +10,8 @@ use Magento\Framework\View\Result\Page;
 use Magento\Store\Model\Store;
 use Magento\Store\Model\StoreManagerInterface;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Switcher\RenderedStore;
-use Siteation\Seed\Plugin\RecordRenderedStore;
+use Nebula\Seed\Model\Switcher\RenderedStore;
+use Nebula\Seed\Plugin\RecordRenderedStore;
 
 class RecordRenderedStoreTest extends TestCase
 {
@@ -44,7 +44,7 @@ class RecordRenderedStoreTest extends TestCase
         (new RecordRenderedStore($this->storeManagerFor(50), new RenderedStore()))
             ->afterRenderResult($page, $page, $response);
 
-        self::assertSame('<html><body>page<!--siteation-seed-store:50--></body></html>', $sent);
+        self::assertSame('<html><body>page<!--nebula-seed-store:50--></body></html>', $sent);
     }
 
     private function storeManagerFor(int $storeId): StoreManagerInterface

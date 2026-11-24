@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Profile;
+namespace Nebula\Seed\Test\Unit\Profile;
 
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Profile\I18nValidator;
-use Siteation\Seed\Model\Profile\Profile;
-use Siteation\Seed\Test\Unit\TempDir;
+use Nebula\Seed\Model\Profile\I18nValidator;
+use Nebula\Seed\Model\Profile\Profile;
+use Nebula\Seed\Test\Unit\TempDir;
 
 class I18nValidatorTest extends TestCase
 {

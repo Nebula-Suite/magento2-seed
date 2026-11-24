@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Tracking;
+namespace Nebula\Seed\Model\Tracking;
 
 use Magento\Framework\App\ResourceConnection;
 
 /**
  * Records every entity the generator creates and answers idempotency/teardown queries against the
- * siteation_seed_entity table. Teardown reads entries (newest first, i.e. children before
+ * nebula_seed_entity table. Teardown reads entries (newest first, i.e. children before
  * parents) and deletes exactly those entities — never SKU-prefix guessing.
  */
 class EntityTracker
 {
-    public const TABLE = 'siteation_seed_entity';
+    public const TABLE = 'nebula_seed_entity';
 
     public const TYPE_ATTRIBUTE = 'attribute';
     public const TYPE_ATTRIBUTE_OPTION = 'attribute_option';

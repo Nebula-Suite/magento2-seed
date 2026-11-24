@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Activation;
+namespace Nebula\Seed\Model\Activation;
 
 /**
  * Decides which shipped activation values may replace what a store view holds now. A value is ours

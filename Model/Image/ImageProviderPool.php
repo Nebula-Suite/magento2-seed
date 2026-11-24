@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Image;
+namespace Nebula\Seed\Model\Image;
 
 /**
  * Registry of image providers keyed by code, wired in etc/di.xml. New providers (bundled, AI, live)

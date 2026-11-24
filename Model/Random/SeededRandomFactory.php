@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Random;
+namespace Nebula\Seed\Model\Random;
 
 /**
  * Factory for {@see SeededRandom}. Kept hand-written (rather than Magento's generated factory) so the

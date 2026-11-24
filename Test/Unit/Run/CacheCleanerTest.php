@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Run;
+namespace Nebula\Seed\Test\Unit\Run;
 
 use Magento\Framework\App\Cache\TypeListInterface;
 use Magento\Framework\App\CacheInterface;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Run\CacheCleaner;
+use Nebula\Seed\Model\Run\CacheCleaner;
 use Symfony\Component\Console\Output\NullOutput;
 
 class CacheCleanerTest extends TestCase

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Profile;
+namespace Nebula\Seed\Test\Unit\Profile;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Profile\Profile;
+use Nebula\Seed\Model\Profile\Profile;
 
 class ProfileTest extends TestCase
 {
@@ -50,9 +50,9 @@ class ProfileTest extends TestCase
 
     public function testAttributeSetsWrapsTheSingleSet(): void
     {
-        $profile = new Profile(['attributes' => ['set' => ['name' => 'Siteation Furniture']]]);
+        $profile = new Profile(['attributes' => ['set' => ['name' => 'Nebula Furniture']]]);
 
-        self::assertSame([['name' => 'Siteation Furniture']], $profile->getAttributeSets());
+        self::assertSame([['name' => 'Nebula Furniture']], $profile->getAttributeSets());
     }
 
     public function testAttributeSetsIsEmptyWithoutEither(): void

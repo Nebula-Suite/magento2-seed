@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Activation;
+namespace Nebula\Seed\Model\Activation;
 
 use Magento\Framework\FlagManager;
 
@@ -12,7 +12,7 @@ use Magento\Framework\FlagManager;
  */
 class AppliedSnapshot
 {
-    private const FLAG = 'siteation_seed_activation';
+    private const FLAG = 'nebula_seed_activation';
 
     public function __construct(private readonly FlagManager $flagManager)
     {

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Profile;
+namespace Nebula\Seed\Test\Unit\Profile;
 
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Profile\Profile;
-use Siteation\Seed\Model\Profile\ProfileValidator;
+use Nebula\Seed\Model\Profile\Profile;
+use Nebula\Seed\Model\Profile\ProfileValidator;
 
 class ProfileValidatorTest extends TestCase
 {

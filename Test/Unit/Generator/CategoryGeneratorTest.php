@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Generator;
+namespace Nebula\Seed\Test\Unit\Generator;
 
 use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Magento\Catalog\Api\Data\CategoryInterfaceFactory;
@@ -15,13 +15,13 @@ use Magento\Framework\Filesystem\Directory\WriteInterface;
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Catalog\CategorySnapshot;
-use Siteation\Seed\Model\Generator\CategoryGenerator;
-use Siteation\Seed\Model\Profile\Profile;
-use Siteation\Seed\Model\Random\SeededRandom;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Tracking\EntityTracker;
-use Siteation\Seed\Test\Unit\TempDir;
+use Nebula\Seed\Model\Catalog\CategorySnapshot;
+use Nebula\Seed\Model\Generator\CategoryGenerator;
+use Nebula\Seed\Model\Profile\Profile;
+use Nebula\Seed\Model\Random\SeededRandom;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Test\Unit\TempDir;
 use Symfony\Component\Console\Output\NullOutput;
 
 class CategoryGeneratorTest extends TestCase

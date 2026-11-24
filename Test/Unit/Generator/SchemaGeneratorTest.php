@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Generator;
+namespace Nebula\Seed\Test\Unit\Generator;
 
 use Magento\Catalog\Api\Data\ProductAttributeInterfaceFactory;
 use Magento\Catalog\Api\ProductAttributeOptionManagementInterface;
@@ -23,12 +23,12 @@ use Magento\Eav\Model\Entity\Attribute\SetFactory as AttributeSetFactory;
 use Magento\Eav\Model\Entity\Type;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Generator\SchemaGenerator;
-use Siteation\Seed\Model\Profile\Profile;
-use Siteation\Seed\Model\Schema\SetLayout;
-use Siteation\Seed\Model\Random\SeededRandom;
-use Siteation\Seed\Model\Run\RunContext;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Generator\SchemaGenerator;
+use Nebula\Seed\Model\Profile\Profile;
+use Nebula\Seed\Model\Schema\SetLayout;
+use Nebula\Seed\Model\Random\SeededRandom;
+use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\NullOutput;
 
 class SchemaGeneratorTest extends TestCase
@@ -98,12 +98,12 @@ class SchemaGeneratorTest extends TestCase
     public function testSingleSetShapeStillCreatesOneSet(): void
     {
         $this->generator()->generate($this->context([
-            'set' => ['name' => 'Siteation Furniture', 'based_on' => 'Default', 'attributes' => ['color']],
+            'set' => ['name' => 'Nebula Furniture', 'based_on' => 'Default', 'attributes' => ['color']],
         ]), new NullOutput());
 
-        self::assertSame([['Siteation Furniture', 101]], $this->created);
+        self::assertSame([['Nebula Furniture', 101]], $this->created);
         self::assertSame([[101, 'color']], $this->assigned);
-        self::assertSame([[EntityTracker::TYPE_ATTRIBUTE_SET, '101', 'Siteation Furniture']], $this->tracked);
+        self::assertSame([[EntityTracker::TYPE_ATTRIBUTE_SET, '101', 'Nebula Furniture']], $this->tracked);
     }
 
     public function testSkipsSetsAnEarlierRunCreated(): void

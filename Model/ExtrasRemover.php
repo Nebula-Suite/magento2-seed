@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model;
+namespace Nebula\Seed\Model;
 
 use Magento\CatalogRule\Api\CatalogRuleRepositoryInterface;
 use Magento\Customer\Api\GroupRepositoryInterface;
@@ -12,8 +12,8 @@ use Magento\Framework\Filesystem;
 use Magento\Integration\Api\IntegrationServiceInterface;
 use Magento\MediaGalleryApi\Api\DeleteAssetsByPathsInterface;
 use Magento\SalesRule\Api\RuleRepositoryInterface as SalesRuleRepositoryInterface;
-use Siteation\Seed\Model\Generator\MediaGenerator;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Generator\MediaGenerator;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 
 /**
  * Teardown for the engagement, marketing and content extras, delegated from Cleaner so its

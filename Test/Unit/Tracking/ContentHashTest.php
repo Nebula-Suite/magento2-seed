@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Tracking;
+namespace Nebula\Seed\Test\Unit\Tracking;
 
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Tracking\ContentHash;
+use Nebula\Seed\Model\Tracking\ContentHash;
 
 class ContentHashTest extends TestCase
 {

@@ -3,7 +3,7 @@
     "root_category_name": "Bench Root",
     "view_code": "bench",
     "view_name": "Bench Store",
-    "theme": "Siteation/Nft",
+    "theme": "Nebula/Nft",
     "locale": "en_US",
     "host": "bench.mage-fashion.test"
 }

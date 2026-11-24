@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Store;
+namespace Nebula\Seed\Test\Unit\Store;
 
 use Magento\Catalog\Model\Category;
 use Magento\Catalog\Model\CategoryFactory;
@@ -17,9 +17,9 @@ use Magento\UrlRewrite\Model\UrlPersistInterface;
 use Magento\Framework\Serialize\Serializer\Json;
 use Magento\UrlRewrite\Service\V1\Data\UrlRewrite;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Generator\UrlRewriteGenerator;
-use Siteation\Seed\Model\Run\StoreContext;
-use Siteation\Seed\Model\Store\ViewUrlRewrites;
+use Nebula\Seed\Model\Generator\UrlRewriteGenerator;
+use Nebula\Seed\Model\Run\StoreContext;
+use Nebula\Seed\Model\Store\ViewUrlRewrites;
 
 class ViewUrlRewritesTest extends TestCase
 {

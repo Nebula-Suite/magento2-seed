@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Store;
+namespace Nebula\Seed\Model\Store;
 
 use Magento\Framework\App\Config\Storage\WriterInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Store\Model\ScopeInterface;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 
 /**
  * Keeps a store view's own base URLs across `seed:generate --fresh`. The clean deletes the view and its

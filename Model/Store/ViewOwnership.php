@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Store;
+namespace Nebula\Seed\Model\Store;
 
 use Magento\Framework\App\ResourceConnection;
-use Siteation\Seed\Model\Tracking\EntityTracker;
+use Nebula\Seed\Model\Tracking\EntityTracker;
 
 /**
  * Tells the extra store views a default view profile declares (store.json `views`) apart from views

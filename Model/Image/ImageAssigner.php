@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Image;
+namespace Nebula\Seed\Model\Image;
 
 /**
  * The image "assign" stage: fast, offline, deterministic. Picks pool images for a product by hashing a

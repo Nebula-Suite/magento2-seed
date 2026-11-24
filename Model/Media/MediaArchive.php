@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Media;
+namespace Nebula\Seed\Model\Media;
 
 use Symfony\Component\Process\Process;
 
@@ -11,7 +11,7 @@ use Symfony\Component\Process\Process;
  * and extracts it. Installs on the same machine reuse the extracted copy, so a multi-GB archive is
  * downloaded once, not per shop.
  *
- * Cache root: the `cacheRoot` argument, else $SEED_MEDIA_CACHE, else ~/.cache/siteation-seed.
+ * Cache root: the `cacheRoot` argument, else $SEED_MEDIA_CACHE, else ~/.cache/nebula-seed.
  * $SEED_MEDIA_ARCHIVE replaces the profile's source with a local file, still checked against the
  * profile's sha256, so a private release works without a token or editing the profile.
  */
@@ -119,7 +119,7 @@ class MediaArchive
             throw new \RuntimeException('No media cache root: set SEED_MEDIA_CACHE or HOME.');
         }
 
-        return rtrim($home, '/') . '/.cache/siteation-seed';
+        return rtrim($home, '/') . '/.cache/nebula-seed';
     }
 
     /**

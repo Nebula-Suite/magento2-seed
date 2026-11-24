@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Test\Unit\Verify;
+namespace Nebula\Seed\Test\Unit\Verify;
 
 use Magento\Catalog\Api\ProductAttributeRepositoryInterface;
 use Magento\Catalog\Model\ResourceModel\Eav\Attribute;
 use Magento\Framework\Exception\NoSuchEntityException;
 use PHPUnit\Framework\TestCase;
-use Siteation\Seed\Model\Profile\Profile;
-use Siteation\Seed\Model\Verify\DeclaredOptionsCheck;
+use Nebula\Seed\Model\Profile\Profile;
+use Nebula\Seed\Model\Verify\DeclaredOptionsCheck;
 
 class DeclaredOptionsCheckTest extends TestCase
 {

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Siteation\Seed\Model\Activation;
+namespace Nebula\Seed\Model\Activation;
 
 use Magento\Framework\View\Design\Theme\ThemeProviderInterface;
 
