@@ -51,7 +51,7 @@ Bundled profiles: `bench` (bulk catalogue for load benchmarks, see `mode: "bulk"
 real bundled bottle imagery), `groceries` (Dutch/EU dataset: NL VAT with a reduced 9% class, all ten
 order recipes, bundled photography), `nebula-qa` (multi-store flagship: an EU website with nl_NL,
 de_DE and pl_PL views plus an outlet store group, a UK website with en_GB, per-website display
-currency, EU + UK VAT, translated catalog and CMS content per view, and the full extras set —
+currency, EU + UK VAT, translated catalog and CMS content per view, and the full extras set:
 `seed:verify` passes all 41 grids after one generate of this profile).
 
 ## How it works
@@ -66,7 +66,7 @@ Phased pipeline (etc/di.xml order), each phase idempotent and tracked for exact 
   the profile's fixed `reference_date`, never wall-clock time.
 - Orders go through the real quote→submit service path (invoice/shipment/credit-memo via the
   high-level order APIs), so reports, indexers and stock are correct. Orders are append-only (no
-  natural key) — the phase skips if the profile already has orders; use `--fresh` to regenerate.
+  natural key); the phase skips if the profile already has orders; use `--fresh` to regenerate.
 - Teardown is per-profile and surgical; pre-existing Magento data (e.g. the stock `color` attribute)
   is never removed.
 
@@ -135,7 +135,7 @@ Store configuration for the profile's storefront: locale and formatting, currenc
 carriers, tax display. `values` is a flat map of Magento config paths.
 
 Everything is written at **store-view scope** when the profile defines a `store`, which is what makes
-it disposable — `Cleaner` already drops every `core_config_data` row for a removed view, so a
+it disposable; `Cleaner` already drops every `core_config_data` row for a removed view, so a
 profile's configuration goes away with its storefront. A profile with no `store` section falls back
 to default scope, and the command says so, because that IS global and survives `clean`.
 
@@ -171,7 +171,7 @@ One rate per destination country. Magento picks the rate matching the shipping a
 standard rule serves every country listed.
 
 **A reduced rate needs its own product tax class.** Two rules bound to the same product class both
-match a given address and their rates *stack* — bind a 21% and a 9% rule to "Taxable Goods" and every
+match a given address and their rates *stack*; bind a 21% and a 9% rule to "Taxable Goods" and every
 Dutch order is taxed at 30%. Set `reduced_product_class` and the phase creates the class, binds the
 reduced rule to it, and moves a seeded `reduced_product_share` of the profile's products onto it.
 Reduced rates without that class are skipped rather than silently stacked.
@@ -194,11 +194,11 @@ skipped. Orders copy the customer's address, so orders follow the same country.
 
 ### orders.json
 
-`status_mix` is a weighted vocabulary — weights are relative, so the same proportions hold at any
+`status_mix` is a weighted vocabulary; weights are relative, so the same proportions hold at any
 `count`:
 
 The keys are **recipes**, not Magento statuses. Magento only has the seven statuses in the right-hand
-column; partial documents do not create new ones — a partially shipped order is simply `processing`.
+column; partial documents do not create new ones; a partially shipped order is simply `processing`.
 
 | Key (recipe) | Documents produced | Order ends up |
 |--------------|--------------------|---------------|
@@ -213,7 +213,7 @@ column; partial documents do not create new ones — a partially shipped order i
 | `partially_shipped` | full invoice + partial shipment | `processing` |
 | `partially_refunded` | full invoice + shipment + partial credit memo | `complete` |
 
-So weighting `partially_shipped` does not add a status to the grid — it adds orders that are
+So weighting `partially_shipped` does not add a status to the grid; it adds orders that are
 *genuinely* half-shipped, which is what you want when testing fulfilment screens, and they show up
 under `processing`.
 
@@ -234,7 +234,7 @@ without the full option cartesian still orders cleanly.
 Two honesty notes:
 
 - No offline payment method reaches `payment_review` on its own, so that state is set directly. It
-  exists for grid and workflow testing — do not read it as a realistic payment flow.
+  exists for grid and workflow testing; do not read it as a realistic payment flow.
 - The `partially_*` recipes need something to split. An order that came out as a single line of a
   single unit cannot be halved and lands on the corresponding full state instead. The phase counts
   the state each order **actually reached**, not the one requested, so the summary never overstates
@@ -246,9 +246,9 @@ Common: `per_category`, `price:[min,max]`, `attribute_set` (name of a set define
 `attributes.json`), `image_tag` + `image_tag_by_category` (leaf url_key → tag),
 `fixed_attributes` (code → list of option labels, picked per product).
 
-- `mode: "configurable"` — `axes` (code → option labels; the cartesian becomes child variations) +
+- `mode: "configurable"`: `axes` (code → option labels; the cartesian becomes child variations) +
   `brands` / `adjectives` / `nouns` for names.
-- `mode: "simple"` (default) — either `name_pool` / `name_pool_by_category` (real names) with optional
+- `mode: "simple"` (default): either `name_pool` / `name_pool_by_category` (real names) with optional
   `name_suffixes` (e.g. vintages), or the `adjectives` + `nouns` fallback.
 
 Reused attributes (e.g. `color`) keep their existing Magento options; axis labels are intersected with
@@ -329,10 +329,10 @@ the sha256 changed, and redoes a copy a crashed run left unfinished, and refuses
 Two stages: **acquire** (a provider fills a cached pool under `pub/media/seed/pool/<tag>/`) then
 **assign** (deterministic offline pick per product). Providers (select via `provider` in `images.json`):
 
-- `placeholder` — GD-generated, deterministic, license-free. Default.
-- `bundled` — copies a license-clean local set from `profiles/_bundled/<query>/` (e.g. the wine
+- `placeholder`: GD-generated, deterministic, license-free. Default.
+- `bundled`: copies a license-clean local set from `profiles/_bundled/<query>/` (e.g. the wine
   bottle imagery). Redistributable.
-- `ai`, `pexels` — wired stubs; implement `acquire()` behind `ImageProviderInterface` to enable.
+- `ai`, `pexels`: wired stubs; implement `acquire()` behind `ImageProviderInterface` to enable.
 
 ## Adding a profile
 
@@ -340,7 +340,7 @@ Two stages: **acquire** (a provider fills a cached pool under `pub/media/seed/po
 2. For bundled images, drop a license-clean set under `profiles/_bundled/<tag>/` and reference it in
    `images.json` with `"provider": "bundled"`.
 3. `bin/magento seed:profile:validate --profile=<code>` then `generate`. No PHP changes needed
-   for a new store type — the engine is profile-driven.
+   for a new store type; the engine is profile-driven.
 
 ### Shared CMS plugins
 
