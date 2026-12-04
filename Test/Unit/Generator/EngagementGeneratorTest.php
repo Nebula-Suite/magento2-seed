@@ -11,7 +11,8 @@ use Magento\Catalog\Model\ResourceModel\Product\Compare\Item as CompareItemResou
 use Magento\Framework\App\ResourceConnection;
 use Magento\ProductAlert\Model\PriceFactory;
 use Magento\ProductAlert\Model\ResourceModel\Price as PriceAlertResource;
-use Magento\Wishlist\Model\ResourceModel\Item\Collection;
+use Magento\Framework\DB\Adapter\AdapterInterface;
+use Magento\Framework\DB\Select;
 use Magento\Wishlist\Model\Wishlist;
 use Magento\Wishlist\Model\WishlistFactory;
 use PHPUnit\Framework\TestCase;
@@ -26,35 +27,55 @@ class EngagementGeneratorTest extends TestCase
 {
     public function testRerunLeavesPopulatedWishlistUntouched(): void
     {
-        $wishlist = $this->wishlist(2);
+        $wishlist = $this->wishlist();
         $wishlist->expects(self::never())->method('addNewItem');
         $wishlist->expects(self::never())->method('save');
 
-        $this->generate($wishlist);
+        $this->generate($wishlist, [11, 12]);
     }
 
     public function testFirstRunFillsEmptyWishlist(): void
     {
-        $wishlist = $this->wishlist(0);
+        $wishlist = $this->wishlist();
         $wishlist->expects(self::exactly(2))->method('addNewItem')->willReturn(new \stdClass());
         $wishlist->expects(self::once())->method('save');
 
-        $this->generate($wishlist);
+        $this->generate($wishlist, []);
     }
 
-    private function wishlist(int $itemCount): Wishlist
+    private function wishlist(): Wishlist
     {
-        $items = $this->createStub(Collection::class);
-        $items->method('getSize')->willReturn($itemCount);
-
         $wishlist = $this->createMock(Wishlist::class);
         $wishlist->method('loadByCustomerId')->willReturnSelf();
-        $wishlist->method('getItemCollection')->willReturn($items);
+        $wishlist->method('getId')->willReturn(5);
 
         return $wishlist;
     }
 
-    private function generate(Wishlist $wishlist): void
+    /**
+     * @param int[] $existingProductIds Rows already in wishlist_item for the wishlist.
+     */
+    private function connection(array $existingProductIds): ResourceConnection
+    {
+        $select = $this->createStub(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('where')->willReturnSelf();
+
+        $adapter = $this->createStub(AdapterInterface::class);
+        $adapter->method('select')->willReturn($select);
+        $adapter->method('fetchCol')->willReturn(array_map('strval', $existingProductIds));
+
+        $resource = $this->createStub(ResourceConnection::class);
+        $resource->method('getConnection')->willReturn($adapter);
+        $resource->method('getTableName')->willReturnArgument(0);
+
+        return $resource;
+    }
+
+    /**
+     * @param int[] $existingProductIds
+     */
+    private function generate(Wishlist $wishlist, array $existingProductIds): void
     {
         $wishlistFactory = $this->createStub(WishlistFactory::class);
         $wishlistFactory->method('create')->willReturn($wishlist);
@@ -74,7 +95,7 @@ class EngagementGeneratorTest extends TestCase
             $this->createStub(PriceFactory::class),
             $this->createStub(PriceAlertResource::class),
             $productRepository,
-            $this->createStub(ResourceConnection::class),
+            $this->connection($existingProductIds),
             $tracker
         );
 

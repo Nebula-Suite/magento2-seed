@@ -100,7 +100,7 @@ class ReviewGenerator implements GeneratorInterface
                 ->setStatusId($i % $pendingEvery === $pendingEvery - 1 ? Review::STATUS_PENDING : Review::STATUS_APPROVED)
                 ->setTitle($random->pick($titles))
                 ->setDetail($random->pick($bodies))
-                ->setNickname($firstNames[$customerId] ?? 'Guest ' . ($i + 1))
+                ->setNickname(($customerId !== null ? $firstNames[$customerId] ?? null : null) ?? 'Guest ' . ($i + 1))
                 ->setCustomerId($customerId)
                 ->setStoreId($primaryView)
                 ->setStores($storeIds);

@@ -99,11 +99,16 @@ class EngagementGenerator implements GeneratorInterface
             }
             $random = $context->sub('wishlist:' . $customerId);
             $wishlist = $this->wishlistFactory->create()->loadByCustomerId($customerId, true);
-            if ($wishlist->getItemCollection()->getSize() > 0) {
+            $existing = $this->wishlistProductIds((int) $wishlist->getId());
+            if ($existing !== []) {
                 continue;
             }
             for ($n = 0; $n < $perCustomer; $n++) {
                 $productId = $products[$random->range(0, count($products) - 1)];
+                if (in_array($productId, $existing, true)) {
+                    continue;
+                }
+                $existing[] = $productId;
                 try {
                     $item = $wishlist->addNewItem($this->productRepository->getById($productId));
                     if (is_object($item)) {
@@ -117,6 +122,27 @@ class EngagementGenerator implements GeneratorInterface
         }
 
         return $created;
+    }
+
+    /**
+     * Products already on a wishlist, read from the table. The wishlist model's item collection
+     * filters by store, visibility and stock, so it misses rows and a rerun would add them again.
+     *
+     * @return int[]
+     */
+    private function wishlistProductIds(int $wishlistId): array
+    {
+        if ($wishlistId < 1) {
+            return [];
+        }
+        $connection = $this->resource->getConnection();
+        $rows = $connection->fetchCol(
+            $connection->select()
+                ->from($this->resource->getTableName('wishlist_item'), 'product_id')
+                ->where('wishlist_id = ?', $wishlistId)
+        );
+
+        return array_map('intval', $rows);
     }
 
     /**
