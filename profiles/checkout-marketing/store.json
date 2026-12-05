@@ -1,0 +1,13 @@
+{
+    "default": true,
+    "locale": "en_IE",
+    "views": [
+        { "code": "cm_shipping", "name": "S1 Free shipping nudge", "locale": "en_IE" },
+        { "code": "cm_notice", "name": "S2 Delivery notice", "locale": "en_IE" },
+        { "code": "cm_reassure", "name": "S3 Reassurance", "locale": "en_IE" },
+        { "code": "cm_usp", "name": "S4 Value strip", "locale": "en_IE" },
+        { "code": "cm_badges", "name": "S5 Value strip, badges", "locale": "en_IE" },
+        { "code": "cm_cards", "name": "S6 Value strip, cards", "locale": "en_IE" },
+        { "code": "cm_cms", "name": "S7 CMS slots", "locale": "en_IE" }
+    ]
+}

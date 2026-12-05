@@ -1,0 +1,19 @@
+{
+    "blocks": [
+        {
+            "identifier": "cm-checkout-banner",
+            "title": "Checkout marketing: banner slot",
+            "content": "<p>Winter tasting box now in stock. Sample-data content.</p>"
+        },
+        {
+            "identifier": "cm-checkout-aside",
+            "title": "Checkout marketing: aside slot",
+            "content": "<h3>Shipping</h3><p>Dispatched within one working day, tracked to your door. Sample-data content.</p>"
+        },
+        {
+            "identifier": "cm-checkout-footer",
+            "title": "Checkout marketing: footer slot",
+            "content": "<p>Returns policy · Privacy policy · Terms of sale</p>"
+        }
+    ]
+}

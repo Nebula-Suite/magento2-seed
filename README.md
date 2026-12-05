@@ -52,7 +52,12 @@ real bundled bottle imagery), `groceries` (Dutch/EU dataset: NL VAT with a reduc
 order recipes, bundled photography), `nebula-qa` (multi-store flagship: an EU website with nl_NL,
 de_DE and pl_PL views plus an outlet store group, a UK website with en_GB, per-website display
 currency, EU + UK VAT, translated catalog and CMS content per view, and the full extras set:
-`seed:verify` passes all 41 grids after one generate of this profile).
+`seed:verify` passes all 41 grids after one generate of this profile). `checkout-marketing` is a QA and screenshot fixture for the Pro checkout marketing blocks: the
+default view is a clean Shopify style checkout with the marketing switch off, and seven extra views
+each turn on one feature (free shipping bar, notice banner, guarantee with testimonial, USP strip
+plain, badges and cards, CMS slots). It needs `nebula/magento2-checkout-marketing` and
+`nebula/magento2-checkout-skin-shopify`, and it belongs on its own throwaway shop because it sets the
+checkout skin on the default view.
 
 ## How it works
 

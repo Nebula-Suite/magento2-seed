@@ -1,0 +1,12 @@
+{
+    "mode": "simple",
+    "per_category": 6,
+    "price": [28, 32],
+    "image_tag": "wine-red",
+    "name_pool_by_category": {
+        "cm-house-wines": [
+            "Hillside Merlot", "Coastal Syrah", "Old Vine Grenache",
+            "Estate Tempranillo", "Reserve Malbec", "Valley Pinot Noir"
+        ]
+    }
+}
