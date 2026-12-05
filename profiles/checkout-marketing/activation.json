@@ -1,0 +1,64 @@
+{
+    "theme": "Nebula/Nft",
+    "config": {
+        "nebula_checkout/general/skin": "shopify",
+        "nebula_checkout/marketing/style": "minimal",
+        "nebula_checkout/marketing/enabled": "0"
+    },
+    "views": {
+        "cm_shipping": {
+            "config": {
+                "nebula_checkout/marketing/enabled": "1",
+                "nebula_checkout/marketing/free_shipping_threshold": "100"
+            }
+        },
+        "cm_notice": {
+            "config": {
+                "nebula_checkout/marketing/enabled": "1",
+                "nebula_checkout/marketing/show_banner": "1",
+                "nebula_checkout/marketing/banner_type": "warning",
+                "nebula_checkout/marketing/banner_text": "Order before 15:00 for same day dispatch"
+            }
+        },
+        "cm_reassure": {
+            "config": {
+                "nebula_checkout/marketing/enabled": "1",
+                "nebula_checkout/marketing/show_guarantee": "1",
+                "nebula_checkout/marketing/guarantee_title": "30 day money back",
+                "nebula_checkout/marketing/guarantee_text": "Not what you hoped for? Send it back within 30 days for a full refund.",
+                "nebula_checkout/marketing/show_testimonial": "1",
+                "nebula_checkout/marketing/testimonial_quote": "Arrived in two days, well packed, and the Grenache was a hit.",
+                "nebula_checkout/marketing/testimonial_author": "Anna, Utrecht",
+                "nebula_checkout/marketing/testimonial_rating": "5"
+            }
+        },
+        "cm_usp": {
+            "config": {
+                "nebula_checkout/marketing/enabled": "1",
+                "nebula_checkout/marketing/usp_items": "truck|Free shipping over 100\nreturn|30 day returns\nlock|Secure payment"
+            }
+        },
+        "cm_badges": {
+            "config": {
+                "nebula_checkout/marketing/enabled": "1",
+                "nebula_checkout/marketing/style": "badges",
+                "nebula_checkout/marketing/usp_items": "truck|Free shipping over 100\nreturn|30 day returns\nlock|Secure payment"
+            }
+        },
+        "cm_cards": {
+            "config": {
+                "nebula_checkout/marketing/enabled": "1",
+                "nebula_checkout/marketing/style": "cards",
+                "nebula_checkout/marketing/usp_items": "truck|Free shipping over 100\nreturn|30 day returns\nlock|Secure payment"
+            }
+        },
+        "cm_cms": {
+            "config": {
+                "nebula_checkout/marketing/enabled": "1",
+                "nebula_checkout/marketing/banner_cms_block": "cm-checkout-banner",
+                "nebula_checkout/marketing/aside_cms_block": "cm-checkout-aside",
+                "nebula_checkout/marketing/footer_cms_block": "cm-checkout-footer"
+            }
+        }
+    }
+}

@@ -1,0 +1,16 @@
+{
+    "currency": {
+        "default": "EUR",
+        "allow": ["EUR"]
+    },
+    "values": {
+        "general/country/default": "NL",
+        "general/locale/timezone": "Europe/Amsterdam",
+
+        "payment/checkmo/active": "1",
+        "carriers/flatrate/active": "1",
+        "carriers/flatrate/type": "O",
+        "carriers/flatrate/price": "4.95",
+        "carriers/freeshipping/active": "0"
+    }
+}
