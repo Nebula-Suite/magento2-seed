@@ -46,8 +46,8 @@ class ReapplyPlanTest extends TestCase
     public function testWritesPathNewToTheProfile(): void
     {
         self::assertSame(
-            ['nebula_nft/catalog/new_flag' => '1'],
-            ReapplyPlan::writes(['nebula_nft/catalog/new_flag' => '1'], [], [], [], [self::PER_PAGE])
+            ['nebula_storefront/catalog/new_flag' => '1'],
+            ReapplyPlan::writes(['nebula_storefront/catalog/new_flag' => '1'], [], [], [], [self::PER_PAGE])
         );
     }
 

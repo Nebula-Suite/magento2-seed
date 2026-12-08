@@ -42,7 +42,7 @@ class ActivationGeneratorTest extends TestCase
         $context = $this->context([
             'theme' => 'Nebula/Nft',
             'skin' => 'beauty',
-            'config' => ['nebula_nft/components/header_variant' => 'centered', 'catalog/show_card_swatches' => true],
+            'config' => ['nebula_storefront/components/header_variant' => 'centered', 'catalog/show_card_swatches' => true],
         ]);
         $context->setStore(new StoreContext(1, 4, 7, 50));
 
@@ -51,10 +51,10 @@ class ActivationGeneratorTest extends TestCase
         self::assertSame([
             ['design/theme/theme_id', '12', 'stores', 7],
             [ActivationGenerator::SKIN_PATH, 'beauty', 'stores', 7],
-            ['nebula_nft/components/header_variant', 'centered', 'stores', 7],
+            ['nebula_storefront/components/header_variant', 'centered', 'stores', 7],
             ['catalog/show_card_swatches', '1', 'stores', 7],
         ], $saved);
-        self::assertSame([EntityTracker::TYPE_CONFIG, 'stores/7/nebula_nft/skin/active'], $tracked[1]);
+        self::assertSame([EntityTracker::TYPE_CONFIG, 'stores/7/nebula_storefront/skin/active'], $tracked[1]);
         self::assertCount(4, $tracked);
     }
 
@@ -78,8 +78,8 @@ class ActivationGeneratorTest extends TestCase
         $context = $this->context([
             'theme' => 'Nebula/Nft',
             'skin' => 'sample',
-            'config' => ['nebula_nft/components/header_variant' => 'centered'],
-            'views' => ['harbour' => ['skin' => 'harbour', 'config' => ['nebula_nft/components/header_variant' => 'split']]],
+            'config' => ['nebula_storefront/components/header_variant' => 'centered'],
+            'views' => ['harbour' => ['skin' => 'harbour', 'config' => ['nebula_storefront/components/header_variant' => 'split']]],
         ]);
         $context->setStore(new StoreContext(1, 1, 1, 2, [1], [1 => 'en_IE', 20 => 'nl_NL', 21 => 'en_IE'], ['nl' => 20, 'harbour' => 21]));
 
@@ -89,12 +89,12 @@ class ActivationGeneratorTest extends TestCase
         $primary = [
             'design/theme/theme_id' => '12',
             ActivationGenerator::SKIN_PATH => 'sample',
-            'nebula_nft/components/header_variant' => 'centered',
+            'nebula_storefront/components/header_variant' => 'centered',
         ];
         self::assertSame($primary, $saved[1]);
         self::assertSame($primary, $saved[20]);
         self::assertSame('harbour', $saved[21][ActivationGenerator::SKIN_PATH]);
-        self::assertSame('split', $saved[21]['nebula_nft/components/header_variant']);
+        self::assertSame('split', $saved[21]['nebula_storefront/components/header_variant']);
         self::assertSame('12', $saved[21]['design/theme/theme_id']);
         self::assertSame(['beauty', 'beauty@nl', 'beauty@harbour'], array_keys($merged));
         self::assertSame('harbour', $merged['beauty@harbour'][ActivationGenerator::SKIN_PATH]);

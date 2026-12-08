@@ -12,7 +12,7 @@ use Magento\Framework\View\Design\Theme\ThemeProviderInterface;
  */
 class ActivationValues
 {
-    public const SKIN_PATH = 'nebula_nft/skin/active';
+    public const SKIN_PATH = 'nebula_storefront/skin/active';
     public const THEME_PATH = 'design/theme/theme_id';
 
     public function __construct(private readonly ThemeProviderInterface $themeProvider)
