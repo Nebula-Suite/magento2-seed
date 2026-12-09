@@ -17,7 +17,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 /**
  * Last phase: presents the finished store. activation.json:
  *
- *   { "theme": "Nebula/Nft", "skin": "beauty", "config": { "nebula_storefront/components/header_variant": "centered" } }
+ *   { "theme": "Nebula/Storefront", "skin": "beauty", "config": { "nebula_storefront/components/header_variant": "centered" } }
  *
  * Writes only at the profile's own store view, never wider, and tracks each row so clean removes it
  * even before the view itself goes. Extra views (store.json `views`) get the same values at their own

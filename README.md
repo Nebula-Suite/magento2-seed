@@ -119,7 +119,7 @@ start as the profile's own values and differ only where a `views` block says so:
 store.json       { "default": true, "locale": "en_IE",
                    "views": [ { "code": "nl", "name": "Nederlands", "locale": "nl_NL" },
                               { "code": "harbour", "name": "Harbour", "locale": "en_IE" } ] }
-activation.json  { "theme": "Nebula/Nft", "skin": "sample",
+activation.json  { "theme": "Nebula/Storefront", "skin": "sample",
                    "views": { "harbour": { "skin": "harbour", "config": { "<config/path>": "value" } } } }
 config.json      { "values": { ... }, "views": { "nl": { "general/store_information/name": "Winkel" } } }
 ```

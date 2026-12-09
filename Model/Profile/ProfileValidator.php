@@ -208,7 +208,7 @@ class ProfileValidator
             $errors[] = sprintf('%s "skin" must be a non-empty skin key.', $where);
         }
         if (array_key_exists('theme', $block) && (!is_string($block['theme']) || $block['theme'] === '')) {
-            $errors[] = sprintf('%s "theme" must be a theme path such as Nebula/Nft.', $where);
+            $errors[] = sprintf('%s "theme" must be a theme path such as Nebula/Storefront.', $where);
         }
         foreach (['config', 'previous'] as $key) {
             if (array_key_exists($key, $block) && !is_array($block[$key])) {

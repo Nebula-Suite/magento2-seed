@@ -3,7 +3,7 @@
     "root_category_name": "Wine",
     "view_code": "wine",
     "view_name": "Wine Store",
-    "theme": "Nebula/Nft",
+    "theme": "Nebula/Storefront",
     "locale": "en_US",
     "host": "wine.mage-fashion.test"
 }

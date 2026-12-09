@@ -1,5 +1,5 @@
 {
-    "theme": "Nebula/Nft",
+    "theme": "Nebula/Storefront",
     "config": {
         "nebula_checkout/general/skin": "shopify",
         "nebula_checkout/marketing/style": "minimal",

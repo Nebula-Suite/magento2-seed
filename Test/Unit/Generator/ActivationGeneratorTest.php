@@ -40,7 +40,7 @@ class ActivationGeneratorTest extends TestCase
         );
 
         $context = $this->context([
-            'theme' => 'Nebula/Nft',
+            'theme' => 'Nebula/Storefront',
             'skin' => 'beauty',
             'config' => ['nebula_storefront/components/header_variant' => 'centered', 'catalog/show_card_swatches' => true],
         ]);
@@ -76,7 +76,7 @@ class ActivationGeneratorTest extends TestCase
         );
 
         $context = $this->context([
-            'theme' => 'Nebula/Nft',
+            'theme' => 'Nebula/Storefront',
             'skin' => 'sample',
             'config' => ['nebula_storefront/components/header_variant' => 'centered'],
             'views' => ['harbour' => ['skin' => 'harbour', 'config' => ['nebula_storefront/components/header_variant' => 'split']]],
