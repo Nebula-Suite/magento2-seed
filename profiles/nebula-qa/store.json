@@ -11,9 +11,9 @@
                     "code": "qa_eu_shop",
                     "name": "EU Shop",
                     "views": [
-                        { "code": "qa_eu_nl", "name": "EU Shop (Nederlands)", "locale": "nl_NL", "theme": "Nebula/Nft" },
-                        { "code": "qa_eu_de", "name": "EU Shop (Deutsch)", "locale": "de_DE", "theme": "Nebula/Nft" },
-                        { "code": "qa_eu_pl", "name": "EU Shop (Polski)", "locale": "pl_PL", "currency": "PLN", "theme": "Nebula/Nft" }
+                        { "code": "qa_eu_nl", "name": "EU Shop (Nederlands)", "locale": "nl_NL", "theme": "Nebula/Storefront" },
+                        { "code": "qa_eu_de", "name": "EU Shop (Deutsch)", "locale": "de_DE", "theme": "Nebula/Storefront" },
+                        { "code": "qa_eu_pl", "name": "EU Shop (Polski)", "locale": "pl_PL", "currency": "PLN", "theme": "Nebula/Storefront" }
                     ]
                 },
                 {
@@ -21,7 +21,7 @@
                     "name": "EU Outlet",
                     "root_category_name": "Nebula QA Outlet",
                     "views": [
-                        { "code": "qa_outlet_nl", "name": "Outlet (Nederlands)", "locale": "nl_NL", "theme": "Nebula/Nft" }
+                        { "code": "qa_outlet_nl", "name": "Outlet (Nederlands)", "locale": "nl_NL", "theme": "Nebula/Storefront" }
                     ]
                 }
             ]
@@ -35,7 +35,7 @@
                     "code": "qa_uk_shop",
                     "name": "UK Shop",
                     "views": [
-                        { "code": "qa_uk_en", "name": "UK Shop", "locale": "en_GB", "theme": "Nebula/Nft" }
+                        { "code": "qa_uk_en", "name": "UK Shop", "locale": "en_GB", "theme": "Nebula/Storefront" }
                     ]
                 }
             ]

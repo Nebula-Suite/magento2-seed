@@ -3,7 +3,7 @@
     "root_category_name": "Demo Root",
     "view_code": "demostore",
     "view_name": "Demo Store",
-    "theme": "Nebula/Nft",
+    "theme": "Nebula/Storefront",
     "locale": "en_US",
     "host": "demo.mage-fashion.test"
 }

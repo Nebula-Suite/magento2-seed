@@ -3,7 +3,7 @@
     "root_category_name": "Shoes",
     "view_code": "shoes",
     "view_name": "Shoe Store",
-    "theme": "Nebula/Nft",
+    "theme": "Nebula/Storefront",
     "locale": "en_US",
     "host": "shoes.mage-fashion.test"
 }

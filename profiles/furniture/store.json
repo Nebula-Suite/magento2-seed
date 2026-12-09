@@ -3,7 +3,7 @@
     "root_category_name": "Furniture",
     "view_code": "furniture",
     "view_name": "Furniture Store",
-    "theme": "Nebula/Nft",
+    "theme": "Nebula/Storefront",
     "locale": "en_US",
     "host": "furniture.mage-fashion.test"
 }
