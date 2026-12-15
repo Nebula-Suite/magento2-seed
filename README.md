@@ -1,5 +1,7 @@
 # Nebula_Seed
 
+> Read-only mirror of [sample-data/src/magento2-seed](https://github.com/Nebula-Suite/sample-data/tree/main/src/magento2-seed). Open issues and pull requests there.
+
 Profile-driven, deterministic sample-data generator for Magento 2. One CLI command builds a complete,
 believable, reproducible demo store from a **store-type profile** plus a seed; another removes exactly
 what it created. Built for developing storefront themes against distinct, full, comparable datasets

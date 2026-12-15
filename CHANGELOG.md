@@ -2,6 +2,12 @@
 
 All notable changes to this package are documented here. The format is based on Keep a Changelog, and this project adheres to Semantic Versioning.
 
+## Unreleased
+
+### Changed
+
+* The source moved to [Nebula-Suite/sample-data](https://github.com/Nebula-Suite/sample-data/tree/main/src/magento2-seed) (`src/magento2-seed`). This repository is now its read-only mirror, and its CI checks (composer validate, PHP lint and the unit suite) run there.
+
 ## 1.1.0
 
 First tagged release of `nebula/magento2-seed`. The branch alias already read 1.1.x, and `nebula/sample-data` requires `^1.1`.
