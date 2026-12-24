@@ -113,8 +113,8 @@ class StoreGeneratorTest extends TestCase
         $profileView->method('getId')->willReturn(39);
         $profileView->method('getWebsiteId')->willReturn(1);
         $profileView->method('getStoreGroupId')->willReturn(39);
-        $writer = $this->createMock(WriterInterface::class);
-        $writer->expects(self::once())->method('save')->with('general/locale/code', 'en_IE', 'stores', 39);
+        $viewLocale = $this->createMock(ViewLocale::class);
+        $viewLocale->expects(self::once())->method('apply')->with('run', 'beauty', 39, 'en_IE', false);
         $context = $this->defaultContext();
 
         $generator = $this->generator(
@@ -124,7 +124,7 @@ class StoreGeneratorTest extends TestCase
             [],
             null,
             static fn (string $code): StoreInterface => $profileView,
-            $writer
+            viewLocale: $viewLocale
         );
         $generator->generate($context, new NullOutput());
 
@@ -132,10 +132,23 @@ class StoreGeneratorTest extends TestCase
         self::assertSame([39 => 'en_IE'], $context->getStore()->viewLocales);
     }
 
+    public function testDefaultShapeClaimsTheLocaleOnTheFirstRunOfAProfile(): void
+    {
+        $viewLocale = $this->createMock(ViewLocale::class);
+        $viewLocale->expects(self::once())->method('apply')->with('run', 'beauty', 7, 'en_IE', true);
+
+        $this->generator(
+            $this->createStub(WebsiteFactory::class),
+            $this->createStub(WebsiteResource::class),
+            untrackedTypes: [EntityTracker::TYPE_CONFIG],
+            viewLocale: $viewLocale
+        )->generate($this->defaultContext(), new NullOutput());
+    }
+
     public function testDefaultShapeFallsBackToTheDefaultViewWhenTheProfileHasNoView(): void
     {
-        $writer = $this->createMock(WriterInterface::class);
-        $writer->expects(self::once())->method('save')->with('general/locale/code', 'en_IE', 'stores', 7);
+        $viewLocale = $this->createMock(ViewLocale::class);
+        $viewLocale->expects(self::once())->method('apply')->with('run', 'beauty', 7, 'en_IE', false);
         $context = $this->defaultContext();
 
         $generator = $this->generator(
@@ -145,7 +158,7 @@ class StoreGeneratorTest extends TestCase
             [],
             null,
             static fn (string $code): StoreInterface => throw new NoSuchEntityException(),
-            $writer
+            viewLocale: $viewLocale
         );
         $generator->generate($context, new NullOutput());
 
@@ -197,7 +210,7 @@ class StoreGeneratorTest extends TestCase
             self::assertSame(1, $view->getData('website_id'));
             self::assertSame($sort, $view->getData('sort_order'));
         }
-        self::assertSame([['nl_NL', 20], ['de_DE', 21]], $applied);
+        self::assertSame([['en_IE', 7], ['nl_NL', 20], ['de_DE', 21]], $applied);
         self::assertNotContains(['general/locale/code', 'nl_NL', 'stores', 7], $writes);
     }
 

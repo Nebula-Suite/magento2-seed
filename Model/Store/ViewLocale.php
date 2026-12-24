@@ -11,7 +11,7 @@ use Nebula\Seed\Model\Tracking\ContentHash;
 use Nebula\Seed\Model\Tracking\EntityTracker;
 
 /**
- * Writes the locale of an extra store view by the seed's hash rule: a locale the merchant changed in the
+ * Writes the locale of a store view by the seed's hash rule: a locale the merchant changed in the
  * admin survives a re-run, an unchanged one is not rewritten.
  */
 class ViewLocale
@@ -30,9 +30,10 @@ class ViewLocale
      * @param string $profile
      * @param int $viewId
      * @param string $locale locale the profile ships for the view
+     * @param bool $claim replace a locale the seed did not write, for a profile's first run on an existing view
      * @return bool true when the config value was written
      */
-    public function apply(string $runId, string $profile, int $viewId, string $locale): bool
+    public function apply(string $runId, string $profile, int $viewId, string $locale, bool $claim = false): bool
     {
         $key = ScopeInterface::SCOPE_STORES . '/' . $viewId . '/' . self::PATH;
         $current = $this->current($viewId);
@@ -43,7 +44,10 @@ class ViewLocale
             : ContentHash::decide($stored, ContentHash::of(['value' => $current]), $shipped);
 
         if ($decision === ContentHash::MERCHANT) {
-            return false;
+            if (!$claim) {
+                return false;
+            }
+            $decision = ContentHash::UPDATE;
         }
 
         $write = $decision === ContentHash::UPDATE;

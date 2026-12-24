@@ -70,6 +70,24 @@ class ViewLocaleTest extends TestCase
         $this->assertSame(ContentHash::of(['value' => 'nl_NL']), $this->hash);
     }
 
+    public function testUntrackedLocaleOfAnotherValueStays(): void
+    {
+        $this->row = 'nl_NL';
+
+        $this->assertFalse($this->viewLocale()->apply('r1', 'beauty', 20, 'en_IE'));
+        $this->assertSame('nl_NL', $this->row);
+        $this->assertNull($this->hash);
+    }
+
+    public function testClaimReplacesAnUntrackedLocale(): void
+    {
+        $this->row = 'nl_NL';
+
+        $this->assertTrue($this->viewLocale()->apply('r1', 'beauty', 20, 'en_IE', true));
+        $this->assertSame('en_IE', $this->row);
+        $this->assertSame(ContentHash::of(['value' => 'en_IE']), $this->hash);
+    }
+
     private function viewLocale(): ViewLocale
     {
         $select = $this->createStub(Select::class);
