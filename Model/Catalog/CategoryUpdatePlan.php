@@ -20,7 +20,8 @@ class CategoryUpdatePlan
     public static function plan(array $shipped, array $current, array $snapshot): array
     {
         $writes = [];
-        $next = [];
+        // A field the profile stops naming stays remembered, so naming it again can update it.
+        $next = array_diff_key($snapshot, $shipped);
         foreach ($shipped as $code => $value) {
             $now = $current[$code] ?? null;
             if ($now === $value) {

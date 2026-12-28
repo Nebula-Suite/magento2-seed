@@ -134,9 +134,12 @@ class CategoryGenerator implements GeneratorInterface
             ->setPath($parent->getPath())
             ->setData('url_key', (string) ($node['url_key'] ?? ''))
             ->setData('is_anchor', $this->flag($node, 'is_anchor'))
-            ->setAvailableSortBy($this->sortOptions($node))
             ->setDefaultSortBy((string) ($node['default_sort_by'] ?? 'position'));
 
+        $sortOptions = $this->sortOptions($node);
+        if ($sortOptions !== []) {
+            $category->setAvailableSortBy($sortOptions);
+        }
         foreach (self::TEXT_FIELDS as $field) {
             if (isset($node[$field]) && (string) $node[$field] !== '') {
                 $category->setData($field, (string) $node[$field]);
@@ -228,9 +231,12 @@ class CategoryGenerator implements GeneratorInterface
             'is_active' => '1',
             'include_in_menu' => (string) $this->flag($node, 'include_in_menu'),
             'is_anchor' => (string) $this->flag($node, 'is_anchor'),
-            'available_sort_by' => implode(',', $this->sortOptions($node)),
             'default_sort_by' => (string) ($node['default_sort_by'] ?? 'position'),
         ];
+        $sortOptions = $this->sortOptions($node);
+        if ($sortOptions !== []) {
+            $values['available_sort_by'] = implode(',', $sortOptions);
+        }
         foreach (self::TEXT_FIELDS as $field) {
             if (isset($node[$field]) && (string) $node[$field] !== '') {
                 $values[$field] = (string) $node[$field];
@@ -288,9 +294,7 @@ class CategoryGenerator implements GeneratorInterface
      */
     private function sortOptions(array $node): array
     {
-        $options = array_values(array_filter(array_map('strval', (array) ($node['available_sort_by'] ?? []))));
-
-        return $options === [] ? ['position'] : $options;
+        return array_values(array_filter(array_map('strval', (array) ($node['available_sort_by'] ?? []))));
     }
 
     /**

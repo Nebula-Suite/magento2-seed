@@ -101,11 +101,11 @@ class CategoryGeneratorTest extends TestCase
         self::assertSame('name', $this->saved[0]['default_sort_by']);
     }
 
-    public function testSortsByPositionWhenProfileNamesNoSortOptions(): void
+    public function testStoresNoSortOptionsWhenProfileNamesNone(): void
     {
         $this->generate([['name' => 'Skincare', 'url_key' => 'skincare']]);
 
-        self::assertSame(['position'], $this->saved[0]['available_sort_by']);
+        self::assertArrayNotHasKey('available_sort_by', $this->saved[0]);
         self::assertSame('position', $this->saved[0]['default_sort_by']);
     }
 
@@ -242,7 +242,6 @@ class CategoryGeneratorTest extends TestCase
             'is_active' => '1',
             'include_in_menu' => '1',
             'is_anchor' => '1',
-            'available_sort_by' => 'position',
             'default_sort_by' => 'position',
             'description' => 'Creams',
             'image' => 'skin.webp',
@@ -267,6 +266,18 @@ class CategoryGeneratorTest extends TestCase
         self::assertSame(['position,price'], $this->savesOf('available_sort_by'));
         self::assertSame([], $this->savesOf('is_active'));
         self::assertSame('Skin care', $this->flag['beauty']['/skincare']['name']);
+    }
+
+    public function testRemembersSeededSortOptionsTheProfileStopsNaming(): void
+    {
+        $this->tracked = ['/skincare' => '7'];
+        $this->existingData = $this->seeded(['available_sort_by' => 'position']);
+        $this->flag = ['beauty' => ['/skincare' => $this->existingData]];
+
+        $this->generate([['name' => 'Skincare', 'url_key' => 'skincare']]);
+
+        self::assertSame([], $this->savesOf('available_sort_by'));
+        self::assertSame('position', $this->flag['beauty']['/skincare']['available_sort_by']);
     }
 
     public function testKeepsFieldsTheMerchantEdited(): void
@@ -343,7 +354,6 @@ class CategoryGeneratorTest extends TestCase
             'is_active' => '1',
             'include_in_menu' => '1',
             'is_anchor' => '1',
-            'available_sort_by' => 'position',
             'default_sort_by' => 'position',
         ], $overrides);
     }
