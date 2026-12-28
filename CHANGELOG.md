@@ -2,6 +2,13 @@
 
 All notable changes to this package are documented here. The format is based on Keep a Changelog, and this project adheres to Semantic Versioning.
 
+## Unreleased
+
+### Fixed
+
+* A second run of a default view profile keeps a locale the merchant changed.
+* Store views the merchant added on the same root category keep their category URLs, and get them back when an earlier run removed them.
+
 ## 1.1.0
 
 First tagged release of `nebula/magento2-seed`. The branch alias already read 1.1.x, and `nebula/sample-data` requires `^1.1`.
