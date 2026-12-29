@@ -12,6 +12,7 @@ All notable changes to this package are documented here. The format is based on 
 ### Fixed
 
 * A second run of a default view profile keeps a locale the merchant changed.
+* Sample invoices, shipments and credit memos are dated after their order instead of at the time of seeding, grids included, and some refunds are one to two days old so the dashboard's Today tab shows them. Orders seeded earlier keep their dates.
 * Store views the merchant added on the same root category keep their category URLs, and get them back when an earlier run removed them.
 
 ## 1.1.0

@@ -59,8 +59,16 @@ class OrderGeneratorTest extends TestCase
 
     private int $placedOrders = 0;
 
+    /** @var list<array{table: string, values: array<string, string>}> */
+    private array $updates = [];
+
+    /** @var array<string, int[]> document ids the order has, by table */
+    private array $documentIds = [];
+
     protected function setUp(): void
     {
+        $this->updates = [];
+        $this->documentIds = [];
         $this->savedLines = [];
         $this->events = [];
         $this->addOutcomes = [];
@@ -164,6 +172,43 @@ class OrderGeneratorTest extends TestCase
         self::assertSame($placed, $this->placedOrders);
     }
 
+    public function testDocumentsAndGridsAreDatedAfterTheirOrder(): void
+    {
+        $this->addOutcomes = [['kind' => 'ok']];
+        $this->documentIds = ['sales_invoice' => [3], 'sales_shipment' => [4]];
+
+        $this->generator()->generate($this->context(1, [1, 1]), new BufferedOutput());
+
+        $dates = array_column($this->updates, 'values', 'table');
+        $ordered = $dates['sales_order']['created_at'];
+        self::assertSame($ordered, $dates['sales_order_grid']['created_at']);
+        foreach (['sales_invoice', 'sales_shipment'] as $table) {
+            self::assertGreaterThan($ordered, $dates[$table]['created_at']);
+            self::assertSame($dates[$table]['created_at'], $dates[$table . '_grid']['created_at']);
+            self::assertSame($ordered, $dates[$table . '_grid']['order_created_at']);
+        }
+        self::assertSame($dates['sales_shipment']['created_at'], $dates['sales_shipment_track']['created_at']);
+        self::assertSame($dates['sales_shipment']['created_at'], $dates['sales_order']['updated_at']);
+        self::assertArrayNotHasKey('sales_creditmemo', $dates);
+    }
+
+    public function testTheFirstRefundedOrderIsDatedRecently(): void
+    {
+        $this->addOutcomes = [['kind' => 'ok'], ['kind' => 'ok']];
+        $this->documentIds = ['sales_creditmemo' => [8]];
+
+        $this->generator()->generate($this->context(2, [1, 1]), new BufferedOutput());
+
+        $refunds = [];
+        foreach ($this->updates as $update) {
+            if ($update['table'] === 'sales_creditmemo') {
+                $refunds[] = strtotime($update['values']['created_at']);
+            }
+        }
+        self::assertEqualsWithDelta(time() - 129600, $refunds[0], 43300);
+        self::assertLessThan(strtotime('2026-01-08'), $refunds[1]);
+    }
+
     /**
      * @param int[] $itemsRange
      * @param array{min: int, max: int}|null $perCustomer
@@ -236,10 +281,22 @@ class OrderGeneratorTest extends TestCase
 
         $connection = $this->createStub(AdapterInterface::class);
         $select = $this->createStub(Select::class);
-        $select->method('from')->willReturnSelf();
         $select->method('where')->willReturnSelf();
         $connection->method('select')->willReturn($select);
-        $connection->method('fetchCol')->willReturn([]);
+        $from = '';
+        $select->method('from')->willReturnCallback(function (string $table) use (&$from, $select): Select {
+            $from = $table;
+
+            return $select;
+        });
+        $connection->method('fetchCol')->willReturnCallback(function () use (&$from): array {
+            return $this->documentIds[$from] ?? [];
+        });
+        $connection->method('update')->willReturnCallback(function (string $table, array $values): int {
+            $this->updates[] = ['table' => $table, 'values' => $values];
+
+            return 1;
+        });
         $resource = $this->createStub(ResourceConnection::class);
         $resource->method('getConnection')->willReturn($connection);
         $resource->method('getTableName')->willReturnArgument(0);

@@ -29,6 +29,7 @@ use Magento\Sales\Model\Order;
 use Magento\Store\Model\StoreManagerInterface;
 use Nebula\Seed\Model\Random\SeededRandom;
 use Nebula\Seed\Model\Run\RunContext;
+use Nebula\Seed\Model\Sales\DocumentSchedule;
 use Nebula\Seed\Model\Tracking\EntityTracker;
 use Symfony\Component\Console\Output\OutputInterface;
 
@@ -36,11 +37,15 @@ use Symfony\Component\Console\Output\OutputInterface;
  * The "correct order" tier. Each order goes through the real quote -> submit service path (events,
  * indexers, stock, report rows), uses offline flatrate + check/money-order, then gets invoice /
  * shipment / credit-memo documents per a seeded status mix. created_at (order + grid) is rewritten to
- * a seeded historical date derived from the profile reference date — never wall-clock. Capped count;
- * each order is best-effort (a failure logs and is skipped, it does not abort the phase).
+ * a seeded historical date derived from the profile reference date, and the documents are dated after
+ * it. Only a few refunded orders are dated from the wall clock, so the dashboard has recent refunds.
+ * Capped count; each order is best-effort (a failure logs and is skipped, it does not abort the phase).
  */
 class OrderGenerator implements GeneratorInterface
 {
+    /** Every so many refunded orders, starting with the first, is a recent one. */
+    private const RECENT_REFUND_EVERY = 8;
+
     public function __construct(
         private readonly ProductCollectionFactory $productCollectionFactory,
         private readonly ProductRepositoryInterface $productRepository,
@@ -133,6 +138,9 @@ class OrderGenerator implements GeneratorInterface
         $referenceTs = strtotime($context->referenceDate) ?: strtotime('2026-01-01');
 
         $random = $context->sub('orders');
+        $dateRandom = $context->sub('orders.document_dates');
+        $now = time();
+        $refunded = 0;
         $plan = [];
         if ($perCustomer !== []) {
             $planRandom = $context->sub('orders.per_customer');
@@ -189,7 +197,14 @@ class OrderGenerator implements GeneratorInterface
 
             try {
                 $this->applyStatus((int) $order->getId(), $status, $random);
-                $this->backdate((int) $order->getId(), $referenceTs, $spreadDays, $random);
+                $orderId = (int) $order->getId();
+                $recentRefund = $this->documentIds('sales_creditmemo', $orderId) !== []
+                    && $refunded++ % self::RECENT_REFUND_EVERY === 0;
+                $offset = $random->range(0, max(1, $spreadDays)) * 86400 + $random->range(0, 86399);
+                $this->backdate(
+                    $orderId,
+                    DocumentSchedule::plan($referenceTs - $offset, $now, $recentRefund, $dateRandom)
+                );
             } catch (\Throwable $e) {
                 $output->writeln(sprintf('  <comment>Order %d documents incomplete: %s</comment>', $i, $e->getMessage()));
             }
@@ -506,26 +521,67 @@ class OrderGenerator implements GeneratorInterface
     }
 
     /**
-     * Backdate created_at on both the order and the grid via SQL only. We deliberately do NOT save the
-     * order model here: the in-memory instance is stale after the document APIs ran, and saving it
-     * would revert the freshly-resolved state/status.
+     * Rewrite the dates of the order, its documents and their grids via SQL only. We deliberately do
+     * NOT save the order model here: the in-memory instance is stale after the document APIs ran, and
+     * saving it would revert the freshly-resolved state/status.
      */
-    private function backdate(int $orderId, int $referenceTs, int $spreadDays, SeededRandom $random): void
+    private function backdate(int $orderId, DocumentSchedule $schedule): void
     {
-        $offset = $random->range(0, max(1, $spreadDays)) * 86400 + $random->range(0, 86399);
-        $createdAt = date('Y-m-d H:i:s', $referenceTs - $offset);
+        $orderDate = date('Y-m-d H:i:s', $schedule->order);
+        $lastDate = $orderDate;
+        $documents = [
+            'sales_invoice' => $schedule->invoice,
+            'sales_shipment' => $schedule->shipment,
+            'sales_creditmemo' => $schedule->creditmemo,
+        ];
 
+        foreach ($documents as $table => $timestamp) {
+            $ids = $this->documentIds($table, $orderId);
+            if ($ids === []) {
+                continue;
+            }
+            $date = date('Y-m-d H:i:s', $timestamp);
+            $lastDate = max($lastDate, $date);
+            $dates = ['created_at' => $date, 'updated_at' => $date];
+            $this->updateTable($table, $dates, ['entity_id IN (?)' => $ids]);
+            $this->updateTable(
+                $table . '_grid',
+                $dates + ['order_created_at' => $orderDate],
+                ['entity_id IN (?)' => $ids]
+            );
+            if ($table === 'sales_shipment') {
+                $this->updateTable('sales_shipment_track', $dates, ['parent_id IN (?)' => $ids]);
+            }
+        }
+
+        foreach (['sales_order', 'sales_order_grid'] as $table) {
+            $this->updateTable(
+                $table,
+                ['created_at' => $orderDate, 'updated_at' => $lastDate],
+                ['entity_id = ?' => $orderId]
+            );
+        }
+    }
+
+    /** @return int[] */
+    private function documentIds(string $table, int $orderId): array
+    {
         $connection = $this->resource->getConnection();
-        $connection->update(
-            $this->resource->getTableName('sales_order'),
-            ['created_at' => $createdAt],
-            ['entity_id = ?' => $orderId]
-        );
-        $connection->update(
-            $this->resource->getTableName('sales_order_grid'),
-            ['created_at' => $createdAt],
-            ['entity_id = ?' => $orderId]
-        );
+
+        return array_map('intval', $connection->fetchCol(
+            $connection->select()
+                ->from($this->resource->getTableName($table), ['entity_id'])
+                ->where('order_id = ?', $orderId)
+        ));
+    }
+
+    /**
+     * @param array<string, string> $values
+     * @param array<string, mixed> $where
+     */
+    private function updateTable(string $table, array $values, array $where): void
+    {
+        $this->resource->getConnection()->update($this->resource->getTableName($table), $values, $where);
     }
 
     /**
