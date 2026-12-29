@@ -118,16 +118,10 @@ class StoreGenerator implements GeneratorInterface
         $this->assertOwnsExtraViews($context->profile->getCode(), $store);
 
         if ($locale !== '') {
-            $path = 'general/locale/code';
-            $this->configWriter->save($path, $locale, ScopeInterface::SCOPE_STORES, $viewId);
-            $key = ScopeInterface::SCOPE_STORES . '/' . $viewId . '/' . $path;
-            $this->tracker->record(
-                $context->runId,
-                $context->profile->getCode(),
-                EntityTracker::TYPE_CONFIG,
-                $key,
-                $key
-            );
+            $profileCode = $context->profile->getCode();
+            $key = ScopeInterface::SCOPE_STORES . '/' . $viewId . '/general/locale/code';
+            $firstRun = $this->tracker->findEntityId($profileCode, EntityTracker::TYPE_CONFIG, $key) === null;
+            $this->viewLocale->apply($context->runId, $profileCode, $viewId, $locale, $firstRun);
         }
 
         $extraViews = $this->ensureExtraViews($context, $store, $websiteId, $groupId, $output);

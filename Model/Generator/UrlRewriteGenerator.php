@@ -25,8 +25,9 @@ use Symfony\Component\Console\Output\OutputInterface;
  * once at the end, after the store is fully settled, produces correct per-store rewrites. Only runs for
  * profiles with a store; products already get correct rewrites during creation.
  *
- * Every other view of the run (topology views, a default profile's extra views) then gets its whole
- * catalog's rewrites the way an admin save of that view would, see {@see ViewUrlRewrites}.
+ * Every other view of the run (topology views, a default profile's extra views) and every view the
+ * merchant added on the same root category then gets its whole catalog's rewrites the way an admin save
+ * of that view would, see {@see ViewUrlRewrites}.
  */
 class UrlRewriteGenerator implements GeneratorInterface
 {
@@ -53,7 +54,10 @@ class UrlRewriteGenerator implements GeneratorInterface
             return;
         }
 
-        $otherViews = self::otherViewIds($store);
+        $otherViews = array_values(array_unique(array_merge(
+            self::otherViewIds($store),
+            $this->viewIdsOnRoot($store->rootCategoryId, $store->storeViewId)
+        )));
         $this->rebuildPrimary($context, $store, $otherViews, $output);
 
         foreach ($otherViews as $viewId) {
@@ -77,6 +81,25 @@ class UrlRewriteGenerator implements GeneratorInterface
         $ids = array_values(array_unique(array_map('intval', $ids)));
 
         return array_values(array_diff($ids, [$store->storeViewId]));
+    }
+
+    /**
+     * Views that show the run's categories because they share its root, whoever created them.
+     *
+     * @param int $rootCategoryId
+     * @param int $primaryViewId
+     * @return int[]
+     */
+    private function viewIdsOnRoot(int $rootCategoryId, int $primaryViewId): array
+    {
+        $ids = [];
+        foreach ($this->storeManager->getStores() as $view) {
+            if ((int) $view->getId() !== $primaryViewId && (int) $view->getRootCategoryId() === $rootCategoryId) {
+                $ids[] = (int) $view->getId();
+            }
+        }
+
+        return $ids;
     }
 
     /**
