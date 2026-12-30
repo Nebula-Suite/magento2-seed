@@ -65,10 +65,14 @@ class OrderGeneratorTest extends TestCase
     /** @var array<string, int[]> document ids the order has, by table */
     private array $documentIds = [];
 
+    /** @var array<string, int> the one order, counted from 1, that has documents in a table */
+    private array $onlyOnOrder = [];
+
     protected function setUp(): void
     {
         $this->updates = [];
         $this->documentIds = [];
+        $this->onlyOnOrder = [];
         $this->savedLines = [];
         $this->events = [];
         $this->addOutcomes = [];
@@ -209,6 +213,45 @@ class OrderGeneratorTest extends TestCase
         self::assertLessThan(strtotime('2026-01-08'), $refunds[1]);
     }
 
+    public function testEveryEighthPaidOrderIsDatedOnOneOfTheLastSevenDays(): void
+    {
+        $this->documentIds = ['sales_invoice' => [3]];
+        $now = time();
+
+        $this->generator()->generate($this->context(57, [1, 1]), new BufferedOutput());
+
+        $dates = $this->orderDates();
+        foreach (range(1, 7) as $day) {
+            self::assertEqualsWithDelta($now - $day * 86400, $dates[($day - 1) * 8], 60);
+        }
+        self::assertCount(7, array_filter($dates, static fn (int $date): bool => $date > strtotime('2026-01-08')));
+    }
+
+    public function testRefundedOrdersAreNotDatedAsRecentSales(): void
+    {
+        $this->documentIds = ['sales_invoice' => [3], 'sales_creditmemo' => [8]];
+
+        $this->onlyOnOrder = ['sales_creditmemo' => 1];
+        $now = time();
+
+        $this->generator()->generate($this->context(2, [1, 1]), new BufferedOutput());
+
+        self::assertEqualsWithDelta($now - 86400, $this->orderDates()[1], 60);
+    }
+
+    /** @return list<int> */
+    private function orderDates(): array
+    {
+        $dates = [];
+        foreach ($this->updates as $update) {
+            if ($update['table'] === 'sales_order') {
+                $dates[] = strtotime($update['values']['created_at']);
+            }
+        }
+
+        return $dates;
+    }
+
     /**
      * @param int[] $itemsRange
      * @param array{min: int, max: int}|null $perCustomer
@@ -290,6 +333,10 @@ class OrderGeneratorTest extends TestCase
             return $select;
         });
         $connection->method('fetchCol')->willReturnCallback(function () use (&$from): array {
+            if (($this->onlyOnOrder[$from] ?? $this->placedOrders) !== $this->placedOrders) {
+                return [];
+            }
+
             return $this->documentIds[$from] ?? [];
         });
         $connection->method('update')->willReturnCallback(function (string $table, array $values): int {

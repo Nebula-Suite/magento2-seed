@@ -38,13 +38,20 @@ use Symfony\Component\Console\Output\OutputInterface;
  * indexers, stock, report rows), uses offline flatrate + check/money-order, then gets invoice /
  * shipment / credit-memo documents per a seeded status mix. created_at (order + grid) is rewritten to
  * a seeded historical date derived from the profile reference date, and the documents are dated after
- * it. Only a few refunded orders are dated from the wall clock, so the dashboard has recent refunds.
+ * it. Only a few refunded and a few paid orders are dated from the wall clock, so the dashboard has
+ * recent refunds and recent revenue.
  * Capped count; each order is best-effort (a failure logs and is skipped, it does not abort the phase).
  */
 class OrderGenerator implements GeneratorInterface
 {
     /** Every so many refunded orders, starting with the first, is a recent one. */
     private const RECENT_REFUND_EVERY = 8;
+
+    /** Every so many paid orders without a refund, starting with the first, is a recent one. */
+    private const RECENT_SALE_EVERY = 8;
+
+    /** One recent sale for each day the dashboard's Today tab covers. */
+    private const RECENT_SALE_DAYS = 7;
 
     public function __construct(
         private readonly ProductCollectionFactory $productCollectionFactory,
@@ -141,6 +148,7 @@ class OrderGenerator implements GeneratorInterface
         $dateRandom = $context->sub('orders.document_dates');
         $now = time();
         $refunded = 0;
+        $paid = 0;
         $plan = [];
         if ($perCustomer !== []) {
             $planRandom = $context->sub('orders.per_customer');
@@ -198,13 +206,14 @@ class OrderGenerator implements GeneratorInterface
             try {
                 $this->applyStatus((int) $order->getId(), $status, $random);
                 $orderId = (int) $order->getId();
-                $recentRefund = $this->documentIds('sales_creditmemo', $orderId) !== []
-                    && $refunded++ % self::RECENT_REFUND_EVERY === 0;
+                $hasRefund = $this->documentIds('sales_creditmemo', $orderId) !== [];
+                $recentRefund = $hasRefund && $refunded++ % self::RECENT_REFUND_EVERY === 0;
                 $offset = $random->range(0, max(1, $spreadDays)) * 86400 + $random->range(0, 86399);
-                $this->backdate(
-                    $orderId,
-                    DocumentSchedule::plan($referenceTs - $offset, $now, $recentRefund, $dateRandom)
-                );
+                $orderTs = $referenceTs - $offset;
+                if (!$hasRefund && $this->documentIds('sales_invoice', $orderId) !== []) {
+                    $orderTs = $this->recentSaleTs($paid++, $now) ?? $orderTs;
+                }
+                $this->backdate($orderId, DocumentSchedule::plan($orderTs, $now, $recentRefund, $dateRandom));
             } catch (\Throwable $e) {
                 $output->writeln(sprintf('  <comment>Order %d documents incomplete: %s</comment>', $i, $e->getMessage()));
             }
@@ -245,6 +254,20 @@ class OrderGenerator implements GeneratorInterface
                 $this->tally($lineSkips)
             ));
         }
+    }
+
+    /**
+     * @param int $paid how many paid orders without a refund came before this one
+     * @param int $now
+     * @return int|null a date one to seven whole days before now, or null to keep the profile date
+     */
+    private function recentSaleTs(int $paid, int $now): ?int
+    {
+        $day = intdiv($paid, self::RECENT_SALE_EVERY) + 1;
+
+        return $paid % self::RECENT_SALE_EVERY === 0 && $day <= self::RECENT_SALE_DAYS
+            ? $now - $day * 86400
+            : null;
     }
 
     /**
