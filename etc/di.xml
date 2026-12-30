@@ -85,6 +85,7 @@
                 <item name="store" xsi:type="object">Nebula\Seed\Model\Generator\StoreGenerator</item>
                 <item name="languagePacks" xsi:type="object">Nebula\Seed\Model\Generator\LanguagePackGenerator</item>
                 <item name="config" xsi:type="object">Nebula\Seed\Model\Generator\ConfigGenerator</item>
+                <item name="urlSuffix" xsi:type="object">Nebula\Seed\Model\Generator\UrlSuffixGenerator</item>
                 <item name="schema" xsi:type="object">Nebula\Seed\Model\Generator\SchemaGenerator</item>
                 <item name="media" xsi:type="object">Nebula\Seed\Model\Generator\MediaGenerator</item>
                 <item name="categories" xsi:type="object">Nebula\Seed\Model\Generator\CategoryGenerator</item>

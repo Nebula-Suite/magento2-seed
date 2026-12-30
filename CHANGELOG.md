@@ -11,6 +11,7 @@ All notable changes to this package are documented here. The format is based on 
 
 ### Fixed
 
+* A profile that sets an empty or custom category or product URL suffix now gets its category and product URLs with that suffix. Before, the URLs kept `.html` and links without it returned 404. A shop seeded earlier keeps its old URLs, seed it again with `--fresh` to rebuild them.
 * A second run of a default view profile keeps a locale the merchant changed.
 * Sample invoices, shipments and credit memos are dated after their order instead of at the time of seeding, grids included, and some refunds are one to two days old so the dashboard's Today tab shows them. Orders seeded earlier keep their dates.
 * Up to seven paid sample orders without a refund are dated one to seven days before seeding, so the dashboard's Today tab shows revenue from normal orders. Orders seeded earlier keep their dates.
